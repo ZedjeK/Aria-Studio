@@ -144,6 +144,8 @@ fn main() {
 }
 
 fn lancer() -> Result<(), String> {
+    // Avant tout appel au socle : il en tire le dossier de données et l'entropie des secrets.
+    studio_coeur::identite::declarer_au_socle()?;
     let profil = Dossier::du_profil().map_err(|e| e.to_string())?;
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Lancé par la mise à jour intégrée de la v2 (`--mise-a-jour <pid> <ancien lanceur>`) : installer, relancer et

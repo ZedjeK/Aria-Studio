@@ -80,6 +80,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "aria-coeur"
+version = "2.2.0"
+source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.2.0#ecef9fd18bfc20678bf33fd692e3a0184743b2eb"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "time",
+ "windows",
+ "winreg",
+ "zip",
+]
+
+[[package]]
 name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2538,6 +2553,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "num_threads"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cabcc654086861f9e1bc5115258de62ef92c79b20f4615a1b0cc57c4e82027d4"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "nvml-wrapper"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3955,6 +3979,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 name = "studio-coeur"
 version = "3.0.0-essai.1"
 dependencies = [
+ "aria-coeur",
  "chrono",
  "getrandom 0.4.3",
  "image",
@@ -4421,7 +4446,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
 dependencies = [
  "deranged",
+ "libc",
  "num-conv",
+ "num_threads",
  "powerfmt",
  "serde_core",
  "time-core",

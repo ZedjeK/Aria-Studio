@@ -25,7 +25,7 @@ pub fn sauvegarder_a(dossier: &Path, fichier: &Path, quand: DateTime<Local>) -> 
     if !fichier.is_file() {
         return Err(Erreur::AbsentASauvegarder(fichier.to_path_buf()));
     }
-    fs::create_dir_all(dossier).map_err(|e| Erreur::fichier("création de", dossier, e))?;
+    fs::create_dir_all(dossier).map_err(|e| crate::erreur_fichier("création de", dossier, e))?;
     let nom = fichier
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -42,7 +42,7 @@ pub fn sauvegarder_a(dossier: &Path, fichier: &Path, quand: DateTime<Local>) -> 
         match copier_sans_ecraser(fichier, &cible) {
             Ok(()) => return Ok(cible),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(Erreur::fichier("sauvegarde vers", cible, e)),
+            Err(e) => return Err(crate::erreur_fichier("sauvegarde vers", cible, e)),
         }
     }
     unreachable!("la boucle ne se termine que par un retour")

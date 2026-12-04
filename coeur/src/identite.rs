@@ -26,9 +26,41 @@ pub const EN_FOND: bool = true;
 /// portable seulement. Réglé par init.ps1 d'après la fiche projet.
 pub const INSTALLABLE: bool = true;
 
+/// Ce que cette appli dit d'elle-même au socle du dépôt modèle (`aria-coeur`), qui en tire ses noms : « Aria Studio »,
+/// `Aria-Studio` et `.Aria-Studio`, ceux des constantes ci-dessus. À déclarer par [`declarer_au_socle`].
+pub const SOCLE: aria_coeur::identite::Identite = aria_coeur::identite::Identite {
+    nom: "Studio",
+    promesse: PROMESSE,
+    version: VERSION,
+    en_fond: EN_FOND,
+};
+
+/// Déclare l'identité de l'appli au socle. À appeler une fois, tout au début du lancement de chaque exe : le socle
+/// retient la première identité qu'il voit, et prend « Essai » si on ne lui en a rien dit.
+///
+/// # Errors
+/// Le socle a déjà retenu une autre identité : le dossier de données et l'entropie des secrets ne seraient pas ceux
+/// de Studio.
+pub fn declarer_au_socle() -> Result<(), String> {
+    match aria_coeur::identite::definir(SOCLE) {
+        Ok(()) => Ok(()),
+        Err(_) if aria_coeur::identite::identite() == SOCLE => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn l_identite_du_socle_donne_les_noms_de_l_appli() {
+        // Le socle dérive ses noms de `SOCLE.nom` : ils doivent rester ceux que cette appli a toujours eus, sinon le
+        // dossier de données et l'entropie du chiffrement des secrets (le nom de l'exe) changeraient.
+        assert_eq!(format!("Aria {}", SOCLE.nom), NOM);
+        assert_eq!(format!("Aria-{}", SOCLE.nom), NOM_EXE);
+        assert_eq!(format!(".Aria-{}", SOCLE.nom), DOSSIER_DONNEES);
+    }
 
     #[test]
     fn la_version_est_x_y_z_ou_un_essai() {

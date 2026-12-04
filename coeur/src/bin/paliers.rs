@@ -24,6 +24,7 @@ const PORT_COMFYUI: u16 = 8195;
 const PORT_LLAMA: u16 = 8095;
 
 fn emplacements() -> Result<Emplacements, String> {
+    studio_coeur::identite::declarer_au_socle()?;
     let profil = Dossier::du_profil().map_err(|e| e.to_string())?;
     let dossier_exe = std::env::current_exe()
         .ok()
