@@ -489,7 +489,8 @@ pub fn extraire(
         .unwrap_or_default();
     fs::create_dir_all(vers).map_err(|e| disque(vers, &e))?;
     if nom.to_lowercase().ends_with(".zip") {
-        return mises_a_jour::extraire(archive, vers)
+        // Sans le plafond d'une mise à jour : ComfyUI décompressé pèse bien plus de 2 Go.
+        return mises_a_jour::extraire_sans_plafond(archive, vers)
             .map_err(|e| format!("Extraction de {nom} impossible : {e}"));
     }
     let commandes = extracteurs.commandes(archive, vers);
