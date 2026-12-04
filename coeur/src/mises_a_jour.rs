@@ -17,6 +17,10 @@ use sha2::{Digest, Sha256};
 use crate::identite;
 use crate::installation::{self, Echec, LISTE};
 
+// Les plafonds du contrat, ceux du socle : le zip d'une mise à jour (500 Mo), puis ce qu'il devient décompressé
+// (2 Go). Une seule source pour toute la famille d'applis.
+pub use aria_coeur::mises_a_jour::{TAILLE_EXTRAITE_MAX, TAILLE_ZIP_MAX};
+
 /// Le compte GitHub des applis Aria.
 pub const PROPRIETAIRE: &str = "ZedjeK";
 
@@ -161,7 +165,10 @@ pub fn analyser(json: &str, actuelle: impl Into<Actuelle>) -> Option<MiseAJour> 
         .find(|a| texte(a, "name") == Some(attendu.as_str()))?;
     let adresse =
         texte(paquet, "browser_download_url").filter(|u| u.starts_with(&prefixe_telechargement()))?;
-    let taille = paquet.get("size").and_then(Value::as_u64).filter(|t| *t > 0)?;
+    let taille = paquet
+        .get("size")
+        .and_then(Value::as_u64)
+        .filter(|t| (1..=TAILLE_ZIP_MAX).contains(t))?;
     let sha256 = texte(paquet, "digest").and_then(lire_sha256)?;
     // Seule une page de ce dépôt est proposée à l'ouverture.
     let depot = depot();
@@ -277,9 +284,22 @@ pub fn recevoir(mut flux: impl Read, paquet: &Paquet, cible: &Path) -> io::Resul
     resultat
 }
 
-/// Extrait le zip dans `vers`, sans rien laisser sortir de ce dossier.
+/// Extrait le zip d'une mise à jour dans `vers`, sans rien laisser sortir de ce dossier ni dépasser
+/// [`TAILLE_EXTRAITE_MAX`].
 pub(crate) fn extraire(zip: &Path, vers: &Path) -> io::Result<()> {
+    extraire_au_plus(zip, vers, TAILLE_EXTRAITE_MAX)
+}
+
+/// Extrait une archive de moteur (ComfyUI, llama.cpp : source épinglée, SHA-256 vérifié) dans `vers`, sans rien laisser
+/// sortir de ce dossier. Elle n'a pas le plafond d'une mise à jour : ComfyUI décompressé pèse bien plus de 2 Go.
+pub(crate) fn extraire_sans_plafond(zip: &Path, vers: &Path) -> io::Result<()> {
+    extraire_au_plus(zip, vers, u64::MAX)
+}
+
+/// [`extraire`], avec un plafond donné. La taille comptée est celle réellement écrite, pas celle que le zip annonce.
+fn extraire_au_plus(zip: &Path, vers: &Path, plafond: u64) -> io::Result<()> {
     let mut archive = zip::ZipArchive::new(File::open(zip)?).map_err(io::Error::other)?;
+    let mut ecrit: u64 = 0;
     for i in 0..archive.len() {
         let mut entree = archive.by_index(i).map_err(io::Error::other)?;
         let relatif = entree
@@ -293,7 +313,16 @@ pub(crate) fn extraire(zip: &Path, vers: &Path) -> io::Result<()> {
         if let Some(parent) = chemin.parent() {
             fs::create_dir_all(parent)?;
         }
-        io::copy(&mut entree, &mut File::create(&chemin)?)?;
+        let reste = plafond.saturating_sub(ecrit);
+        // Un octet de plus que ce qui reste : s'il est lu, le plafond est dépassé.
+        let copie = io::copy(
+            &mut (&mut entree).take(reste.saturating_add(1)),
+            &mut File::create(&chemin)?,
+        )?;
+        if copie > reste {
+            return Err(invalide("le zip décompressé dépasse la taille permise"));
+        }
+        ecrit += copie;
     }
     Ok(())
 }
@@ -385,6 +414,73 @@ mod tests {
 
     fn zip_attendu(version: &str) -> String {
         format!("{}-{version}.zip", identite::NOM_EXE)
+    }
+
+    #[test]
+    fn un_zip_trop_gros_n_est_pas_propose() {
+        let nom = zip_attendu("9.0.0");
+        let adresse = format!("{}v9.0.0/{nom}", prefixe_telechargement());
+        let digest = format!("sha256:{}", "a".repeat(64));
+        for taille in [0, TAILLE_ZIP_MAX + 1] {
+            let json = serde_json::json!({
+                "tag_name": "v9.0.0",
+                "html_url": format!("{}/releases/tag/v9.0.0", depot()),
+                "assets": [{ "name": nom, "browser_download_url": adresse, "size": taille, "digest": digest }]
+            })
+            .to_string();
+            assert!(analyser(&json, (1, 0, 0)).is_none(), "{taille}");
+        }
+        // Le plafond lui-même passe.
+        let json = serde_json::json!({
+            "tag_name": "v9.0.0",
+            "html_url": format!("{}/releases/tag/v9.0.0", depot()),
+            "assets": [{ "name": nom, "browser_download_url": adresse, "size": TAILLE_ZIP_MAX, "digest": digest }]
+        })
+        .to_string();
+        assert!(analyser(&json, (1, 0, 0)).is_some());
+    }
+
+    /// Un zip de 10 000 octets de zéros, qui se compresse en presque rien.
+    fn zip_de_zeros(chemin: &Path) {
+        let mut ecrivain = zip::ZipWriter::new(File::create(chemin).unwrap());
+        let options =
+            zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        ecrivain.start_file("zeros.bin", options).unwrap();
+        ecrivain.write_all(&vec![0u8; 10_000]).unwrap();
+        ecrivain.finish().unwrap();
+    }
+
+    #[test]
+    fn un_zip_qui_se_decompresse_trop_gros_est_refuse() {
+        let temp = tempfile::tempdir().unwrap();
+        let zip = temp.path().join("gros.zip");
+        zip_de_zeros(&zip);
+        // La taille comptée est celle réellement écrite : 9 999 octets de plafond refusent un fichier de 10 000.
+        assert!(extraire_au_plus(&zip, &temp.path().join("petit"), 9_999).is_err());
+        extraire_au_plus(&zip, &temp.path().join("assez"), 10_000).unwrap();
+        assert_eq!(
+            fs::metadata(temp.path().join("assez").join("zeros.bin"))
+                .unwrap()
+                .len(),
+            10_000
+        );
+    }
+
+    #[test]
+    fn les_archives_des_moteurs_n_ont_pas_le_plafond_des_mises_a_jour() {
+        let temp = tempfile::tempdir().unwrap();
+        let zip = temp.path().join("moteur.zip");
+        zip_de_zeros(&zip);
+        extraire_sans_plafond(&zip, &temp.path().join("moteur")).unwrap();
+        assert_eq!(
+            fs::metadata(temp.path().join("moteur").join("zeros.bin"))
+                .unwrap()
+                .len(),
+            10_000
+        );
+        // Les plafonds sont ceux du contrat : 500 Mo le zip, 2 Go décompressé.
+        assert_eq!(TAILLE_ZIP_MAX, 500 * 1024 * 1024);
+        assert_eq!(TAILLE_EXTRAITE_MAX, 2 * 1024 * 1024 * 1024);
     }
 
     #[test]
