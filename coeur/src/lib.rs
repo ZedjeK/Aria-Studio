@@ -63,6 +63,7 @@ pub mod securite_reglages;
 pub mod sequences;
 pub mod suggestions;
 pub mod telechargement;
+pub mod usage_commun;
 pub mod usages;
 pub mod verification;
 pub mod voix;

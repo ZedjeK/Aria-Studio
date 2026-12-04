@@ -187,7 +187,7 @@ Tout ce qui t'appartient vit dans `%USERPROFILE%\.Aria-Studio`, qu'une mise à j
 | `secrets\` | Tes clés d'accès Civitai et Hugging Face, chiffrées (voir « Limites à connaître ») |
 | `cache\` | Ce qui se recalcule (empreintes des modèles, listes annoncées par ComfyUI), le cache de l'interface, les dossiers de travail de ComfyUI (`cache\comfyui\`) et la mise à jour en cours : l'effacer ne perd rien |
 | `data\` | Rushes, clips, séquences, voix, personnages, castings |
-| `modeles\` | Les modèles (ailleurs si tu l'as changé dans Réglages → Emplacements et clés) |
+| `modeles\` | Les modèles, **si tu en avais déjà ici** (la v2 et les premières v3 les y rangent : ils ne bougent pas). Sur une nouvelle installation, ils vont dans `%USERPROFILE%\.Aria\modeles`, le dossier commun des applis Aria. Réglages → Emplacements et clés dit lequel sert, et permet d'en choisir un autre |
 | `moteurs\` | ComfyUI portable et llama-server |
 | `programme\` | Le programme, si tu l'as installé (la version d'avant d'une v2 reste dans `programme.precedent\`) |
 

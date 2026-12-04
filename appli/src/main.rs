@@ -435,6 +435,12 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
     studio_coeur::pont_v2::bilan_au_demarrage(&dossier, identite::VERSION);
     reprendre_les_cles(&dossier);
     let (emplacements, v2_lancee) = reprendre_la_v2(emplacements, &dossier_exe, &profil);
+    // Les modèles rangés dans le dossier commun sont déclarés à la famille (décision 0009), sans retarder la fenêtre :
+    // un verrou pris par une autre appli ne coûte qu'une ligne au journal, le lancement suivant reprend.
+    {
+        let (dossier, modeles) = (dossier.clone(), emplacements.modeles.clone());
+        std::thread::spawn(move || studio_coeur::usage_commun::declarer_au_lancement(&dossier, &modeles));
+    }
     // Restes d'un remplacement précédent, maintenant que l'ancienne version est arrêtée.
     studio_coeur::installation::nettoyer(&dossier.programme());
     // Exe lancé hors de programme (zip décompressé) : proposition de s'installer, avant la fenêtre de l'appli.
