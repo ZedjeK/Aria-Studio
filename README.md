@@ -102,8 +102,9 @@ la carte graphique à la fois, et un moteur attend que les autres applis la rend
 
 2. **Décompresse d'abord le zip en entier** (clic droit, « Extraire tout »), dans un dossier de ton choix, puis
    double-clique sur `Aria-Studio.exe`. Ne le lance pas depuis l'aperçu du zip dans l'Explorateur : l'exe y est seul,
-   sans `fichiers.txt`, `LICENCES-TIERS.txt` ni `BUILDINFO.txt` à côté de lui. Il ne peut alors ni te proposer de
-   s'installer, ni copier ce qui doit l'être. Une fenêtre te propose :
+   sans `fichiers.txt`, `LICENCES-TIERS.txt` ni `BUILDINFO.txt` à côté de lui. Il le détecte, te demande de décompresser
+   d'abord, et s'arrête : il ne pourrait ni te proposer de s'installer, ni copier ce qui doit l'être. Lancé depuis le
+   dossier décompressé, une fenêtre te propose :
    - **Installer** : le programme est rangé dans `%USERPROFILE%\.Aria-Studio\programme`, à côté de tes données ; la
      version d'avant est gardée dans `sauvegardes\versions\`, puis Aria se lance depuis là. Une case crée un raccourci
      sur ton Bureau (décochée d'office ; si un raccourci existe déjà, la case propose de le mettre à jour). Le dossier
