@@ -101,7 +101,12 @@ pub fn lire_bilan(bilan: &str) -> (Resultat, &str) {
 
 /// Note une opération à la fin du journal. Ne renvoie pas d'erreur : un journal qui ne s'écrit pas ne doit pas faire
 /// échouer l'opération elle-même.
+///
+/// Un journal encore au format de la v2 est converti d'abord ([`convertir_l_ancien_format`]) : le socle le
+/// remplacerait sinon, et le lancement convertit seulement le dossier de données effectif, pas celui du profil où le
+/// pont de mise à jour écrit.
 pub fn noter(dossier: &Dossier, action: &str, objet: &str, resultat: Resultat, detail: Option<&str>) {
+    convertir_l_ancien_format(dossier);
     consigner(dossier, action, &bilan(objet, resultat, detail));
 }
 
@@ -333,6 +338,41 @@ mod tests {
         assert_eq!(
             (ops[1].genre.as_str(), ops[1].bilan.as_str()),
             ("Téléchargement", "[erreur] flux.gguf — coupé")
+        );
+    }
+
+    #[test]
+    fn noter_convertit_d_abord_un_ancien_journal_au_lieu_de_l_ecraser() {
+        let (_temp, dossier) = dossier();
+        fs::write(dossier.journal(), JOURNAL_V2).unwrap();
+        noter(&dossier, "Aria lancée", "premier", Resultat::Ok, None);
+        let ops = lire(&dossier);
+        let genres: Vec<&str> = ops.iter().map(|o| o.genre.as_str()).collect();
+        // Les trois anciennes entrées, la note de conversion, puis l'opération notée.
+        assert_eq!(
+            genres,
+            [
+                "Migration des réglages",
+                "Téléchargement",
+                "Modèle mis à la corbeille",
+                "journal",
+                "Aria lancée"
+            ]
+        );
+        assert_eq!(copies(&dossier, PREFIXE_AVANT_SOCLE).len(), 1);
+    }
+
+    #[test]
+    fn un_journal_deja_converti_n_est_pas_reconverti_par_noter() {
+        let (_temp, dossier) = dossier();
+        fs::write(dossier.journal(), JOURNAL_V2).unwrap();
+        noter(&dossier, "Premier", "", Resultat::Ok, None);
+        noter(&dossier, "Second", "", Resultat::Ok, None);
+        assert_eq!(copies(&dossier, PREFIXE_AVANT_SOCLE).len(), 1, "une seule copie");
+        assert_eq!(
+            lire(&dossier).iter().filter(|o| o.genre == "journal").count(),
+            1,
+            "une seule note"
         );
     }
 
