@@ -26,6 +26,19 @@ pub const EN_FOND: bool = true;
 /// portable seulement. Réglé par init.ps1 d'après la fiche projet.
 pub const INSTALLABLE: bool = true;
 
+/// Cet exe est-il une version d'essai (`X.Y.Z-essai.N`) ? Seules les versions d'essai gardent le mode portable (`data\`
+/// à côté de l'exe, `--portable`, « Lancer sans installer », « Ne plus me proposer ») : il isole l'essai d'une v2
+/// installée. Une version publiée suit la décision 0008 du modèle : chaque appli s'installe, sans lancement portable.
+pub fn est_essai() -> bool {
+    est_essai_la(VERSION)
+}
+
+/// [`est_essai`] pour une version donnée : « X.Y.Z-essai.N » est un essai, « X.Y.Z » ne l'est pas, ni un texte qui
+/// n'est pas une version.
+pub fn est_essai_la(version: &str) -> bool {
+    crate::mises_a_jour::lire_actuelle(version).is_some_and(|actuelle| actuelle.essai.is_some())
+}
+
 /// Ce que cette appli dit d'elle-même au socle du dépôt modèle (`aria-coeur`), qui en tire ses noms : « Aria Studio »,
 /// `Aria-Studio` et `.Aria-Studio`, ceux des constantes ci-dessus. À déclarer par [`declarer_au_socle`].
 pub const SOCLE: aria_coeur::identite::Identite = aria_coeur::identite::Identite {
@@ -52,6 +65,17 @@ pub fn declarer_au_socle() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seule_une_version_d_essai_en_est_une() {
+        assert!(est_essai_la("3.0.0-essai.1"));
+        assert!(est_essai_la("3.1.0-essai.12"));
+        assert!(!est_essai_la("3.0.0"));
+        assert!(!est_essai_la("3.0.0-essai.0"), "le numéro d'essai commence à 1");
+        assert!(!est_essai_la("3.0.0-beta.1"));
+        assert!(!est_essai_la("essai"));
+        assert!(!est_essai_la(""));
+    }
 
     #[test]
     fn l_identite_du_socle_donne_les_noms_de_l_appli() {
