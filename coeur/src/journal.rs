@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, Local};
 use serde_json::Value;
 
-use crate::sauvegardes::copier_sans_ecraser;
+use crate::copie::copier_sans_ecraser;
 use crate::{Dossier, donnees};
 
 pub use aria_coeur::journal::{OPERATIONS_MAX, Operation, consigner, lire};

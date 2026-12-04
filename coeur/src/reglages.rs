@@ -29,8 +29,8 @@ use chrono::{DateTime, Local, TimeDelta};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::copie::copier_sans_ecraser;
 use crate::journal::{self, Resultat};
-use crate::sauvegardes::copier_sans_ecraser;
 use crate::{Dossier, Erreur, donnees};
 
 pub use aria_coeur::{ReglagesFond, Vitesse};

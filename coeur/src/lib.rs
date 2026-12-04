@@ -12,6 +12,7 @@ pub mod collection;
 pub mod comfy;
 pub mod comfy_serveur;
 pub mod conversation;
+mod copie;
 pub mod creations;
 pub mod decoupage;
 pub mod decouvrir;
@@ -54,7 +55,7 @@ pub mod reprise;
 pub mod retouche;
 pub mod retrouver;
 pub mod rushes;
-pub mod sauvegardes;
+
 pub mod scenario;
 pub mod securite;
 pub mod securite_reglages;
@@ -67,7 +68,7 @@ pub mod voix;
 pub mod workflows;
 
 // Du socle partagé du dépôt modèle (`aria-coeur`) : le dossier de données, les secrets et les erreurs du cœur.
-pub use aria_coeur::{Dossier, Erreur, donnees, secrets};
+pub use aria_coeur::{Dossier, Erreur, donnees, sauvegardes, secrets};
 pub use reglages::{Reglages, ReglagesFond, Vitesse};
 
 use std::path::PathBuf;
