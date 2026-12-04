@@ -155,9 +155,24 @@ Ils sont l'objet de la migration de la v3 vers le socle partagé.
   `coeur/src/installation.rs`, `coeur/src/emplacements.rs`, `appli/src/installation.rs`,
   `interface/src/Installation.svelte`). La reprise automatique du `data\` d'une v2 portable vers l'installation, que
   la décision 0008 prévoit, n'est pas faite : un utilisateur de la v2 en portable doit y copier son dossier `data\`.
-- **Modèles et moteurs partagés** (décision 0009) : les modèles vivent dans `%USERPROFILE%\.Aria-Studio\modeles` ou dans
-  le dossier choisi (`emplacements.modeles`), les moteurs dans `moteurs\` (`services\` en portable). Il n'y a ni dossier
-  commun `%USERPROFILE%\.Aria`, ni registre d'usage, ni plage de versions de moteur (`coeur/src/emplacements.rs`).
+- **Modèles et moteurs partagés** (décision 0009), **en partie**. Fait : une nouvelle installation range ses modèles
+  dans le dossier commun `%USERPROFILE%\.Aria\modeles` (ou là où `ailleurs.txt` l'a déplacé), sauf en mode portable d'un
+  essai, qui n'écrit jamais chez les autres applis. Un dossier `.Aria-Studio\modeles` qui contient déjà des fichiers
+  (la v2 et les premières v3) reste le dossier des modèles : rien ne se déplace sans l'accord de l'utilisateur, et un
+  retour à la v2 retrouve ses modèles. Le dossier choisi dans Réglages passe avant (`modeles_par_defaut`,
+  `coeur/src/emplacements.rs`). **Pas fait** : la migration des modèles existants vers le dossier commun, les moteurs
+  (`moteurs\` ou `services\`, remplacés sur place avec `.prev`, au lieu d'une version par dossier avec plage et essai),
+  le choix du dossier des modèles propre à Studio (le contrat n'en connaît qu'un pour toute la famille, déplaçable une
+  fois), et les téléchargements de « Découvrir » (lien choisi par l'utilisateur, sans empreinte connue d'avance : le
+  contrat veut une source épinglée, taille et SHA-256, dans le dossier commun). **Registre** : quand les modèles sont
+  dans le dossier commun, Studio les déclare à `usage.json` au lancement (`coeur/src/usage_commun.rs`, sous le verrou du
+  dossier commun, un échec n'est qu'une ligne du journal), nommés par leur chemin relatif dans `modeles\` avec des
+  `/` ; il refuse de mettre à la corbeille un modèle qu'une autre appli déclare, en disant laquelle (sans bouton
+  « le faire quand même » : à ajouter quand une autre appli s'en servira). Les téléchargements ne sont pas faits sous
+  le verrou du dossier commun, qui ne sert qu'au registre. Je n'ai pas vu d'autre appli Aria qui lise ou écrive ce
+  dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
+  GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
+  registre reste à fixer avec elles.
 - **Fichiers du socle commun** : `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` diffèrent du modèle,
   volontairement. La version du modèle refuse les tags `vX.Y.Z-essai.N` que `release.yml` utilise pour les releases de
   test (un canal d'essai que le modèle ne tient pas), et elle exige l'empreinte de `Cargo.lock` posée par

@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use aria_coeur::commun::{self, Commun};
+
 use crate::installation::meme_dossier;
 use crate::{Dossier, reglages};
 
@@ -51,7 +53,7 @@ impl Emplacements {
             profil.clone()
         };
         let racine = dossier.racine().to_path_buf();
-        let modeles = modeles_choisis(&dossier).unwrap_or_else(|| racine.join(DOSSIER_MODELES));
+        let modeles = modeles_choisis(&dossier).unwrap_or_else(|| modeles_par_defaut(&dossier, portable));
         let moteurs = racine.join(if portable {
             DOSSIER_MOTEURS_PORTABLE
         } else {
@@ -106,7 +108,7 @@ impl Emplacements {
         let choisi = reglages::section(&self.dossier, SECTION)
             .and_then(|s| s.get(CLE_MODELES)?.as_str().map(str::to_owned))
             .filter(|c| !c.trim().is_empty());
-        let defaut = self.dossier.racine().join(DOSSIER_MODELES);
+        let defaut = modeles_par_defaut(&self.dossier, self.portable);
         let prochain = modeles_choisis(&self.dossier).unwrap_or_else(|| defaut.clone());
         EtatEmplacements {
             portable: self.portable,
@@ -209,6 +211,46 @@ fn est_portable(dossier_exe: &Path, profil: &Dossier) -> bool {
     dossier_exe.join(DOSSIER_DATA).is_dir() && !meme_dossier(dossier_exe, profil.racine())
 }
 
+/// Le dossier des modèles quand l'utilisateur n'en a pas choisi (décision 0009 du modèle : les modèles de la famille
+/// vivent dans `%USERPROFILE%\.Aria\modeles`) :
+///
+/// - en mode portable (un essai), `modeles\` à côté de l'exe : l'essai n'écrit rien chez les autres applis ;
+/// - si `<dossier de données>\modeles` contient déjà des fichiers (la v2 et les v3 d'avant les y rangent), ils restent
+///   où ils sont : rien ne se déplace sans l'accord de l'utilisateur ;
+/// - sinon, le dossier commun `modeles\` (déplacé ou non, `ailleurs.txt`), qui n'est créé que le jour où un modèle y
+///   est posé.
+fn modeles_par_defaut(dossier: &Dossier, portable: bool) -> PathBuf {
+    let propre = dossier.racine().join(DOSSIER_MODELES);
+    if portable || contient_un_fichier(&propre) {
+        return propre;
+    }
+    commun_de(dossier).map_or(propre, |commun| commun.modeles())
+}
+
+/// Le dossier commun de la famille, `.Aria` à côté du dossier de données dans le profil de l'utilisateur, ou là où
+/// `ailleurs.txt` l'a déplacé. Rien si le dossier de données n'a pas de dossier parent.
+pub fn commun_de(dossier: &Dossier) -> Option<Commun> {
+    let profil = dossier.racine().parent()?;
+    Some(Commun::depuis(&profil.join(commun::NOM)))
+}
+
+/// Le dossier contient-il un fichier ? S'arrête au premier trouvé : un dossier de plusieurs Go de modèles se tranche
+/// tout de suite, et les dossiers vides ne comptent pas. Les liens et jonctions sont suivis (un dossier `modeles\`
+/// qui pointe vers un autre disque est un dossier de modèles), sur une profondeur bornée contre les boucles.
+fn contient_un_fichier(dossier: &Path) -> bool {
+    fn cherche(dossier: &Path, reste: u8) -> bool {
+        let Ok(entrees) = std::fs::read_dir(dossier) else {
+            return false;
+        };
+        entrees.flatten().any(|e| match std::fs::metadata(e.path()) {
+            Ok(meta) if meta.is_dir() => reste > 0 && cherche(&e.path(), reste - 1),
+            Ok(meta) => meta.is_file(),
+            Err(_) => false,
+        })
+    }
+    cherche(dossier, 8)
+}
+
 /// Le dossier des modèles choisi dans les réglages, s'il est donné en chemin complet.
 fn modeles_choisis(dossier: &Dossier) -> Option<PathBuf> {
     let section = reglages::section(dossier, SECTION)?;
@@ -240,15 +282,112 @@ mod tests {
         }
     }
 
+    /// Le dossier commun de la famille, à côté de `.Aria-Studio` dans le profil de l'utilisateur.
+    fn commun(e: &Essai) -> PathBuf {
+        e.profil.racine().parent().unwrap().join(".Aria")
+    }
+
     #[test]
-    fn par_defaut_tout_est_dans_le_profil() {
+    fn par_defaut_les_donnees_et_les_moteurs_sont_dans_le_profil() {
         let e = essai();
         let lieux = Emplacements::decider(&e.exe, &e.profil, true);
         assert!(!lieux.portable);
         assert_eq!(lieux.dossier, e.profil);
         assert_eq!(lieux.data, e.profil.racine().join("data"));
-        assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
         assert_eq!(lieux.moteurs, e.profil.racine().join("moteurs"));
+    }
+
+    #[test]
+    fn une_nouvelle_installation_range_les_modeles_dans_le_dossier_commun() {
+        let e = essai();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, commun(&e).join("modeles"));
+        // Rien n'est créé tant qu'aucun modèle n'y est posé.
+        assert!(!commun(&e).exists());
+        // Des dossiers vides, ceux d'un lancement d'avant, ne font pas des modèles.
+        fs::create_dir_all(e.profil.racine().join("modeles").join("image").join("Krea2")).unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, commun(&e).join("modeles"));
+    }
+
+    #[test]
+    fn des_modeles_deja_la_restent_ou_ils_sont() {
+        let e = essai();
+        let profond = e
+            .profil
+            .racine()
+            .join("modeles")
+            .join("image")
+            .join("Krea2")
+            .join("modeles");
+        fs::create_dir_all(&profond).unwrap();
+        fs::write(profond.join("krea2.safetensors"), b"x").unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
+        // Même si le dossier commun a déjà des modèles d'une autre appli : ceux de Studio ne bougent pas.
+        fs::create_dir_all(commun(&e).join("modeles")).unwrap();
+        fs::write(commun(&e).join("modeles").join("autre.gguf"), b"x").unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
+    }
+
+    #[test]
+    fn un_modele_dans_la_corbeille_compte_comme_des_modeles_deja_la() {
+        let e = essai();
+        let corbeille = e.profil.racine().join("modeles").join(".corbeille").join("llm");
+        fs::create_dir_all(&corbeille).unwrap();
+        fs::write(corbeille.join("vieux.gguf"), b"x").unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
+    }
+
+    #[test]
+    fn le_dossier_commun_deplace_est_suivi() {
+        let e = essai();
+        let ailleurs = e._temp.path().join("disque-d").join("Aria");
+        fs::create_dir_all(commun(&e)).unwrap();
+        fs::write(commun(&e).join("ailleurs.txt"), ailleurs.display().to_string()).unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, ailleurs.join("modeles"));
+    }
+
+    #[test]
+    fn en_mode_portable_les_modeles_ne_vont_jamais_dans_le_dossier_commun() {
+        let e = essai();
+        fs::create_dir(e.exe.join("data")).unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert!(lieux.portable);
+        assert_eq!(lieux.modeles, e.exe.join("modeles"));
+        assert!(!commun(&e).exists());
+    }
+
+    #[test]
+    fn le_choix_de_l_utilisateur_passe_avant_le_dossier_commun() {
+        let e = essai();
+        let choisi = e._temp.path().join("mes-modeles");
+        let reglages = serde_json::json!({ "emplacements": { "modeles": choisi.to_string_lossy() } });
+        fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.modeles, choisi);
+    }
+
+    #[test]
+    fn contient_un_fichier_ne_compte_ni_les_dossiers_vides_ni_les_dossiers_trop_profonds() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(!contient_un_fichier(&temp.path().join("absent")));
+        let vides = temp.path().join("a").join("b");
+        fs::create_dir_all(&vides).unwrap();
+        assert!(!contient_un_fichier(temp.path()));
+        fs::write(vides.join("m.safetensors"), b"x").unwrap();
+        assert!(contient_un_fichier(temp.path()));
+        // Une boucle de dossiers (liens) ne fait pas tourner la recherche sans fin : la profondeur est bornée.
+        let mut profond = temp.path().join("autre");
+        for i in 0..12 {
+            profond = profond.join(format!("d{i}"));
+        }
+        fs::create_dir_all(&profond).unwrap();
+        fs::write(profond.join("trop-loin.gguf"), b"x").unwrap();
+        assert!(!contient_un_fichier(&temp.path().join("autre")));
     }
 
     #[test]
@@ -300,8 +439,27 @@ mod tests {
             let reglages = serde_json::json!({ "emplacements": { "modeles": valeur } });
             fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
             let lieux = Emplacements::decider(&e.exe, &e.profil, true);
-            assert_eq!(lieux.modeles, e.profil.racine().join("modeles"), "{valeur:?}");
+            // Retour au dossier par défaut : le dossier commun, pour une installation sans modèles.
+            assert_eq!(lieux.modeles, commun(&e).join("modeles"), "{valeur:?}");
         }
+    }
+
+    #[test]
+    fn reglages_montre_le_dossier_par_defaut_de_cette_installation() {
+        let e = essai();
+        let neuf = Emplacements::decider(&e.exe, &e.profil, true).etat();
+        assert_eq!(
+            neuf.modeles_defaut,
+            commun(&e).join("modeles").display().to_string()
+        );
+        assert!(!neuf.redemarrage);
+        // Avec des modèles dans l'ancien dossier, c'est lui, le défaut.
+        let ancien = e.profil.racine().join("modeles");
+        fs::create_dir_all(&ancien).unwrap();
+        fs::write(ancien.join("m.safetensors"), b"x").unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        assert_eq!(lieux.etat().modeles_defaut, ancien.display().to_string());
+        assert_eq!(lieux.modeles, ancien);
     }
 
     #[test]

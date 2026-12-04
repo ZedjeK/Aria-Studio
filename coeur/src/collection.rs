@@ -23,7 +23,7 @@ use serde_json::{Map, Value, json};
 use crate::decouvrir::{self, EntetesDe};
 use crate::modeles::{self, DOSSIER_LLM};
 use crate::telechargement::{Reseau, modifier_registre, registre};
-use crate::{Dossier, fiches, journal, llm, reglages, workflows};
+use crate::{Dossier, fiches, journal, llm, reglages, usage_commun, workflows};
 
 /// Le dossier de la corbeille, dans le dossier des modèles.
 pub const CORBEILLE: &str = ".corbeille";
@@ -637,6 +637,14 @@ pub fn mettre_a_la_corbeille(
     cle: &str,
 ) -> Result<(), String> {
     let fichier = dans(modeles_dir, cle)?;
+    // Dans le dossier commun, un modèle qu'une autre appli utilise ne part pas à la corbeille : il lui manquerait.
+    let autres = usage_commun::autres_applis(dossier, modeles_dir, cle);
+    if !autres.is_empty() {
+        return Err(format!(
+            "Ce modèle sert aussi à : {}. Retire-le d'abord de cette appli, ou supprime le fichier à la main.",
+            autres.join(", ")
+        ));
+    }
     let fiche = registre(data).get(cle).cloned();
     let a_la_main = fiche.is_none();
     if a_la_main {
