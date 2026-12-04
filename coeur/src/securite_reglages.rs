@@ -350,10 +350,10 @@ mod tests {
                 .unwrap_err()
                 .ends_with("est déjà dans tes ajouts")
         );
-        // Le fichier garde le reste et suit le format de la v2.
+        // Le fichier garde le reste et suit le format du socle : la section sous `appli`, le fond complet.
         let relu: Value = serde_json::from_str(&fs::read_to_string(d.reglages()).unwrap()).unwrap();
-        assert_eq!(relu["securite"], json!({"sensibles": ["mot inventé"]}));
-        assert_eq!(relu["fond"], json!({"actif": false}));
+        assert_eq!(relu["appli"]["securite"], json!({"sensibles": ["mot inventé"]}));
+        assert_eq!(relu["fond"]["actif"], json!(false));
         // L'ajout compte aussitôt pour le filtre.
         assert!(essayer(&d, "a child, mot inventé").unwrap().bloque);
         assert!(
@@ -363,7 +363,7 @@ mod tests {
         );
         assert!(retirer(&d, "sensibles", "absent").is_err());
         let relu: Value = serde_json::from_str(&fs::read_to_string(d.reglages()).unwrap()).unwrap();
-        assert!(relu.get("securite").is_none());
+        assert!(relu["appli"].get("securite").is_none());
     }
 
     #[test]

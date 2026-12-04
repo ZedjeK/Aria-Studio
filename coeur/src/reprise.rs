@@ -74,14 +74,11 @@ fn chemin_de(section: &Map<String, Value>, cle: &str) -> Option<PathBuf> {
     (!texte.is_empty() && chemin.is_absolute()).then_some(chemin)
 }
 
-/// Les emplacements réglés dans le `reglages.json` de la v2, lus sans passer par le module des réglages (qui pourrait
-/// sauvegarder ou réécrire le fichier) : rien n'est jamais écrit chez la v2.
+/// Les emplacements réglés dans le `reglages.json` de la v2, au format de la v2 ou à celui du socle. Le module des
+/// réglages lit sans jamais rien écrire (convertir est un acte d'écriture, fait seulement sur le dossier de l'appli) :
+/// rien n'est jamais écrit chez la v2.
 fn emplacements_v2(v2: &Path) -> Map<String, Value> {
-    std::fs::read_to_string(v2.join("reglages.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok())
-        .and_then(|v| v.get(SECTION)?.as_object().cloned())
-        .unwrap_or_default()
+    crate::reglages::section(&crate::Dossier::a(v2), SECTION).unwrap_or_default()
 }
 
 /// Le dossier des modèles d'une v2 : celui de ses réglages, sinon `modeles\` ; reconnu à ses familles.
