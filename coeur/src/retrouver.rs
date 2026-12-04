@@ -518,7 +518,7 @@ mod tests {
         poser(&c, &lora, b"autre contenu");
         assert_ne!(empreinte_gardee(&c.dossier, &c.modeles, &lora).unwrap(), sha_lora);
         assert_eq!(
-            journal::lire(&c.dossier)[0].action,
+            journal::lire(&c.dossier).last().unwrap().genre,
             "Sources des modèles recherchées"
         );
     }

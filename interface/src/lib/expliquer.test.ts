@@ -11,9 +11,9 @@ describe('expliquer une erreur', () => {
   });
 
   it('prend le message d’une opération du Journal', () => {
-    expect(erreurDuJournal({ action: 'Téléchargement', objet: 'x.gguf', detail: 'Espace disque insuffisant' })).toBe(
-      'Espace disque insuffisant',
-    );
-    expect(erreurDuJournal({ action: 'Téléchargement', objet: 'x.gguf' })).toBe('Téléchargement · x.gguf');
+    expect(
+      erreurDuJournal({ type: 'Téléchargement', bilan: '[erreur] x.gguf — Espace disque insuffisant' }),
+    ).toBe('Espace disque insuffisant');
+    expect(erreurDuJournal({ type: 'Téléchargement', bilan: '[erreur] x.gguf' })).toBe('Téléchargement · x.gguf');
   });
 });

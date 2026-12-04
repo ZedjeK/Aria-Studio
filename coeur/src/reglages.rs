@@ -643,8 +643,8 @@ mod tests {
         reglages.enregistrer(&dossier).unwrap();
         let ops = journal::lire(&dossier);
         assert_eq!(ops.len(), 1);
-        assert_eq!(ops[0].action, "Réglages modifiés");
-        assert_eq!(ops[0].objet, "mises_a_jour");
+        assert_eq!(ops[0].genre, "Réglages modifiés");
+        assert!(ops[0].bilan.starts_with("mises_a_jour"), "{}", ops[0].bilan);
         reglages.enregistrer(&dossier).unwrap();
         assert_eq!(journal::lire(&dossier).len(), 1, "rien n'a changé : rien de noté");
     }
