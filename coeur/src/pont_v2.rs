@@ -797,9 +797,9 @@ mod tests {
         let operations = journal::lire(&dossier);
         assert_eq!(operations.len(), 1);
         let operation = operations.first().unwrap();
-        assert_eq!(operation.action, "Mise à jour installée");
-        assert_eq!(operation.objet, "2.4.1 → 3.0.0");
-        assert_eq!(operation.resultat, Resultat::Ok);
+        assert_eq!(operation.genre, "Mise à jour installée");
+        assert_eq!(operation.bilan, "2.4.1 → 3.0.0");
+        assert_eq!(journal::lire_bilan(&operation.bilan).0, Resultat::Ok);
         // Une seconde lecture ne note rien de plus.
         assert_eq!(bilan_au_demarrage(&dossier, "3.0.0"), None);
         assert_eq!(journal::lire(&dossier).len(), 1);
@@ -815,11 +815,11 @@ mod tests {
         assert_eq!(bilan.tourne, "2.4.1");
         let operations = journal::lire(&dossier);
         let operation = operations.first().unwrap();
-        assert_eq!(operation.action, "Mise à jour non installée");
-        assert_eq!(operation.objet, "2.4.1 → 3.0.0");
-        assert_eq!(operation.resultat, Resultat::Erreur);
-        let detail = operation.detail.as_deref().unwrap_or_default();
-        assert!(detail.contains("2.4.1"), "{detail}");
+        assert_eq!(operation.genre, "Mise à jour non installée");
+        let (resultat, texte) = journal::lire_bilan(&operation.bilan);
+        assert_eq!(resultat, Resultat::Erreur);
+        assert!(texte.starts_with("2.4.1 → 3.0.0 — "), "{texte}");
+        assert!(texte.contains("2.4.1"), "{texte}");
     }
 
     #[test]
@@ -836,7 +836,13 @@ mod tests {
         let bilan = bilan_au_demarrage(&dossier, "3.0.0").unwrap();
         assert!(!bilan.installee);
         let operations = journal::lire(&dossier);
-        assert_eq!(operations.first().unwrap().objet, "? → ?");
+        assert!(
+            journal::lire_bilan(&operations.first().unwrap().bilan)
+                .1
+                .starts_with("? → ?"),
+            "{}",
+            operations.first().unwrap().bilan
+        );
     }
 
     #[test]

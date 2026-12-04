@@ -147,6 +147,8 @@ fn lancer() -> Result<(), String> {
     // Avant tout appel au socle : il en tire le dossier de données et l'entropie des secrets.
     studio_coeur::identite::declarer_au_socle()?;
     let profil = Dossier::du_profil().map_err(|e| e.to_string())?;
+    // Le journal de la v2 se convertit avant tout ce qui peut écrire dans le journal du socle, qui le remplacerait.
+    journal::convertir_l_ancien_format(&profil);
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Lancé par la mise à jour intégrée de la v2 (`--mise-a-jour <pid> <ancien lanceur>`) : installer, relancer et
     // s'arrêter, sans fenêtre ni instance unique.
@@ -161,6 +163,10 @@ fn lancer() -> Result<(), String> {
     let emplacements = Emplacements::decider(&dossier_exe, &profil);
     let dossier = emplacements.dossier.clone();
     dossier.preparer().map_err(|e| e.to_string())?;
+    // Mode portable : le dossier de données n'est pas celui du profil, et son journal se convertit aussi.
+    if dossier.racine() != profil.racine() {
+        journal::convertir_l_ancien_format(&dossier);
+    }
     // Lancé par Claude : le relais MCP seul, sans fenêtre, sans journal de lancement ni instance unique.
     if std::env::args().skip(1).any(|a| a == mcp::ARGUMENT) {
         mcp::relayer(&dossier);

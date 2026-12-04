@@ -69,10 +69,12 @@ pub fn mesurer_disque(app: AppHandle, etat: State<'_, Etat>) -> Result<Espace, S
     Ok(espace)
 }
 
-/// Les dernières opérations du journal, la plus récente d'abord.
+/// Les dernières opérations du journal, la plus récente d'abord (le journal du socle les garde dans l'autre sens).
 #[tauri::command]
 pub fn lire_journal(etat: State<'_, Etat>) -> Vec<Operation> {
-    journal::lire(&etat.dossier)
+    let mut operations = journal::lire(&etat.dossier);
+    operations.reverse();
+    operations
 }
 
 /// Quitte l'appli, icône de notification comprise.

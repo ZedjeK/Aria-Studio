@@ -608,11 +608,10 @@ mod tests {
         assert!(!creations::dossier(d).join(format!("{jetee}.png")).exists());
         assert!(creations::fiche(d, &garde).is_ok());
         assert!(creations::fiche(d, &clip_jete).is_ok());
-        let entree = &journal::lire(&dossier)[0];
-        assert_eq!(
-            (entree.action.as_str(), entree.objet.as_str()),
-            ("Corbeille vidée", "rushes")
-        );
+        let ops = journal::lire(&dossier);
+        let entree = ops.last().unwrap();
+        assert_eq!(entree.genre, "Corbeille vidée");
+        assert!(entree.bilan.starts_with("rushes"), "{}", entree.bilan);
         assert_eq!(vider_corbeille(&dossier, d, "images").unwrap(), 0);
     }
 }

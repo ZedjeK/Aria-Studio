@@ -1013,7 +1013,10 @@ mod tests {
         mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").unwrap();
         assert_eq!(vider_corbeille(&b.dossier, &b.data, &b.modeles).unwrap(), (1, 5));
         assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
-        assert_eq!(journal::lire(&b.dossier)[0].action, "Corbeille des modèles vidée");
+        assert_eq!(
+            journal::lire(&b.dossier).last().unwrap().genre,
+            "Corbeille des modèles vidée"
+        );
     }
 
     /// Un dossier de modèles d'Aria dont le chemin commence et finit comme dit (hors fichiers de base).
@@ -1076,9 +1079,10 @@ mod tests {
         let b = banc();
         poser(&b, "llm/main.gguf", b"poids", false);
         mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/main.gguf").unwrap();
-        let entree = &journal::lire(&b.dossier)[0];
-        assert_eq!(entree.action, "Modèle mis à la corbeille");
-        assert_eq!(entree.detail.as_deref(), Some("déposé à la main"));
+        let ops = journal::lire(&b.dossier);
+        let entree = ops.last().unwrap();
+        assert_eq!(entree.genre, "Modèle mis à la corbeille");
+        assert!(entree.bilan.ends_with("— déposé à la main"), "{}", entree.bilan);
         // Rien n'est effacé tant que la corbeille n'est pas vidée.
         let copie = b.modeles.join(".corbeille/llm/main.gguf");
         assert_eq!(fs::read(&copie).unwrap(), b"poids");

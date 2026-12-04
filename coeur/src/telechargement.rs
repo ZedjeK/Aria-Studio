@@ -759,7 +759,7 @@ mod tests {
             "Déjà installé sous un autre nom : image/_base/vae/vae.safetensors"
         );
         let journal = journal::lire(&Dossier::a(temp.path()));
-        assert_eq!(journal[0].action, "Modèle téléchargé");
+        assert_eq!(journal.last().unwrap().genre, "Modèle téléchargé");
     }
 
     #[test]
@@ -781,7 +781,7 @@ mod tests {
             assert_eq!(fin.etat, "termine", "passage {passage} : {:?}", fin.erreur);
             let journal = journal::lire(&Dossier::a(temp.path()));
             assert_eq!(
-                journal.first().map(|o| o.action.as_str()),
+                journal.last().map(|o| o.genre.as_str()),
                 Some("Modèle téléchargé"),
                 "passage {passage}"
             );
@@ -801,7 +801,7 @@ mod tests {
             assert_eq!(fin.etat, "erreur", "passage {passage}");
             let journal = journal::lire(&Dossier::a(temp.path()));
             assert_eq!(
-                journal.first().map(|o| o.action.as_str()),
+                journal.last().map(|o| o.genre.as_str()),
                 Some("Téléchargement en échec"),
                 "passage {passage}"
             );

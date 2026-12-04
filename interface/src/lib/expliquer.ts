@@ -2,6 +2,7 @@
 // concrets dans l'appli (studio_coeur::expliquer).
 
 import type { Certitude, Explication } from './api';
+import { lireBilan } from './journal';
 
 /** La certitude, telle qu'on la lit. */
 export function libelleCertitude(certitude: Certitude): string {
@@ -21,8 +22,13 @@ export function libelleSource(e: Pick<Explication, 'source' | 'llm'>): string {
   return 'Aucune cause connue';
 }
 
-/** Le message d'une opération du Journal à expliquer : sa précision, sinon ce sur quoi elle portait. */
-export function erreurDuJournal(op: { action: string; objet: string; detail?: string }): string {
-  const detail = op.detail?.trim();
-  return detail ? detail : `${op.action} · ${op.objet}`;
+/**
+ * Le message d'une opération du Journal à expliquer : sa précision (ce qui suit le premier « — » du bilan), sinon ce
+ * sur quoi elle portait.
+ */
+export function erreurDuJournal(op: { type: string; bilan: string }): string {
+  const { texte } = lireBilan(op.bilan);
+  const coupure = texte.indexOf(' — ');
+  const detail = coupure >= 0 ? texte.slice(coupure + 3).trim() : '';
+  return detail ? detail : `${op.type} · ${texte}`;
 }

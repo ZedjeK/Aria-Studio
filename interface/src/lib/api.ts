@@ -57,17 +57,14 @@ export const mesurerDisque = (): Promise<Espace> => invoke<Espace>('mesurer_disq
 /** Comment une opération s'est terminée (journal::Resultat). */
 export type Resultat = 'ok' | 'erreur' | 'partiel' | 'annule';
 
-/** Une opération du journal (journal.json), au format de la v2. */
+/** Une opération du journal (journal.json), au format du socle (aria_coeur::journal::Operation). */
 export interface Operation {
-  /** Heure locale à la seconde, sans décalage : « 2026-11-14T10:12:03 ». */
+  /** Heure locale, avec ou sans décalage : « 2026-11-21T19:05:00+01:00 », ou « 2026-11-14T10:12:03 » (journal de la v2). */
   date: string;
-  /** Ce qui a été fait. */
-  action: string;
-  /** Sur quoi ; vide s'il n'y a rien à préciser. */
-  objet: string;
-  resultat: Resultat;
-  /** Une précision, absente le plus souvent. */
-  detail?: string;
+  /** Le genre d'opération : « Téléchargement », « Réglages modifiés »… */
+  type: string;
+  /** Ce qui s'est passé, en une ligne ; le résultat y est en tête quand ce n'est pas « ok » (voir `lireBilan`). */
+  bilan: string;
 }
 
 /** L'état d'un moteur sur le disque (studio_coeur::moteurs::Statut). */
