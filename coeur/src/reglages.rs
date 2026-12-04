@@ -260,14 +260,14 @@ fn ecrire_sections(
             (Sections::new(), None)
         }
     };
-    modification(&mut sections).map_err(|e| Erreur::fichier("préparation de", &chemin, e.into()))?;
+    modification(&mut sections).map_err(|e| crate::erreur_fichier("préparation de", &chemin, e.into()))?;
     if avant.as_ref() == Some(&sections) {
         return Ok(());
     }
     if avant.is_some() {
         sauvegarder(dossier, &chemin, Local::now())?;
     }
-    let octets = texte(&sections).map_err(|e| Erreur::fichier("préparation de", &chemin, e.into()))?;
+    let octets = texte(&sections).map_err(|e| crate::erreur_fichier("préparation de", &chemin, e.into()))?;
     donnees::ecrire_entier(&chemin, &octets)?;
     let changees: Vec<&str> = sections
         .iter()
@@ -336,7 +336,7 @@ fn lire(chemin: &Path) -> Result<Contenu, Erreur> {
         }),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Contenu::Absent),
         Err(e) if e.kind() == ErrorKind::InvalidData => Ok(Contenu::Illisible),
-        Err(e) => Err(Erreur::fichier("lecture de", chemin, e)),
+        Err(e) => Err(crate::erreur_fichier("lecture de", chemin, e)),
     }
 }
 
@@ -377,7 +377,7 @@ fn texte(sections: &Sections) -> Result<Vec<u8>, serde_json::Error> {
 /// [`SAUVEGARDES_GARDEES`] dernières copies.
 fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Result<PathBuf, Erreur> {
     let destination = dossier.sauvegardes();
-    fs::create_dir_all(&destination).map_err(|e| Erreur::fichier("création de", &destination, e))?;
+    fs::create_dir_all(&destination).map_err(|e| crate::erreur_fichier("création de", &destination, e))?;
     let mut quand = quand;
     loop {
         let cible = destination.join(format!(
@@ -391,7 +391,7 @@ fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Resu
             }
             // Deux sauvegardes dans la même microseconde : la suivante prend la microseconde d'après.
             Err(e) if e.kind() == ErrorKind::AlreadyExists => quand += TimeDelta::microseconds(1),
-            Err(e) => return Err(Erreur::fichier("sauvegarde vers", cible, e)),
+            Err(e) => return Err(crate::erreur_fichier("sauvegarde vers", cible, e)),
         }
     }
 }
@@ -400,7 +400,7 @@ fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Resu
 /// réécrit.
 fn mettre_de_cote(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Result<PathBuf, Erreur> {
     let destination = dossier.sauvegardes();
-    fs::create_dir_all(&destination).map_err(|e| Erreur::fichier("création de", &destination, e))?;
+    fs::create_dir_all(&destination).map_err(|e| crate::erreur_fichier("création de", &destination, e))?;
     let horodatage = quand.format("%Y%m%d-%H%M%S");
     let mut n = 1u32;
     loop {
@@ -409,7 +409,7 @@ fn mettre_de_cote(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> R
         match copier_sans_ecraser(chemin, &cible) {
             Ok(()) => return Ok(cible),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => n += 1,
-            Err(e) => return Err(Erreur::fichier("mise de côté vers", cible, e)),
+            Err(e) => return Err(crate::erreur_fichier("mise de côté vers", cible, e)),
         }
     }
 }

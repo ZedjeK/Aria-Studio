@@ -17,7 +17,6 @@ pub mod decoupage;
 pub mod decouvrir;
 pub mod demarrage;
 pub mod directions;
-pub mod donnees;
 pub mod emplacements;
 pub mod estimation;
 pub mod expliquer;
@@ -57,7 +56,6 @@ pub mod retrouver;
 pub mod rushes;
 pub mod sauvegardes;
 pub mod scenario;
-pub mod secrets;
 pub mod securite;
 pub mod securite_reglages;
 pub mod sequences;
@@ -68,43 +66,21 @@ pub mod verification;
 pub mod voix;
 pub mod workflows;
 
-pub use donnees::Dossier;
+// Du socle partagé du dépôt modèle (`aria-coeur`) : le dossier de données, les secrets et les erreurs du cœur.
+pub use aria_coeur::{Dossier, Erreur, donnees, secrets};
 pub use reglages::{Reglages, ReglagesFond, Vitesse};
 
 use std::path::PathBuf;
 
-/// Les erreurs du cœur, en français : elles peuvent être montrées telles quelles à l'utilisateur.
-#[derive(Debug, thiserror::Error)]
-pub enum Erreur {
-    /// Ni `USERPROFILE` ni `HOME` : impossible de savoir où ranger le dossier de données.
-    #[error("le dossier de l'utilisateur est introuvable (ni USERPROFILE ni HOME)")]
-    ProfilIntrouvable,
-
-    /// Une lecture ou une écriture a échoué ; le chemin dit où.
-    #[error("{action} {chemin} : {source}")]
-    Fichier {
-        action: &'static str,
-        chemin: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-
-    /// Le fichier à sauvegarder n'existe pas.
-    #[error("fichier à sauvegarder introuvable : {0}")]
-    AbsentASauvegarder(PathBuf),
-
-    /// Un nom de secret qui pourrait sortir du dossier des secrets.
-    #[error("nom de secret refusé : « {0} » (lettres minuscules, chiffres et tirets, 64 caractères au plus)")]
-    NomDeSecret(String),
-}
-
-impl Erreur {
-    /// Raccourci pour une erreur de fichier.
-    pub(crate) fn fichier(action: &'static str, chemin: impl Into<PathBuf>, source: std::io::Error) -> Self {
-        Self::Fichier {
-            action,
-            chemin: chemin.into(),
-            source,
-        }
+/// Raccourci pour une erreur de fichier : celui du socle (`Erreur::fichier`) n'est pas public.
+pub(crate) fn erreur_fichier(
+    action: &'static str,
+    chemin: impl Into<PathBuf>,
+    source: std::io::Error,
+) -> Erreur {
+    Erreur::Fichier {
+        action,
+        chemin: chemin.into(),
+        source,
     }
 }
