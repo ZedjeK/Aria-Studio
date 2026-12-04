@@ -106,7 +106,10 @@ fn reprendre_la_v2(emplacements: Emplacements, dossier_exe: &Path, profil: &Doss
                 Some(&format!("lue sans y écrire ; {}", liste.join(" ; "))),
             );
             // Le dossier des modèles est décidé au lancement : on le relit.
-            (Emplacements::decider(dossier_exe, profil), false)
+            (
+                Emplacements::decider(dossier_exe, profil, identite::est_essai()),
+                false,
+            )
         }
         Ok(Issue::V2Lancee) => {
             journal::noter(
@@ -160,7 +163,8 @@ fn lancer() -> Result<(), String> {
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| profil.racine().to_path_buf());
-    let emplacements = Emplacements::decider(&dossier_exe, &profil);
+    // Le mode portable (`data\` à côté de l'exe) n'existe que pour une version d'essai.
+    let emplacements = Emplacements::decider(&dossier_exe, &profil, identite::est_essai());
     let dossier = emplacements.dossier.clone();
     dossier.preparer().map_err(|e| e.to_string())?;
     // Mode portable : le dossier de données n'est pas celui du profil, et son journal se convertit aussi.
@@ -397,7 +401,7 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
     // Restes d'un remplacement précédent, maintenant que l'ancienne version est arrêtée.
     studio_coeur::installation::nettoyer(&dossier.programme());
     // Exe lancé hors de programme (zip décompressé) : proposition de s'installer, avant la fenêtre de l'appli.
-    // Jamais en mode portable, comme en v2.
+    // Jamais en mode portable, qui n'existe que pour une version d'essai (une version publiée s'installe toujours).
     let proposer = !silencieux
         && !emplacements.portable
         && std::env::current_exe().is_ok_and(|exe| {
@@ -406,6 +410,7 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
                 &dossier,
                 &Reglages::charger(&dossier),
                 &arguments,
+                identite::est_essai(),
             )
         });
     let cache_webview = dossier.cache_webview();

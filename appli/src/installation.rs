@@ -1,6 +1,7 @@
 //! La proposition d'installation (fenêtre « installation », vue `Installation.svelte`) : montrée au lancement d'un
 //! exe hors de `programme\`, avant la fenêtre de l'appli. « Installer » range l'appli dans le dossier de données et
-//! la relance de là ; « Lancer sans installer » ouvre l'appli sur place ; la croix ferme tout.
+//! la relance de là ; « Lancer sans installer » (versions d'essai seulement) ouvre l'appli sur place ; la croix
+//! ferme tout, et dans une version publiée refuser l'installation ferme donc l'appli (décision 0008 du modèle).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -49,6 +50,9 @@ pub struct InfosInstallation {
     raccourci_existe: bool,
     /// « Démarrer avec Windows » est coché : il visera l'exe installé.
     demarrage_actif: bool,
+    /// Version d'essai : « Lancer sans installer » et « Ne plus me proposer » existent. Une version publiée
+    /// s'installe, ou se ferme.
+    essai: bool,
 }
 
 /// Le raccourci du Bureau : « Aria Nom.lnk ».
@@ -78,6 +82,7 @@ pub fn infos_installation(app: AppHandle, etat: State<'_, Etat>) -> InfosInstall
         raccourci_existe: raccourci.as_deref().is_some_and(Path::exists),
         raccourci: raccourci.map(|c| c.display().to_string()),
         demarrage_actif: demarrage_auto::est_actif(),
+        essai: identite::est_essai(),
     }
 }
 
@@ -152,13 +157,20 @@ pub fn relancer(app: &AppHandle, exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Ouvre l'appli sur place. « Ne plus me proposer » est enregistré dans les réglages.
+/// Ouvre l'appli sur place. « Ne plus me proposer » est enregistré dans les réglages. Réservé aux versions d'essai : une
+/// version publiée s'installe, et la vue ne propose pas ce bouton ; ce refus est la garde si l'interface se trompe.
 #[tauri::command]
 pub fn lancer_sans_installer(
     app: AppHandle,
     etat: State<'_, Etat>,
     ne_plus_proposer: bool,
 ) -> Result<(), String> {
+    if !identite::est_essai() {
+        return Err(
+            "« Lancer sans installer » n'existe que dans les versions d'essai : cette version s'installe."
+                .to_owned(),
+        );
+    }
     if ne_plus_proposer {
         let reglages = Reglages {
             proposer_installation: false,

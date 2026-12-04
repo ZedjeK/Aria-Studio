@@ -1,7 +1,7 @@
 //! Installation par l'exe lui-même : lancé depuis le zip décompressé, il propose de se ranger dans `programme\` du
 //! dossier de données avec tout ce que liste `fichiers.txt`, en gardant la version qui s'y trouvait. Ce n'est pas
-//! un installeur : rien n'est écrit hors du dossier de données, sauf le raccourci demandé, et l'exe reste
-//! utilisable là où il est (« Lancer sans installer »).
+//! un installeur : rien n'est écrit hors du dossier de données, sauf le raccourci demandé. Une version d'essai
+//! reste utilisable là où elle est (« Lancer sans installer ») ; une version publiée s'installe (décision 0008).
 //!
 //! Les copies ne reprennent que le contenu des fichiers : la marque « téléchargé d'Internet » (flux
 //! `Zone.Identifier`) reste sur le zip et ne suit pas l'appli installée.
@@ -118,18 +118,30 @@ pub fn copier_contenu(de: &Path, vers: &Path) -> io::Result<()> {
     sortie.sync_all()
 }
 
-/// Proposer l'installation : appli installable, proposition non coupée, pas de `--portable`, exe lancé hors de
-/// `programme\` et accompagné de son `fichiers.txt` (un exe compilé à la main, sans zip, ne propose rien).
-pub fn doit_proposer<I, S>(exe: &Path, dossier: &Dossier, reglages: &Reglages, arguments: I) -> bool
+/// Proposer l'installation : appli installable, exe lancé hors de `programme\` et accompagné de son `fichiers.txt` (un
+/// exe compilé à la main, sans zip, ne propose rien).
+///
+/// `essai` : une version d'essai ([`identite::est_essai`]) garde le lancement portable : la proposition peut être
+/// coupée (« Ne plus me proposer ») ou sautée par `--portable`. Une version publiée propose toujours (décision 0008 du
+/// modèle : chaque appli s'installe) : ni réglage ni argument n'y changent rien.
+pub fn doit_proposer<I, S>(
+    exe: &Path,
+    dossier: &Dossier,
+    reglages: &Reglages,
+    arguments: I,
+    essai: bool,
+) -> bool
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    identite::INSTALLABLE
-        && reglages.proposer_installation
-        && !arguments
+    let portable_demande = essai
+        && arguments
             .into_iter()
-            .any(|a| a.as_ref().eq_ignore_ascii_case(ARGUMENT_PORTABLE))
+            .any(|a| a.as_ref().eq_ignore_ascii_case(ARGUMENT_PORTABLE));
+    identite::INSTALLABLE
+        && (reglages.proposer_installation || !essai)
+        && !portable_demande
         && place_de(exe, &dossier.programme()) == Place::Ailleurs
         && exe
             .parent()
@@ -570,17 +582,41 @@ mod tests {
         let exe = source.join(nom_exe());
         let reglages = Reglages::default();
         assert_eq!(
-            doit_proposer(&exe, &dossier, &reglages, ["x"]),
+            doit_proposer(&exe, &dossier, &reglages, ["x"], true),
             identite::INSTALLABLE
         );
-        assert!(!doit_proposer(&exe, &dossier, &reglages, ["--PORTABLE"]));
+        assert!(!doit_proposer(&exe, &dossier, &reglages, ["--PORTABLE"], true));
         let coupe = Reglages {
             proposer_installation: false,
             ..Reglages::default()
         };
-        assert!(!doit_proposer(&exe, &dossier, &coupe, ["x"]));
+        assert!(!doit_proposer(&exe, &dossier, &coupe, ["x"], true));
         fs::remove_file(source.join(LISTE)).unwrap();
-        assert!(!doit_proposer(&exe, &dossier, &reglages, ["x"]));
+        assert!(!doit_proposer(&exe, &dossier, &reglages, ["x"], true));
+    }
+
+    #[test]
+    fn une_version_publiee_propose_toujours_de_s_installer() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path().join("donnees"));
+        let source = temp.path().join("zip");
+        zip(&source, "1.0.0", "exe");
+        let exe = source.join(nom_exe());
+        let coupe = Reglages {
+            proposer_installation: false,
+            ..Reglages::default()
+        };
+        // Ni « Ne plus me proposer » ni --portable ne comptent hors d'une version d'essai.
+        for arguments in [vec!["x"], vec!["--portable"], vec!["--PORTABLE"]] {
+            assert_eq!(
+                doit_proposer(&exe, &dossier, &coupe, arguments.clone(), false),
+                identite::INSTALLABLE,
+                "{arguments:?}"
+            );
+        }
+        // Sans fichiers.txt (exe compilé à la main), rien à proposer, essai ou pas.
+        fs::remove_file(source.join(LISTE)).unwrap();
+        assert!(!doit_proposer(&exe, &dossier, &Reglages::default(), ["x"], false));
     }
 
     #[test]

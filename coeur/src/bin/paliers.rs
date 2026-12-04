@@ -30,7 +30,11 @@ fn emplacements() -> Result<Emplacements, String> {
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| profil.racine().to_path_buf());
-    Ok(Emplacements::decider(&dossier_exe, &profil))
+    Ok(Emplacements::decider(
+        &dossier_exe,
+        &profil,
+        studio_coeur::identite::est_essai(),
+    ))
 }
 
 /// Le ComfyUI d'Aria : celui de « J'ai déjà ComfyUI », sinon le portable des moteurs.

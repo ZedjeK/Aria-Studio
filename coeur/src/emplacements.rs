@@ -1,9 +1,10 @@
 //! Où vivent les affaires d'Aria Studio, décidé une fois au lancement, comme en v2 (`app/emplacements.py`).
 //!
 //! - Par défaut, tout est dans `%USERPROFILE%\.Aria-Studio` : réglages, journal, `data\`, `modeles\`, `moteurs\`.
-//! - Mode portable : un dossier `data\` à côté de l'exe (clé USB…), et l'exe n'est pas dans `.Aria-Studio`
-//!   lui-même. Tout reste alors à côté de l'exe, et les moteurs vont dans `services\` (nom de la v2). L'appli ne
-//!   propose pas de s'installer.
+//! - Mode portable, **versions d'essai seulement** (`3.0.0-essai.N`) : un dossier `data\` à côté de l'exe, et l'exe
+//!   n'est pas dans `.Aria-Studio` lui-même. Tout reste alors à côté de l'exe, et les moteurs vont dans `services\`
+//!   (nom de la v2). L'essai ne touche ainsi pas à une v2 installée. Une version publiée ignore ce `data\` : chaque
+//!   appli s'installe (décision 0008 du modèle).
 //! - Le dossier des modèles peut être choisi ailleurs : `emplacements.modeles` dans `reglages.json`, un chemin
 //!   complet. Un chemin relatif est ignoré.
 
@@ -40,9 +41,10 @@ pub struct Emplacements {
 
 impl Emplacements {
     /// Décide des dossiers d'après la place de l'exe. `profil` est le dossier de données du profil
-    /// ([`Dossier::du_profil`]).
-    pub fn decider(dossier_exe: &Path, profil: &Dossier) -> Self {
-        let portable = est_portable(dossier_exe, profil);
+    /// ([`Dossier::du_profil`]). `portable_permis` : le mode portable n'existe que pour une version d'essai
+    /// ([`crate::identite::est_essai`]) ; sinon un `data\` à côté de l'exe est ignoré et tout vit dans le profil.
+    pub fn decider(dossier_exe: &Path, profil: &Dossier, portable_permis: bool) -> Self {
+        let portable = portable_permis && est_portable(dossier_exe, profil);
         let dossier = if portable {
             Dossier::a(dossier_exe)
         } else {
@@ -241,7 +243,7 @@ mod tests {
     #[test]
     fn par_defaut_tout_est_dans_le_profil() {
         let e = essai();
-        let lieux = Emplacements::decider(&e.exe, &e.profil);
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
         assert!(!lieux.portable);
         assert_eq!(lieux.dossier, e.profil);
         assert_eq!(lieux.data, e.profil.racine().join("data"));
@@ -253,7 +255,7 @@ mod tests {
     fn un_dossier_data_a_cote_de_l_exe_rend_portable() {
         let e = essai();
         fs::create_dir(e.exe.join("data")).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil);
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
         assert!(lieux.portable);
         assert_eq!(lieux.dossier.racine(), e.exe.as_path());
         assert_eq!(lieux.data, e.exe.join("data"));
@@ -262,10 +264,21 @@ mod tests {
     }
 
     #[test]
+    fn hors_d_une_version_d_essai_un_dossier_data_a_cote_de_l_exe_est_ignore() {
+        let e = essai();
+        fs::create_dir(e.exe.join("data")).unwrap();
+        let lieux = Emplacements::decider(&e.exe, &e.profil, false);
+        assert!(!lieux.portable);
+        assert_eq!(lieux.dossier, e.profil);
+        assert_eq!(lieux.data, e.profil.racine().join("data"));
+        assert_eq!(lieux.moteurs, e.profil.racine().join("moteurs"));
+    }
+
+    #[test]
     fn l_exe_dans_le_dossier_du_profil_n_est_pas_portable() {
         let e = essai();
         fs::create_dir(e.profil.racine().join("data")).unwrap();
-        let lieux = Emplacements::decider(e.profil.racine(), &e.profil);
+        let lieux = Emplacements::decider(e.profil.racine(), &e.profil, true);
         assert!(!lieux.portable);
         assert_eq!(lieux.moteurs, e.profil.racine().join("moteurs"));
     }
@@ -276,7 +289,7 @@ mod tests {
         let choisi = e.exe.parent().unwrap().join("modeles-ailleurs");
         let reglages = serde_json::json!({ "emplacements": { "modeles": choisi.to_string_lossy() } });
         fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil);
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
         assert_eq!(lieux.modeles, choisi);
     }
 
@@ -286,7 +299,7 @@ mod tests {
         for valeur in ["modeles-relatifs", "", "  "] {
             let reglages = serde_json::json!({ "emplacements": { "modeles": valeur } });
             fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
-            let lieux = Emplacements::decider(&e.exe, &e.profil);
+            let lieux = Emplacements::decider(&e.exe, &e.profil, true);
             assert_eq!(lieux.modeles, e.profil.racine().join("modeles"), "{valeur:?}");
         }
     }
@@ -298,7 +311,7 @@ mod tests {
         let choisi = e.exe.join("mes-modeles");
         let reglages = serde_json::json!({ "emplacements": { "modeles": choisi.to_string_lossy() } });
         fs::write(e.exe.join("reglages.json"), reglages.to_string()).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil);
+        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
         assert_eq!(lieux.modeles, choisi);
     }
 }
@@ -315,7 +328,7 @@ mod tests_reglages {
         fs::create_dir_all(&exe).unwrap();
         let profil = Dossier::a(temp.path().join("profil"));
         fs::create_dir_all(profil.racine()).unwrap();
-        let lieux = Emplacements::decider(&exe, &profil);
+        let lieux = Emplacements::decider(&exe, &profil, true);
         let e = lieux.etat();
         assert!(!e.portable);
         assert_eq!(e.dossiers.len(), 4);
@@ -353,7 +366,7 @@ mod tests_reglages {
         assert_eq!(e.modeles_prochain, ailleurs.display().to_string());
         assert!(ailleurs.is_dir() && !ailleurs.join(".aria-ecriture").exists());
         // Le lancement suivant le prend.
-        assert_eq!(Emplacements::decider(&exe, &profil).modeles, ailleurs);
+        assert_eq!(Emplacements::decider(&exe, &profil, true).modeles, ailleurs);
         let e = lieux.choisir_modeles(None).unwrap();
         assert!(!e.redemarrage && e.modeles_choisi.is_none());
     }
@@ -364,7 +377,7 @@ mod tests_reglages {
         let exe = temp.path().join("exe");
         fs::create_dir_all(&exe).unwrap();
         let profil = Dossier::a(temp.path().join("profil"));
-        let lieux = Emplacements::decider(&exe, &profil);
+        let lieux = Emplacements::decider(&exe, &profil, true);
         assert_eq!(lieux.a_ouvrir("data", None).unwrap(), lieux.data);
         assert!(lieux.data.is_dir());
         assert!(lieux.a_ouvrir("C:\\Windows", None).is_err());

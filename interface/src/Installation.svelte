@@ -45,8 +45,13 @@
 <div class="dialogue">
   <h1>{infos ? `Installer ${infos.nom}` : 'Installer'}</h1>
   <ASavoir>
-    L'appli peut se ranger dans ton dossier de données et se lancer de là. Rien n'est installé ailleurs, et rien ne
-    change dans Windows.
+    {#if infos?.essai}
+      L'appli peut se ranger dans ton dossier de données et se lancer de là. Rien n'est installé ailleurs, et rien ne
+      change dans Windows.
+    {:else}
+      L'appli se range dans ton dossier de données et se lance de là. Rien n'est installé ailleurs, et rien ne change
+      dans Windows. Fermer cette fenêtre ferme l'appli.
+    {/if}
   </ASavoir>
 
   <Panneau titre="Dossier d'installation" accentue>
@@ -68,25 +73,29 @@
     </label>
     {#if infos?.raccourci}<p class="aide code">{infos.raccourci}</p>{/if}
 
-    <label class="ligne">
-      <input type="checkbox" bind:checked={nePlusProposer} />
-      Ne plus me proposer l'installation
-    </label>
-    <p class="aide">
-      Pris en compte avec « Lancer sans installer ». La proposition se réactive dans les paramètres de l'appli.
-    </p>
+    {#if infos?.essai}
+      <label class="ligne">
+        <input type="checkbox" bind:checked={nePlusProposer} />
+        Ne plus me proposer l'installation
+      </label>
+      <p class="aide">
+        Pris en compte avec « Lancer sans installer ». La proposition se réactive dans les paramètres de l'appli.
+      </p>
+    {/if}
   </div>
 
   <p class="etat" class:erreur role="status">{etat}</p>
 
   <div class="boutons">
-    <Bouton
-      genre="secondaire"
-      desactive={enCours}
-      onclick={() => agir(() => lancerSansInstaller(nePlusProposer), 'Ouverture…')}
-    >
-      Lancer sans installer
-    </Bouton>
+    {#if infos?.essai}
+      <Bouton
+        genre="secondaire"
+        desactive={enCours}
+        onclick={() => agir(() => lancerSansInstaller(nePlusProposer), 'Ouverture…')}
+      >
+        Lancer sans installer
+      </Bouton>
+    {/if}
     <Bouton
       genre="principal"
       desactive={enCours || !infos}

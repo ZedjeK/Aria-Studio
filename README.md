@@ -108,10 +108,12 @@ la carte graphique à la fois, et un moteur attend que les autres applis la rend
      version d'avant est gardée dans `sauvegardes\versions\`, puis Aria se lance depuis là. Une case crée un raccourci
      sur ton Bureau (décochée d'office ; si un raccourci existe déjà, la case propose de le mettre à jour). Le dossier
      du zip reste tel quel : tu peux le supprimer ensuite ;
-   - **Lancer sans installer** : Aria tourne depuis le dossier du zip, rien n'est copié.
+   - **Lancer sans installer**, dans une version d'essai (`X.Y.Z-essai.N`) seulement : Aria tourne depuis le dossier du
+     zip, rien n'est copié. Une version publiée ne propose que « Installer », et fermer la fenêtre ferme Aria.
 
-   « Ne plus me proposer l'installation » coupe la question ; elle se réactive dans Paramètres → Installation. Avec
-   `Aria-Studio.exe --portable`, ou un dossier `data` à côté de l'exe (mode portable), la fenêtre ne s'ouvre pas.
+   Dans une version d'essai, « Ne plus me proposer l'installation » coupe la question ; elle se réactive dans Paramètres
+   → Installation. Avec `Aria-Studio.exe --portable`, ou un dossier `data` à côté de l'exe (mode portable), la fenêtre
+   ne s'ouvre pas.
 3. L'exe n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur
    *Informations complémentaires*, puis sur *Exécuter quand même*.
 4. Au premier lancement, l'**assistant** te guide :
@@ -188,8 +190,9 @@ Tout ce qui t'appartient vit dans `%USERPROFILE%\.Aria-Studio`, qu'une mise à j
 | `moteurs\` | ComfyUI portable et llama-server |
 | `programme\` | Le programme, si tu l'as installé (la version d'avant d'une v2 reste dans `programme.precedent\`) |
 
-**Mode portable** (clé USB, disque externe…) : crée un dossier `data` à côté de `Aria-Studio.exe`, et tout restera dans le
-dossier du programme (les moteurs vont alors dans `services`).
+**Mode portable**, dans une version d'essai seulement (`X.Y.Z-essai.N`) : crée un dossier `data` à côté de
+`Aria-Studio.exe`, et tout restera dans le dossier du programme (les moteurs vont alors dans `services`). Une version
+publiée l'ignore : elle s'installe.
 
 **Mettre à jour** : si le réglage est coché (Paramètres → Mises à jour), Aria demande à GitHub au lancement s'il existe une
 nouvelle version ; le bandeau « une mise à jour est disponible » et « Voir la mise à jour » proposent de l'installer. Tu

@@ -1184,9 +1184,11 @@ export interface InfosInstallation {
   raccourciExiste: boolean;
   /** « Démarrer avec Windows » est coché : l'entrée visera l'exe installé. */
   demarrageActif: boolean;
+  /** Version d'essai : « Lancer sans installer » et « Ne plus me proposer » existent. Une version publiée s'installe. */
+  essai: boolean;
 }
 
-export const infosInstallation = (): Promise<InfosInstallation> => invoke<InfosInstallation>('infos_installation');
+export const infosInstallation =(): Promise<InfosInstallation> => invoke<InfosInstallation>('infos_installation');
 
 /** Installe, puis l'appli se relance depuis son dossier et ce lancement se ferme : seul un échec revient ici. */
 export const installer = (raccourci: boolean): Promise<void> => invoke<void>('installer', { raccourci });
