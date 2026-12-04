@@ -12,6 +12,11 @@ use std::path::{Path, PathBuf};
 
 use crate::{Dossier, Reglages, identite};
 
+// D'où vient l'exe (décision 0008 du modèle) : installée, zip décompressé à installer, aperçu du zip ou zip décompressé
+// à moitié (il faut décompresser d'abord), ou compilé à la main. Le socle le décide ; Studio s'en sert pour refuser de
+// tourner depuis l'aperçu du zip de l'Explorateur, où l'exe est seul, sans les fichiers livrés à côté de lui.
+pub use aria_coeur::installation::{Lancement, lancement};
+
 /// Le fichier qui liste ce que livre une version, un nom par ligne (écrit par `tools\empaqueter.ps1`).
 pub const LISTE: &str = "fichiers.txt";
 
@@ -470,6 +475,56 @@ mod tests {
 
     fn chemins(racine: &Path) -> Chemins {
         Chemins::du_dossier(&Dossier::a(racine))
+    }
+
+    #[test]
+    fn un_exe_lance_depuis_l_apercu_du_zip_demande_de_decompresser_d_abord() {
+        let temp = tempfile::tempdir().unwrap();
+        // L'Explorateur extrait l'exe seul dans `%TEMP%\Temp1_<zip>\` : sans fichiers.txt, sans rien à côté.
+        let apercu = temp.path().join("Temp1_Aria-Studio-1.0.0.zip");
+        fs::create_dir_all(&apercu).unwrap();
+        let exe = apercu.join(nom_exe());
+        fs::write(&exe, "exe").unwrap();
+        let dossier = Dossier::a(temp.path().join("donnees"));
+        assert_eq!(
+            lancement(&exe, &dossier, Some(temp.path())),
+            Lancement::ADecompresser
+        );
+    }
+
+    #[test]
+    fn un_zip_decompresse_s_installe_a_moitie_il_faut_decompresser_et_sans_liste_c_est_du_developpement() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path().join("donnees"));
+        let ailleurs = temp.path().join("autre-temporaire");
+        let source = temp.path().join("zip");
+        // Le socle lit `fichiers.txt` avec le nom d'exe de SON identité (« Aria-Essai.exe » tant qu'elle n'est pas
+        // déclarée, comme dans ce test) : le zip d'essai s'y conforme, déclarée ou non, sans dépendre de l'ordre des
+        // tests.
+        let nom = aria_coeur::installation::nom_exe();
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join(&nom), "exe").unwrap();
+        fs::write(source.join("LICENCES-TIERS.txt"), "licences").unwrap();
+        fs::write(
+            source.join(LISTE),
+            [nom.as_str(), "LICENCES-TIERS.txt"].join("\n"),
+        )
+        .unwrap();
+        let exe = source.join(&nom);
+        // Complet : l'exe propose de s'installer.
+        assert_eq!(lancement(&exe, &dossier, Some(&ailleurs)), Lancement::AInstaller);
+        // Un fichier de la liste manque : un zip décompressé à moitié.
+        fs::remove_file(source.join("LICENCES-TIERS.txt")).unwrap();
+        assert_eq!(
+            lancement(&exe, &dossier, Some(&ailleurs)),
+            Lancement::ADecompresser
+        );
+        // Sans liste, hors du dossier temporaire : un exe compilé à la main, qui s'ouvre sur place.
+        fs::remove_file(source.join(LISTE)).unwrap();
+        assert_eq!(
+            lancement(&exe, &dossier, Some(&ailleurs)),
+            Lancement::Developpement
+        );
     }
 
     #[test]

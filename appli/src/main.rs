@@ -182,6 +182,22 @@ fn lancer() -> Result<(), String> {
     }
     // Lancé à l'ouverture de session : l'icône seule, la fenêtre reste rangée jusqu'à ce qu'on l'ouvre.
     let silencieux = identite::EN_FOND && demarrage::est_silencieux(&arguments);
+    // Lancé depuis l'aperçu du zip de l'Explorateur (l'exe seul, sans les fichiers livrés à côté de lui), ou depuis un
+    // zip décompressé à moitié : il le dit et s'arrête, comme le contrat des applis le demande (décision 0008).
+    if let Ok(exe) = std::env::current_exe()
+        && studio_coeur::installation::lancement(&exe, &dossier, Some(&std::env::temp_dir()))
+            == studio_coeur::installation::Lancement::ADecompresser
+    {
+        journal::noter(
+            &dossier,
+            "Lancement",
+            "",
+            journal::Resultat::Partiel,
+            Some("lancé depuis l'aperçu du zip : décompresser d'abord"),
+        );
+        erreur_fatale::decompresser_d_abord();
+        return Ok(());
+    }
     let lancement = Lancement {
         emplacements,
         dossier_exe,
