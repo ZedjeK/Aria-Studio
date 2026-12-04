@@ -5,7 +5,7 @@
 //!
 //! Les règles se testent partout ; l'accès au registre ([`windows`]) seulement sous Windows.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::identite;
 
@@ -38,6 +38,18 @@ pub fn noms_de_valeur() -> Vec<&'static str> {
 /// La ligne de commande enregistrée : l'exe entre guillemets, puis l'argument silencieux.
 pub fn commande_pour(exe: &Path) -> String {
     format!("\"{}\" {ARGUMENT_SILENCIEUX}", exe.display())
+}
+
+/// L'exe que vise une commande enregistrée sous `Run` : entre guillemets, ou la ligne jusqu'à son premier argument.
+/// Vide si la commande est vide.
+pub fn exe_de_la_commande(commande: &str) -> PathBuf {
+    let commande = commande.trim();
+    if let Some(reste) = commande.strip_prefix('"') {
+        return PathBuf::from(reste.split('"').next().unwrap_or_default());
+    }
+    // Sans guillemets, les arguments suivent l'exe : celui d'Aria commence toujours par « -- ».
+    let fin = commande.find(" --").unwrap_or(commande.len());
+    PathBuf::from(commande[..fin].trim_end())
 }
 
 /// L'appli démarrera-t-elle avec Windows ?
@@ -101,6 +113,30 @@ pub mod windows {
     /// L'erreur du registre.
     pub fn desinscrire() -> io::Result<()> {
         desinscrire_sous(CLE_RUN)
+    }
+
+    /// La commande inscrite sous `Run` (le nom courant, sinon celui d'une version d'essai) ; `None` si rien n'y est.
+    pub fn commande_inscrite() -> Option<String> {
+        let run = RegKey::predef(HKEY_CURRENT_USER).open_subkey(CLE_RUN).ok()?;
+        noms_de_valeur()
+            .into_iter()
+            .find_map(|nom| run.get_value::<String, _>(nom).ok())
+    }
+
+    /// Retire le démarrage automatique et la trace de son état dans Windows (`StartupApproved`), noms d'une version
+    /// d'essai compris : pour la désinstallation, qui ne laisse rien derrière elle.
+    ///
+    /// # Errors
+    /// La première erreur du registre ; les deux retraits sont tentés quand même.
+    pub fn oublier() -> io::Result<()> {
+        oublier_sous(CLE_RUN, CLE_APPROUVES)
+    }
+
+    /// Les deux retraits sont tentés, même si le premier échoue ; la première erreur remonte.
+    pub(crate) fn oublier_sous(run: &str, approuves: &str) -> io::Result<()> {
+        let retrait_run = desinscrire_sous(run);
+        let retrait_approuves = desinscrire_sous(approuves);
+        retrait_run.and(retrait_approuves)
     }
 
     pub(crate) fn est_inscrit_sous(run: &str, approuves: &str) -> bool {
@@ -255,6 +291,47 @@ pub mod windows {
         }
 
         #[test]
+        fn oublier_retire_run_et_startup_approved_sous_les_deux_noms() {
+            let cles = ClesDeTest::nouvelles("oublier");
+            let exe = Path::new(r"C:\Essai\Aria-Essai.exe");
+            // Sans rien d'inscrit : rien à retirer, pas d'erreur.
+            oublier_sous(&cles.run, &cles.approuves).unwrap();
+            inscrire_sous(&cles.run, &cles.approuves, exe).unwrap();
+            let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+            let desactivee = winreg::RegValue {
+                vtype: winreg::enums::RegType::REG_BINARY,
+                bytes: vec![3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].into(),
+            };
+            // Le nom d'une version d'essai et celui de la v2 : les deux disparaissent, dans les deux clés.
+            let (run, _) = hkcu.create_subkey(&cles.run).unwrap();
+            run.set_value(NOM_VALEUR_ESSAI, &commande_pour(exe)).unwrap();
+            let (approuve, _) = hkcu.create_subkey(&cles.approuves).unwrap();
+            approuve.set_raw_value(NOM_VALEUR, &desactivee).unwrap();
+            approuve.set_raw_value(NOM_VALEUR_ESSAI, &desactivee).unwrap();
+            oublier_sous(&cles.run, &cles.approuves).unwrap();
+            for nom in noms_de_valeur() {
+                assert!(run.get_raw_value(nom).is_err(), "Run garde {nom}");
+                assert!(
+                    approuve.get_raw_value(nom).is_err(),
+                    "StartupApproved garde {nom}"
+                );
+            }
+            oublier_sous(&cles.run, &cles.approuves).unwrap();
+        }
+
+        #[test]
+        fn oublier_ne_touche_pas_aux_valeurs_des_autres_applis() {
+            let cles = ClesDeTest::nouvelles("autres");
+            let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+            let (run, _) = hkcu.create_subkey(&cles.run).unwrap();
+            run.set_value("Aria Autre", &r"C:\Autre\Aria-Autre.exe".to_owned())
+                .unwrap();
+            oublier_sous(&cles.run, &cles.approuves).unwrap();
+            let gardee: String = run.get_value("Aria Autre").unwrap();
+            assert_eq!(gardee, r"C:\Autre\Aria-Autre.exe");
+        }
+
+        #[test]
         fn un_chemin_relatif_est_refuse() {
             let cles = ClesDeTest::nouvelles("relatif");
             assert!(inscrire_sous(&cles.run, &cles.approuves, Path::new("Aria-Essai.exe")).is_err());
@@ -291,6 +368,25 @@ mod tests {
     fn startup_approved_impair_desactive() {
         assert!(est_actif(Some("a"), Some(&[2, 0, 0])));
         assert!(!est_actif(Some("a"), Some(&[3, 0, 0])));
+    }
+
+    #[test]
+    fn l_exe_se_lit_dans_la_commande_enregistree() {
+        let installe = Path::new(r"C:\Users\moi\.Aria-Studio\programme\Aria-Studio.exe");
+        // Ce que l'appli écrit elle-même, avec un espace dans le chemin.
+        let avec_espace = Path::new(r"C:\Mes Outils\Aria Studio.exe");
+        assert_eq!(exe_de_la_commande(&commande_pour(installe)), installe);
+        assert_eq!(exe_de_la_commande(&commande_pour(avec_espace)), avec_espace);
+        // Sans guillemets, comme une v2 ou une main humaine peut l'écrire.
+        assert_eq!(
+            exe_de_la_commande(r"C:\Aria\Aria-Studio.exe --silencieux"),
+            Path::new(r"C:\Aria\Aria-Studio.exe")
+        );
+        assert_eq!(
+            exe_de_la_commande(r"C:\Aria\Aria-Studio.exe"),
+            Path::new(r"C:\Aria\Aria-Studio.exe")
+        );
+        assert_eq!(exe_de_la_commande("  "), Path::new(""));
     }
 
     #[test]

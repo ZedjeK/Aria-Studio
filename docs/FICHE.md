@@ -26,10 +26,23 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 ## Écritures hors du dossier de données
 
 - **Registre Windows** : la valeur « Aria Studio » de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, seulement si
-  « Démarrer avec Windows » est coché (décoché d'office) ; décocher la retire (`coeur/src/demarrage.rs`).
+  « Démarrer avec Windows » est coché (décoché d'office) ; décocher la retire (`coeur/src/demarrage.rs`). « Désinstaller »
+  la retire aussi, avec sa trace `StartupApproved`, mais seulement si elle lance cette appli : l'entrée d'une v2
+  installée à côté reste (`appli/src/desinstallation.rs`).
 - **Raccourci du Bureau** : « Aria Studio.lnk », seulement si la case est cochée à l'installation (décochée d'office).
   Bureau de l'utilisateur seulement, vers `programme\Aria-Studio.exe` ; un raccourci déjà là n'est mis à jour que si la case
   « Mettre à jour le raccourci du Bureau » est cochée (`appli/src/installation.rs`).
+- **Désinstallation** (Paramètres → Désinstallation) : elle retire le démarrage, le raccourci du Bureau s'il pointe vers
+  l'appli, puis `programme\` (tout de suite si l'exe en cours n'en vient pas, sinon par une copie de l'exe rangée dans
+  `cache\desinstallation\`, lancée avec `--finir-desinstallation <pid>`, qui attend la fermeture de l'appli ; code de la
+  copie : `aria_coeur::fenetre::desinstallation::finir`). Les données restent ; avec la case « Supprimer aussi mes
+  données » (décochée d'office), la copie efface `%USERPROFILE%\.Aria-Studio` en entier (modèles et moteurs compris
+  s'ils y sont), seulement si le dossier porte bien ce nom dans le profil. `programme.precedent\` (la v2 gardée) n'est
+  jamais supprimé à part : le bilan le signale. Le dossier des modèles choisi ailleurs n'est jamais touché.
+- **Diagnostic** (Paramètres → Diagnostic) : un texte copié dans le presse-papiers, jamais envoyé. Il reprend le diagnostic
+  du socle sauf le contenu des réglages de Studio (mots du filtre de sécurité, phrases témoins, favoris, chemins),
+  réduits au nom de leurs sections (`coeur/src/diagnostic.rs`). Le journal y est tel quel, titres de séquences compris :
+  l'utilisateur le relit avant de le coller.
 - **Dossier des modèles** choisi par l'utilisateur (Réglages → Emplacements et clés, `emplacements.modeles`). Sa corbeille
   vit dedans, dans `.corbeille\` : un modèle supprimé y est renommé (`coeur/src/collection.rs`). La v3 crée dans ce dossier les dossiers de
   famille qui manquent (`<nature>\<Famille>\modeles`, `loras`…, `coeur/src/modeles.rs`), y compris dans les modèles d'une

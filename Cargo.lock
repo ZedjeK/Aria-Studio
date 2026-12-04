@@ -68,6 +68,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 name = "aria-appli"
 version = "3.0.0-essai.1"
 dependencies = [
+ "aria-coeur",
  "rfd",
  "serde",
  "serde_json",
@@ -87,8 +88,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "tauri",
+ "tauri-plugin-single-instance",
  "thiserror 2.0.21",
  "time",
+ "ureq",
  "windows",
  "winreg",
  "zip",

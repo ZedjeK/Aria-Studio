@@ -1124,6 +1124,52 @@ export const lireJournal = (): Promise<Operation[]> => invoke<Operation[]>('lire
 /** Quitte l'appli, icône de notification comprise. */
 export const quitter = (): Promise<void> => invoke<void>('quitter');
 
+/** Le diagnostic à coller dans un signalement de bug. Rien n'est envoyé : l'utilisateur le relit et le colle. */
+export const diagnostic = (): Promise<string> => invoke<string>('diagnostic');
+
+/** Ce que le dialogue de désinstallation dit avant de désinstaller (`desinstallation::InfosDesinstallation`). */
+export interface InfosDesinstallation {
+  nom: string;
+  /** Le dossier de données. */
+  donnees: string;
+  /** L'appli sert en arrière-plan : elle a pu s'inscrire au démarrage de Windows. */
+  enFond: boolean;
+  /** Le dossier des modèles. */
+  modeles: string;
+  /** Les modèles vivent dans le dossier de données : les effacer avec lui les emporte. */
+  modelesDansLesDonnees: boolean;
+  /** Les moteurs vivent dans le dossier de données : ils partent avec lui. */
+  moteursDansLesDonnees: boolean;
+  /** « Supprimer aussi mes données » est possible (le dossier est bien `<profil>\.Aria-Studio`). */
+  effacementPossible: boolean;
+}
+
+/** Une étape de la désinstallation et ce qu'elle a donné. */
+export interface EtapeDesinstallation {
+  etape: string;
+  reussie: boolean;
+  bilan: string;
+}
+
+/** Ce que la désinstallation a fait (`desinstallation::BilanDesinstallation`). */
+export interface BilanDesinstallation {
+  etapes: EtapeDesinstallation[];
+  donnees: string;
+  /** `programme\` ou les données seront supprimés une fois l'appli fermée : proposer de la fermer. */
+  aLaFermeture: boolean;
+  donneesEffacees: boolean;
+}
+
+export const infosDesinstallation = (): Promise<InfosDesinstallation> =>
+  invoke<InfosDesinstallation>('infos_desinstallation');
+
+/** Désinstalle ; les données restent sauf `effacerDonnees` (effacées une fois l'appli fermée). */
+export const desinstaller = (effacerDonnees: boolean): Promise<BilanDesinstallation> =>
+  invoke<BilanDesinstallation>('desinstaller', { effacerDonnees });
+
+/** Ferme l'appli après la désinstallation : la copie de fin vide `programme\` (et les données demandées). */
+export const fermerApresDesinstallation = (): Promise<void> => invoke<void>('fermer_apres_desinstallation');
+
 /** « Démarrer avec Windows », relu dans le registre à chaque appel. */
 export const lireDemarrageAuto = (): Promise<boolean> => invoke<boolean>('lire_demarrage_auto');
 

@@ -77,6 +77,27 @@ pub fn lire_journal(etat: State<'_, Etat>) -> Vec<Operation> {
     operations
 }
 
+/// Le diagnostic à coller dans un signalement de bug : version, build, Windows, WebView2, réglages communs et dernières
+/// lignes du journal. Rien n'est envoyé : l'interface le met dans le presse-papiers, l'utilisateur le relit et le colle
+/// lui-même. Aucun secret, et rien du contenu des réglages de Studio (`studio_coeur::diagnostic`).
+#[tauri::command]
+pub fn diagnostic(etat: State<'_, Etat>) -> String {
+    let build = std::env::current_exe()
+        .ok()
+        .and_then(|exe| {
+            exe.parent()
+                .map(|d| d.join(studio_coeur::installation::INFOS_BUILD))
+        })
+        .and_then(|chemin| std::fs::read_to_string(chemin).ok());
+    let contexte = studio_coeur::diagnostic::Contexte {
+        build,
+        windows: studio_coeur::diagnostic::version_windows(),
+        webview2: tauri::webview_version().ok(),
+        profil: std::env::var("USERPROFILE").ok(),
+    };
+    studio_coeur::diagnostic::texte(&etat.dossier, &contexte)
+}
+
 /// Quitte l'appli, icône de notification comprise.
 #[tauri::command]
 pub fn quitter(app: AppHandle) {
