@@ -201,9 +201,18 @@ peux aussi cliquer sur « Vérifier maintenant ». Après ta confirmation, Aria 
 d'elle seule, sur `github.com`), vérifie sa taille et son empreinte SHA-256, remplace son exe là où il est et garde la
 version précédente dans `sauvegardes\versions\`, puis redémarre. Une préversion (`-essai.N`) n'est jamais proposée.
 
-**Désinstaller** : quitte Aria, puis supprime le dossier `%USERPROFILE%\.Aria-Studio\programme` (et `programme.precedent`)
-et le raccourci du Bureau. Tes données restent dans `%USERPROFILE%\.Aria-Studio` ; supprime ce dossier entier pour tout
-effacer, modèles compris. Si « Démarrer avec Windows » était coché, décoche-le d'abord (Paramètres → Démarrage).
+**Désinstaller** : Paramètres → Désinstallation → « Désinstaller… ». Aria retire le démarrage avec Windows et le
+raccourci du Bureau (chacun seulement s'il lance ou pointe vers cette appli), puis `%USERPROFILE%\.Aria-Studio\programme`
+dès qu'elle est fermée (« Fermer l'appli » : une copie de l'exe attend sa fermeture et vide le dossier). Le dialogue
+dit chaque étape. Tes données restent dans `%USERPROFILE%\.Aria-Studio`, ainsi que ta version 2 si elle était gardée
+(`programme.precedent`). Pour tout effacer, coche « Supprimer aussi mes données » : le dossier entier part une fois
+Aria fermée, modèles et moteurs compris s'ils y sont (le dialogue le dit), sans retour possible. Les modèles rangés
+ailleurs et les autres applis Aria ne sont jamais touchés.
+
+**Diagnostic** : Paramètres → Diagnostic → « Copier le diagnostic » met dans le presse-papiers la version, le build,
+Windows, WebView2, tes réglages communs (le contenu des réglages de Studio n'y est pas : ni le filtre de sécurité, ni les
+favoris, ni les chemins de tes dossiers) et les 50 dernières lignes du journal. Rien n'est envoyé : relis-le avant de le
+coller dans un signalement.
 
 ## Licences des modèles
 

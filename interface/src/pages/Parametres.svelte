@@ -6,17 +6,25 @@
   import { onMount } from 'svelte';
   import {
     chercherMiseAJour,
+    diagnostic,
     essayerNotification,
+    infosDesinstallation as lireInfosDesinstallation,
     lireDemarrageAuto,
     messageErreur,
     miseAJourDisponible,
     reglerDemarrageAuto,
   } from '../lib/api';
-  import type { Identite, InfosMiseAJour, Reglages } from '../lib/api';
+  import type {
+    Identite,
+    InfosDesinstallation as InfosDesinstallationType,
+    InfosMiseAJour,
+    Reglages,
+  } from '../lib/api';
   import ASavoir from '../lib/composants/ASavoir.svelte';
   import Bouton from '../lib/composants/Bouton.svelte';
   import CarteChoix from '../lib/composants/CarteChoix.svelte';
   import Panneau from '../lib/composants/Panneau.svelte';
+  import DialogueDesinstallation from '../dialogues/Desinstallation.svelte';
   import DialogueMiseAJour from '../dialogues/MiseAJour.svelte';
   import { texteRecherche } from '../lib/miseAJour';
 
@@ -32,6 +40,10 @@
   /** La version trouvée au lancement, s'il y en a une : « Voir la mise à jour » n'apparaît qu'alors. */
   let miseAJour = $state<InfosMiseAJour | null>(null);
   let dialogueMiseAJour = $state(false);
+  /** Le dialogue de désinstallation est ouvert tant que ceci n'est pas vide. */
+  let infosDesinstallation = $state<InfosDesinstallationType | null>(null);
+  let diagnosticEnCours = $state(false);
+  let retourDiagnostic = $state<{ texte: string; erreur: boolean } | null>(null);
   /** « Vérifier maintenant » : la requête part, puis la ligne dit ce qui a été trouvé ou ce qui a manqué. */
   let recherche = $state<'repos' | 'en_cours'>('repos');
   let retourRecherche = $state<{ texte: string; erreur: boolean } | null>(null);
@@ -66,6 +78,29 @@
     } catch (e) {
       signaler(messageErreur(e), true);
       await relireDemarrageAuto();
+    }
+  }
+
+  /** « Copier le diagnostic » : le texte part dans le presse-papiers, la ligne dit que c'est fait. */
+  async function copierDiagnostic() {
+    diagnosticEnCours = true;
+    retourDiagnostic = null;
+    try {
+      await navigator.clipboard.writeText(await diagnostic());
+      retourDiagnostic = { texte: 'Diagnostic copié : colle-le dans ton signalement.', erreur: false };
+    } catch (e) {
+      retourDiagnostic = { texte: messageErreur(e), erreur: true };
+    } finally {
+      diagnosticEnCours = false;
+    }
+  }
+
+  /** « Désinstaller… » : le dialogue s'ouvre sur ce que l'appli sait de son dossier de données. */
+  async function ouvrirDesinstallation() {
+    try {
+      infosDesinstallation = await lireInfosDesinstallation();
+    } catch (e) {
+      signaler(messageErreur(e), true);
     }
   }
 
@@ -193,8 +228,34 @@
   </div>
 </Panneau>
 
+<Panneau titre="Diagnostic">
+  <p class="discret">
+    Pour signaler un bug : la version, Windows, WebView2, tes réglages communs (sans le contenu de ceux de Studio) et les
+    50 dernières lignes du journal. Rien n'est envoyé : le texte va dans le presse-papiers, relis-le avant de le coller (le
+    journal peut citer des titres de séquences, des noms de modèles).
+  </p>
+  <div class="actions">
+    <span class="discret" class:erreur={retourDiagnostic?.erreur} role="status">{retourDiagnostic?.texte ?? ''}</span>
+    <Bouton petit desactive={diagnosticEnCours} onclick={() => void copierDiagnostic()}>Copier le diagnostic</Bouton>
+  </div>
+</Panneau>
+
+<Panneau titre="Désinstallation">
+  <div class="actions">
+    <span class="discret">
+      Retire le démarrage avec Windows, le raccourci du Bureau et le programme installé. Tes données restent, sauf si tu
+      le demandes.
+    </span>
+    <Bouton petit onclick={() => void ouvrirDesinstallation()}>Désinstaller…</Bouton>
+  </div>
+</Panneau>
+
 {#if dialogueMiseAJour && miseAJour}
   <DialogueMiseAJour infos={miseAJour} fermer={() => (dialogueMiseAJour = false)} />
+{/if}
+
+{#if infosDesinstallation}
+  <DialogueDesinstallation infos={infosDesinstallation} fermer={() => (infosDesinstallation = null)} />
 {/if}
 
 <style>

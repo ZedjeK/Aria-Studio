@@ -17,6 +17,7 @@ pub mod creations;
 pub mod decoupage;
 pub mod decouvrir;
 pub mod demarrage;
+pub mod diagnostic;
 pub mod directions;
 pub mod emplacements;
 pub mod estimation;

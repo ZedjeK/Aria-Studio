@@ -8,6 +8,7 @@ mod assistant;
 mod commandes;
 mod decouvrir;
 mod demarrage_auto;
+mod desinstallation;
 mod disque;
 mod erreur_fatale;
 mod icone;
@@ -27,7 +28,9 @@ mod vision;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
+use aria_coeur::fenetre::Etat as EtatDeFin;
 use studio_coeur::emplacements::Emplacements;
 use studio_coeur::{Dossier, Reglages, demarrage, identite, journal};
 use tauri::window::Color;
@@ -158,6 +161,11 @@ fn lancer() -> Result<(), String> {
     // s'arrêter, sans fenêtre ni instance unique.
     if let Some(demande) = studio_coeur::pont_v2::lire_demande(&arguments) {
         std::process::exit(pont_v2::executer(demande, &profil));
+    }
+    // Lancé par « Désinstaller » (`--finir-desinstallation <pid>`) : la copie de l'exe qui vide `programme\` une fois
+    // l'appli fermée. Ni fenêtre, ni instance unique, et rien d'écrit avant : seulement le journal du profil.
+    if desinstallation::finir_si_demande(&arguments, &profil) {
+        return Ok(());
     }
     // Comme en v2 : un data\ à côté de l'exe (clé USB…) garde tout à côté de lui (mode portable).
     let dossier_exe = std::env::current_exe()
@@ -291,6 +299,10 @@ fn lancer() -> Result<(), String> {
             lieux::etat_reprise_v2,
             lieux::reprise_v2_vue,
             lieux::annuler_reprise_v2,
+            desinstallation::infos_desinstallation,
+            desinstallation::desinstaller,
+            desinstallation::fermer_apres_desinstallation,
+            commandes::diagnostic,
             lieux::ouvrir_dossier,
             lieux::parcourir_dossier,
             lieux::choisir_dossier_modeles,
@@ -378,6 +390,11 @@ fn lancer() -> Result<(), String> {
                     studio_coeur::mcp::fermer_canal(&etat.dossier, session);
                 }
                 journal::noter(&etat.dossier, "Aria fermée", "", journal::Resultat::Ok, None);
+                // Désinstallée : `programme\` (et les données, si l'utilisateur l'a demandé) sont confiés à la copie
+                // de l'exe, en dernier, une fois les moteurs arrêtés et le journal écrit.
+                if let Some(de_fin) = app.try_state::<EtatDeFin>() {
+                    desinstallation::a_la_sortie(&de_fin);
+                }
             }
         });
     Ok(())
@@ -444,6 +461,13 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
 
     app.manage(emplacements);
     app.manage(lieux::RepriseAuLancement { v2_lancee });
+    // Ce que « Désinstaller » laisse à faire à la fermeture : l'état du socle, qui sait le confier à la copie de fin.
+    app.manage(EtatDeFin {
+        dossier: dossier.clone(),
+        cache_webview: cache_webview.clone(),
+        desinstallee: AtomicBool::new(false),
+        effacer_donnees: AtomicBool::new(false),
+    });
     app.manage(Etat {
         dossier,
         cache_webview,
