@@ -58,48 +58,10 @@ pub fn lire_version(texte: &str) -> Option<Version> {
     parties.next().is_none().then_some(version)
 }
 
-/// Le suffixe d'une version d'essai : `X.Y.Z-essai.N`, publiée en préversion dans la copie de test du dépôt.
-pub const SUFFIXE_ESSAI: &str = "-essai.";
-
-/// La version de cet exe : une version publiée, ou une version d'essai qui la précède (`3.0.0-essai.2` vient avant
-/// `3.0.0`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Actuelle {
-    pub version: Version,
-    /// Le numéro d'essai, à partir de 1 ; rien pour une version publiée.
-    pub essai: Option<u32>,
-}
-
-impl Actuelle {
-    /// Vrai si `autre` est plus récente : une version d'essai s'efface devant la version publiée qu'elle prépare.
-    pub fn precede(&self, autre: Version) -> bool {
-        autre > self.version || (autre == self.version && self.essai.is_some())
-    }
-}
-
-impl From<Version> for Actuelle {
-    fn from(version: Version) -> Self {
-        Self { version, essai: None }
-    }
-}
-
-/// Lit la version d'un exe : « X.Y.Z » ou « X.Y.Z-essai.N » (N entier à partir de 1, sans zéro en tête) ; rien pour
-/// tout autre texte. Une release annoncée par GitHub, elle, ne se lit qu'avec [`lire_version`] : une version d'essai
-/// n'est jamais proposée comme mise à jour.
-pub fn lire_actuelle(texte: &str) -> Option<Actuelle> {
-    let (base, essai) = match texte.split_once(SUFFIXE_ESSAI) {
-        None => (texte, None),
-        Some((base, numero)) => {
-            let bon =
-                !numero.is_empty() && !numero.starts_with('0') && numero.bytes().all(|o| o.is_ascii_digit());
-            (base, Some(numero.parse::<u32>().ok().filter(|_| bon)?))
-        }
-    };
-    Some(Actuelle {
-        version: lire_version(base)?,
-        essai,
-    })
-}
+// La version de cet exe et les versions d'essai (`X.Y.Z-essai.N`, publiées en préversion) : celles du socle, une seule
+// source pour toute la famille d'applis (décision 0014 du modèle). `Version` et `lire_version` restent ici : ce sont
+// les mêmes types, et l'analyse d'une release de ce dépôt est à Studio.
+pub use aria_coeur::mises_a_jour::{Actuelle, SUFFIXE_ESSAI, lire_actuelle};
 
 /// Écrit une version en « X.Y.Z ».
 pub fn ecrire_version((a, b, c): Version) -> String {
