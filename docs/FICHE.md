@@ -120,6 +120,30 @@ d'une dérogation écrite.
 - **Fonctions jamais essayées en vrai** : celles qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
   choisir, expliquer), le menu de l'icône et le serveur MCP branché à Claude Code (`docs/migration/PARITE.md`).
 
+## Écarts au contrat v2.2.1 du modèle
+
+Relevés le 2026-12-04 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.2.1, décisions 0007 à 0013).
+Ils sont l'objet de la migration de la v3 vers le socle partagé.
+
+- **Socle partagé** (décision 0007) : `coeur/` et `interface/` sont des copies du dépôt. `aria-coeur` est une dépendance
+  `path` (`appli/Cargo.toml`) et `interface/` est le code de l'appli, pas le paquet `aria-interface` du modèle
+  (`interface/package.json`) : ni dépendance par tag git, ni archive `aria-interface-X.Y.Z.tgz`, ni PR « Monter le
+  socle ».
+- **Installation pour toutes** (décision 0008) : « Lancer sans installer » et `--portable` existent encore, ainsi que le
+  mode portable (`data\` à côté de l'exe) (`coeur/src/installation.rs`, `coeur/src/emplacements.rs`,
+  `interface/src/Installation.svelte`).
+- **Modèles et moteurs partagés** (décision 0009) : les modèles vivent dans `%USERPROFILE%\.Aria-Studio\modeles` ou dans
+  le dossier choisi (`emplacements.modeles`), les moteurs dans `moteurs\` (`services\` en portable). Il n'y a ni dossier
+  commun `%USERPROFILE%\.Aria`, ni registre d'usage, ni plage de versions de moteur (`coeur/src/emplacements.rs`).
+- **Réglages** : `reglages.json` n'a pas de clé `format` ; ses sections propres à Studio sont au premier niveau, là où le
+  socle les range sous `appli`, et `notifications` y est un objet, là où le socle a un booléen
+  (`coeur/src/reglages.rs`).
+- **Fichiers du socle commun** : `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` diffèrent du modèle,
+  volontairement. La version du modèle refuse les tags `vX.Y.Z-essai.N` que `release.yml` utilise pour les releases de
+  test (un canal d'essai que le modèle ne tient pas), et elle exige l'empreinte de `Cargo.lock` posée par
+  `tools/licences-rust.ps1`, que la v3 n'a pas (elle a `tools/licences-tierces.ps1`). `.\tools\verifier-socle.ps1`
+  signale donc 2 écarts sur 26.
+
 ## Ce qui a changé depuis la fiche de la v2
 
 - **Stack** : Python, FastAPI, interface web dans le navigateur et lanceur C# remplacés par un exe Rust (Tauri 2) avec une
