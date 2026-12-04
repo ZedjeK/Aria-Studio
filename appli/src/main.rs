@@ -172,6 +172,9 @@ fn lancer() -> Result<(), String> {
     // du dossier de données effectif seulement (le profil en lancement normal, `data\` à côté de l'exe en essai
     // portable, où la v2 installée n'est jamais touchée).
     journal::convertir_l_ancien_format(&dossier);
+    // De même pour `reglages.json` : le socle en perdrait les sections de Studio à sa première écriture. Après le
+    // journal, qui reçoit la note de la conversion.
+    studio_coeur::reglages::convertir_l_ancien_format(&dossier);
     // Lancé par Claude : le relais MCP seul, sans fenêtre, sans journal de lancement ni instance unique.
     if std::env::args().skip(1).any(|a| a == mcp::ARGUMENT) {
         mcp::relayer(&dossier);

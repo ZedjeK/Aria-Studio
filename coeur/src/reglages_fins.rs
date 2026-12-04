@@ -1043,13 +1043,13 @@ mod tests {
             (reecriture.valeur.as_str(), reecriture.modifie),
             ("Ma consigne", true)
         );
-        // Au format de la v2, seulement les écarts ; le reste du fichier gardé.
+        // Sous `appli`, seulement les écarts ; le reste du fichier gardé (le fond, lui, est celui du socle : complet).
         let relu: Value = serde_json::from_str(&fs::read_to_string(dossier.reglages()).unwrap()).unwrap();
         assert_eq!(
-            relu["llm"]["mistral.gguf"],
+            relu["appli"]["llm"]["mistral.gguf"],
             json!({"temperature_reecriture": 0.5, "reflexion": false, "consignes": {"reecriture": "Ma consigne"}})
         );
-        assert_eq!(relu["fond"], json!({"actif": true}));
+        assert_eq!(relu["fond"]["actif"], json!(true));
         // La consigne vide revient à l'origine, une valeur d'origine retire la clé.
         modifier_llm(
             &dossier,
@@ -1060,7 +1060,7 @@ mod tests {
         )
         .unwrap();
         let relu: Value = serde_json::from_str(&fs::read_to_string(dossier.reglages()).unwrap()).unwrap();
-        assert!(relu.get("llm").is_none());
+        assert!(relu["appli"].get("llm").is_none());
         assert_eq!(
             modifier_llm(
                 &dossier,
