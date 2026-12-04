@@ -1,5 +1,5 @@
 // Les séquences du Montage, comme en v2 (web/sequence.js) : plans à tourner et estimation calculés comme le cœur
-// (aria_coeur::sequences::a_tourner, estimation), et les règles d'enchaînement des plans.
+// (studio_coeur::sequences::a_tourner, estimation), et les règles d'enchaînement des plans.
 
 import type { Enchainement, OptionsSequence, PlanSequence, QualiteVideo, Sequence } from './api';
 
@@ -21,7 +21,7 @@ export const AIDE_ENCHAINEMENT: Record<Enchainement, string> = {
   transition: 'Le plan part de la dernière image du précédent et finit exactement sur ce rush.',
 };
 
-/** Une réplique : la balise `<d>` de H3, ou des guillemets (comme aria_coeur::h3::parle). */
+/** Une réplique : la balise `<d>` de H3, ou des guillemets (comme studio_coeur::h3::parle). */
 const REPLIQUE = /<d>|[«"“]/i;
 
 export const parlePlan = (p: PlanSequence): boolean => REPLIQUE.test(`${p.idee} ${p.prompt ?? ''}`);

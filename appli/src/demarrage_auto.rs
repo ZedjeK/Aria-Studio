@@ -1,7 +1,7 @@
 //! « Démarrer avec Windows », côté appli : l'état relu dans le registre à chaque fois, et la case des réglages et
 //! du menu de l'icône. Seulement pour une appli qui sert en arrière-plan (`identite::EN_FOND`).
 
-use aria_coeur::{identite, journal};
+use studio_coeur::{identite, journal};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::Etat;
@@ -11,7 +11,7 @@ use crate::icone::MENU;
 pub fn est_actif() -> bool {
     #[cfg(windows)]
     {
-        identite::EN_FOND && aria_coeur::demarrage::windows::est_inscrit()
+        identite::EN_FOND && studio_coeur::demarrage::windows::est_inscrit()
     }
     #[cfg(not(windows))]
     {
@@ -28,7 +28,7 @@ pub fn reorienter(exe: &std::path::Path) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        aria_coeur::demarrage::windows::inscrire(exe).map_err(|e| e.to_string())
+        studio_coeur::demarrage::windows::inscrire(exe).map_err(|e| e.to_string())
     }
     #[cfg(not(windows))]
     {
@@ -43,7 +43,7 @@ fn inscrire(actif: bool) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        use aria_coeur::demarrage::windows;
+        use studio_coeur::demarrage::windows;
         let resultat = if actif {
             std::env::current_exe().and_then(|exe| windows::inscrire(&exe))
         } else {

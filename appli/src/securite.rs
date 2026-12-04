@@ -1,9 +1,9 @@
 //! Réglages → Sécurité : les listes du filtre AS-18, les ajouts et les phrases témoins de l'utilisateur. Le travail est
-//! dans le cœur (`aria_coeur::securite_reglages`) ; ici, les commandes, hors du fil de l'interface (le filtre se
+//! dans le cœur (`studio_coeur::securite_reglages`) ; ici, les commandes, hors du fil de l'interface (le filtre se
 //! reconstruit à chaque appel).
 
-use aria_coeur::Dossier;
-use aria_coeur::securite_reglages::{self, Ajout, Essai, EtatSecurite};
+use studio_coeur::Dossier;
+use studio_coeur::securite_reglages::{self, Ajout, Essai, EtatSecurite};
 use tauri::State;
 
 use crate::Etat;

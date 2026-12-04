@@ -1,19 +1,19 @@
 //! La page Modèles, première partie : les workflows livrés et les LLM du catalogue, ce qui leur manque, et la file
 //! de téléchargement (Hugging Face et Civitai, avec les clés de Réglages). Le travail est dans le cœur
-//! (`aria_coeur::telechargement`, `aria_coeur::installations`) ; ici, le HTTPS, les clés et les commandes.
+//! (`studio_coeur::telechargement`, `studio_coeur::installations`) ; ici, le HTTPS, les clés et les commandes.
 
 use std::io::{self, Read};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aria_coeur::cles::{self, Source};
-use aria_coeur::collection::{self, Collection, Corbeille, ReglageLora};
-use aria_coeur::emplacements::Emplacements;
-use aria_coeur::installations::{self, EtatLlm, EtatWorkflow};
-use aria_coeur::telechargement::{Contexte, Reseau, Tache, Telechargeur};
-use aria_coeur::usages::{self, Usages};
-use aria_coeur::{Dossier, identite};
 use serde::Serialize;
+use studio_coeur::cles::{self, Source};
+use studio_coeur::collection::{self, Collection, Corbeille, ReglageLora};
+use studio_coeur::emplacements::Emplacements;
+use studio_coeur::installations::{self, EtatLlm, EtatWorkflow};
+use studio_coeur::telechargement::{Contexte, Reseau, Tache, Telechargeur};
+use studio_coeur::usages::{self, Usages};
+use studio_coeur::{Dossier, identite};
 use tauri::State;
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -68,8 +68,8 @@ impl Reseau for Https {
 /// La clé d'une source, lue à chaque téléchargement (une clé collée entre-temps sert aussitôt).
 #[cfg(windows)]
 fn cle_de(dossier: &Dossier, source: Source) -> Option<String> {
-    let protection = aria_coeur::secrets::Dpapi;
-    let coffre = aria_coeur::secrets::Coffre::du_dossier(dossier, &protection);
+    let protection = studio_coeur::secrets::Dpapi;
+    let coffre = studio_coeur::secrets::Coffre::du_dossier(dossier, &protection);
     cles::cle(&coffre, source)
 }
 
@@ -143,7 +143,7 @@ pub fn lire_telechargements(file: State<'_, Arc<Telechargeur>>) -> Vec<Tache> {
 /// Met en file ce qui manque, comme la v2 : un fichier déjà dans la file n'est pas une erreur.
 fn mettre_en_file(
     file: &Telechargeur,
-    a_faire: Vec<(aria_coeur::telechargement::Fiche, String)>,
+    a_faire: Vec<(studio_coeur::telechargement::Fiche, String)>,
 ) -> Result<usize, String> {
     let mut ajoutes = 0;
     for (fiche, dossier) in a_faire {

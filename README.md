@@ -311,7 +311,7 @@ Le banc de palier mesure la VRAM que chaque modèle demande vraiment, en simulan
 heure de GPU, moteurs d'Aria arrêtés) ; `--ecrire` reporte ensuite les mesures dans les fiches :
 
 ```powershell
-cargo run -p aria-coeur --bin paliers --release
+cargo run -p studio-coeur --bin paliers --release
 ```
 
 Publier une version : passer la version au nouveau numéro dans `Cargo.toml`, déposer les notes dans

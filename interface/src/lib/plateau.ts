@@ -67,7 +67,7 @@ export function texteCommande(commande: Commande): string {
   return commande.prompt || commande.idee;
 }
 
-/** La liberté d'une variation, au moins et au plus (aria_coeur::workflows::LIBERTE). */
+/** La liberté d'une variation, au moins et au plus (studio_coeur::workflows::LIBERTE). */
 export const LIBERTE = { min: 0.05, max: 1, defaut: 0.6 };
 
 /**

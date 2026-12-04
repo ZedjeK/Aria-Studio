@@ -12,12 +12,12 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aria_coeur::comfy::{self, DOSSIER_TRAVAIL};
-use aria_coeur::comfy_serveur::ServeurComfy;
-use aria_coeur::emplacements::Emplacements;
-use aria_coeur::llama_serveur::ServeurLlama;
-use aria_coeur::llm::Lieux;
-use aria_coeur::{Dossier, catalogue, paliers, reglages};
+use studio_coeur::comfy::{self, DOSSIER_TRAVAIL};
+use studio_coeur::comfy_serveur::ServeurComfy;
+use studio_coeur::emplacements::Emplacements;
+use studio_coeur::llama_serveur::ServeurLlama;
+use studio_coeur::llm::Lieux;
+use studio_coeur::{Dossier, catalogue, paliers, reglages};
 
 /// Les ports d'Aria (comme `appli/src/moteurs.rs`) : le banc refuse de partir si Aria les tient.
 const PORT_COMFYUI: u16 = 8195;

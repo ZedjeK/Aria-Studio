@@ -1,5 +1,5 @@
 [package]
-name = "aria-coeur"
+name = "studio-coeur"
 description = "Le contrat des applis Aria : identité, dossier de données, réglages, journal, sauvegardes, secrets, démarrage automatique, icône, installation, mises à jour."
 version.workspace = true
 edition.workspace = true

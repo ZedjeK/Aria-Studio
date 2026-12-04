@@ -70,10 +70,10 @@ export interface Operation {
   detail?: string;
 }
 
-/** L'état d'un moteur sur le disque (aria_coeur::moteurs::Statut). */
+/** L'état d'un moteur sur le disque (studio_coeur::moteurs::Statut). */
 export type StatutMoteur = 'absent' | 'manuel' | 'different' | 'a_jour' | 'externe';
 
-/** Un moteur dans l'onglet Moteurs (aria_coeur::moteurs::EtatMoteur). */
+/** Un moteur dans l'onglet Moteurs (studio_coeur::moteurs::EtatMoteur). */
 export interface EtatMoteur {
   id: string;
   nom: string;
@@ -96,7 +96,7 @@ export interface EtatMoteur {
   prerequis: string | null;
 }
 
-/** La carte graphique (aria_coeur::carte::Carte). */
+/** La carte graphique (studio_coeur::carte::Carte). */
 export interface Carte {
   nvidia: boolean;
   nom: string | null;
@@ -126,7 +126,7 @@ export interface EtatMoteurs {
 
 export const lireMoteurs = (): Promise<EtatMoteurs> => invoke<EtatMoteurs>('lire_moteurs');
 
-/** La VRAM de la carte à l'instant, en Go (aria_coeur::carte::Vram) : tous les programmes y comptent. */
+/** La VRAM de la carte à l'instant, en Go (studio_coeur::carte::Vram) : tous les programmes y comptent. */
 export interface Vram {
   utiliseeGo: number;
   totaleGo: number;
@@ -150,7 +150,7 @@ export const revenirMoteur = (id: string): Promise<string | null> => invoke<stri
 /** ComfyUI vide sa VRAM, llama-server s'arrête. */
 export const libererCarte = (): Promise<void> => invoke<void>('liberer_carte');
 
-/** Un workflow texte → image prêt (aria_coeur::plateau::ChoixWorkflow). */
+/** Un workflow texte → image prêt (studio_coeur::plateau::ChoixWorkflow). */
 export interface ChoixWorkflow {
   id: string;
   nom: string;
@@ -175,7 +175,7 @@ export interface ChoixWorkflow {
   rubriquesIgnorees: string[];
 }
 
-/** Une LoRA de la famille d'un workflow, avec ses mots et sa force retenus (aria_coeur::plateau::LoraProposee). */
+/** Une LoRA de la famille d'un workflow, avec ses mots et sa force retenus (studio_coeur::plateau::LoraProposee). */
 export interface LoraProposee {
   fichier: string;
   nom: string;
@@ -184,14 +184,14 @@ export interface LoraProposee {
   page: string | null;
 }
 
-/** Une LoRA cochée (aria_coeur::plateau::ChoixLora) : ses mots déclencheurs vont en tête du prompt. */
+/** Une LoRA cochée (studio_coeur::plateau::ChoixLora) : ses mots déclencheurs vont en tête du prompt. */
 export interface ChoixLora {
   fichier: string;
   force: number;
   declencheurs: string;
 }
 
-/** Un LLM proposé pour réécrire (aria_coeur::plateau::ChoixLlm). */
+/** Un LLM proposé pour réécrire (studio_coeur::plateau::ChoixLlm). */
 export interface ChoixLlm {
   fichier: string;
   nom: string;
@@ -202,7 +202,7 @@ export interface ChoixLlm {
   vision: boolean;
 }
 
-/** Ce que le Plateau propose (aria_coeur::plateau::Options). */
+/** Ce que le Plateau propose (studio_coeur::plateau::Options). */
 export interface OptionsPlateau {
   formats: string[];
   nombreMax: number;
@@ -221,7 +221,7 @@ export interface OptionsPlateau {
   loraForceMax: number;
 }
 
-/** Une demande de création (aria_coeur::plateau::Demande). */
+/** Une demande de création (studio_coeur::plateau::Demande). */
 export interface DemandeImage {
   /** L'idée à réécrire, ou le prompt tel quel. */
   prompt: string;
@@ -248,10 +248,10 @@ export interface DemandeImage {
 /** Partir de rushes : s'en inspirer, ou en redessiner un. */
 export type ModeReference = 'inspirer' | 'variation';
 
-/** Où en est une commande (aria_coeur::plateau::EtatCommande). */
+/** Où en est une commande (studio_coeur::plateau::EtatCommande). */
 export type EtatCommande = 'attente' | 'en_cours' | 'termine' | 'erreur' | 'annule';
 
-/** Une commande du Plateau (aria_coeur::plateau::Commande). */
+/** Une commande du Plateau (studio_coeur::plateau::Commande). */
 /** Ce que fait une commande du Plateau. */
 export type GenreCommande = 'creation' | 'retouche' | 'agrandissement' | 'clip' | 'voix' | 'sequence' | 'casting';
 
@@ -368,10 +368,10 @@ export const annulerCommande = (id: string): Promise<Commande> => invoke<Command
 export const validerCheckpoint = (workflow: string, checkpoint: string, steps: number): Promise<void> =>
   invoke<void>('valider_checkpoint', { workflow, checkpoint, steps });
 
-/** « Celui de l'image » : la source d'une retouche garde son format (aria_coeur::retouche::FORMAT_IMAGE). */
+/** « Celui de l'image » : la source d'une retouche garde son format (studio_coeur::retouche::FORMAT_IMAGE). */
 export const FORMAT_IMAGE = 'image source';
 
-/** Une demande de retouche (aria_coeur::retouche::DemandeRetouche). */
+/** Une demande de retouche (studio_coeur::retouche::DemandeRetouche). */
 export interface DemandeRetouche {
   source: string;
   instruction: string;
@@ -391,7 +391,7 @@ export interface DemandeRetouche {
   dossier?: string | null;
 }
 
-/** Une demande d'agrandissement (aria_coeur::retouche::DemandeAgrandissement). */
+/** Une demande d'agrandissement (studio_coeur::retouche::DemandeAgrandissement). */
 export interface DemandeAgrandissement {
   source: string;
   largeur: number;
@@ -423,7 +423,7 @@ export const commanderAgrandissement = (demande: DemandeAgrandissement): Promise
 export const importerImage = (image: string, nom: string, dossier: string | null = null): Promise<Creation> =>
   invoke<Creation>('importer_image', { image, nom, dossier });
 
-/** La licence d'un modèle (aria_coeur::installations::Licence). */
+/** La licence d'un modèle (studio_coeur::installations::Licence). */
 export interface LicenceModele {
   nom: string;
   url: string;
@@ -440,7 +440,7 @@ export interface FichierModele {
   manque: boolean;
 }
 
-/** Un workflow livré et ce qui lui manque (aria_coeur::installations::EtatWorkflow). */
+/** Un workflow livré et ce qui lui manque (studio_coeur::installations::EtatWorkflow). */
 export interface WorkflowModeles {
   id: string;
   nom: string;
@@ -452,7 +452,7 @@ export interface WorkflowModeles {
   pret: boolean;
 }
 
-/** Un LLM du catalogue (aria_coeur::installations::EtatLlm). */
+/** Un LLM du catalogue (studio_coeur::installations::EtatLlm). */
 export interface LlmCatalogue {
   fichier: string;
   nom: string;
@@ -465,7 +465,7 @@ export interface LlmCatalogue {
   installe: boolean;
 }
 
-/** Un téléchargement (aria_coeur::telechargement::Tache). */
+/** Un téléchargement (studio_coeur::telechargement::Tache). */
 export interface Telechargement {
   id: string;
   nom: string;
@@ -580,7 +580,7 @@ export const restaurerModele = (cle: string): Promise<void> => invoke<void>('res
 export const viderCorbeilleModeles = (): Promise<{ effaces: number; liberes: number }> =>
   invoke<{ effaces: number; liberes: number }>('vider_corbeille_modeles');
 
-// --- Modèles : Rechercher (aria_coeur::decouvrir) ---
+// --- Modèles : Rechercher (studio_coeur::decouvrir) ---
 
 export type TypeRecherche = 'image' | 'video' | 'lora' | 'llm';
 export type SourceRecherche = 'civitai' | 'huggingface';
@@ -656,7 +656,7 @@ export interface FichiersDepot {
   vramTotaleGo: number | null;
 }
 
-/** La fiche d'un fichier distant (aria_coeur::telechargement::Fiche, champs de la v2). */
+/** La fiche d'un fichier distant (studio_coeur::telechargement::Fiche, champs de la v2). */
 export interface FicheModele {
   source: string;
   nom: string;
@@ -699,7 +699,7 @@ export const telechargerLien = (lien: string, dossier: string): Promise<Telechar
 /** Une vignette de Civitai, en octets (l'interface ne charge rien d'ailleurs). */
 export const vignetteModele = (url: string): Promise<ArrayBuffer> => invoke<ArrayBuffer>('vignette_modele', { url });
 
-/** Où en est « Retrouver les sources » (aria_coeur::retrouver::Identification). */
+/** Où en est « Retrouver les sources » (studio_coeur::retrouver::Identification). */
 export interface IdentificationSources {
   etat: 'repos' | 'en_cours' | 'termine';
   total: number;
@@ -716,7 +716,7 @@ export const retrouverSources = (): Promise<IdentificationSources> =>
 
 export const etatSources = (): Promise<IdentificationSources> => invoke<IdentificationSources>('etat_sources');
 
-// --- Modèles : onglets d'usage (aria_coeur::usages) ---
+// --- Modèles : onglets d'usage (studio_coeur::usages) ---
 
 export interface SpecialisteUsage {
   fichier: string;
@@ -792,7 +792,7 @@ export const definirFavori = (cle: string, workflow: string): Promise<void> =>
 export const definirLlmWorkflow = (workflow: string, llm: string | null): Promise<void> =>
   invoke<void>('definir_llm_workflow', { workflow, llm });
 
-/** Un dossier d'Aria (aria_coeur::emplacements::DossierConnu). */
+/** Un dossier d'Aria (studio_coeur::emplacements::DossierConnu). */
 export interface DossierConnu {
   cle: string;
   nom: string;
@@ -830,7 +830,7 @@ export interface TestCle {
 
 export const etatEmplacements = (): Promise<EtatLieux> => invoke<EtatLieux>('etat_emplacements');
 
-/** Un dossier d'une v2 repris pour un essai portable (aria_coeur::reprise::Element). */
+/** Un dossier d'une v2 repris pour un essai portable (studio_coeur::reprise::Element). */
 export interface ElementRepris {
   /** `modeles`, `comfyui`, `llama` ou `llama-prism`. */
   cle: string;
@@ -838,7 +838,7 @@ export interface ElementRepris {
   chemin: string;
 }
 
-/** Ce qui a été repris d'une v2 installée (aria_coeur::reprise::Bilan). */
+/** Ce qui a été repris d'une v2 installée (studio_coeur::reprise::Bilan). */
 export interface Bilan {
   depuis: string;
   date: string;
@@ -885,7 +885,7 @@ export const supprimerCle = (sourceId: string): Promise<EtatCle[]> => invoke<Eta
 /** Présente la clé à sa source, qui dit à quel compte elle appartient. */
 export const testerCle = (sourceId: string): Promise<TestCle> => invoke<TestCle>('tester_cle', { sourceId });
 
-/** Un réglage fin (aria_coeur::reglages_fins::Param). */
+/** Un réglage fin (studio_coeur::reglages_fins::Param). */
 export interface ParamReglage {
   cle: string;
   libelle: string;
@@ -933,7 +933,7 @@ export interface EtatWorkflow {
   variantes: EtatVariante[];
 }
 
-/** Réglages → LLM et workflows (aria_coeur::reglages_fins::EtatReglages). */
+/** Réglages → LLM et workflows (studio_coeur::reglages_fins::EtatReglages). */
 export interface EtatReglages {
   llm: EtatLlm[];
   defautLlm: string;
@@ -960,7 +960,7 @@ export const modifierReglagesWorkflow = (id: string, changements: Changements): 
 export const modifierReglagesVariante = (id: string, fichier: string, changements: Changements): Promise<EtatWorkflow> =>
   invoke<EtatWorkflow>('modifier_reglages_variante', { id, fichier, changements });
 
-/** Un réglage qui changerait (aria_coeur::optimiseur::Proposition) : rien n'est appliqué sans l'accord de l'utilisateur. */
+/** Un réglage qui changerait (studio_coeur::optimiseur::Proposition) : rien n'est appliqué sans l'accord de l'utilisateur. */
 export interface Proposition {
   type: string;
   /** Le GGUF ou le workflow. */
@@ -974,7 +974,7 @@ export interface Proposition {
   source: string | null;
 }
 
-/** La machine, telle que l'onglet Réglages la résume (aria_coeur::optimiseur::Materiel). */
+/** La machine, telle que l'onglet Réglages la résume (studio_coeur::optimiseur::Materiel). */
 export interface Materiel {
   gpu: string;
   vramTotaleGo: number;
@@ -1007,7 +1007,7 @@ export const adapterAMaMachine = (): Promise<Adaptation> => invoke<Adaptation>('
 export const recommanderWorkflow = (id: string): Promise<Recommandations> =>
   invoke<Recommandations>('recommander_workflow', { id });
 
-/** Un terme qui a fait bloquer, et d'où il vient (aria_coeur::securite::Terme). */
+/** Un terme qui a fait bloquer, et d'où il vient (studio_coeur::securite::Terme). */
 export interface TermeBloque {
   terme: string;
   liste: string;
@@ -1015,7 +1015,7 @@ export interface TermeBloque {
   etage: string;
 }
 
-/** Une phrase témoin rejouée (aria_coeur::securite::EtatTemoin). */
+/** Une phrase témoin rejouée (studio_coeur::securite::EtatTemoin). */
 export interface TemoinSecurite {
   texte: string;
   attendu: 'bloque' | 'passe';
@@ -1026,7 +1026,7 @@ export interface TemoinSecurite {
   termes: TermeBloque[];
 }
 
-/** Une liste du filtre AS-18 (aria_coeur::securite_reglages::ListeSecurite). */
+/** Une liste du filtre AS-18 (studio_coeur::securite_reglages::ListeSecurite). */
 export interface ListeSecurite {
   cle: string;
   nom: string;
@@ -1034,7 +1034,7 @@ export interface ListeSecurite {
   ajouts: string[];
 }
 
-/** Réglages → Sécurité (aria_coeur::securite_reglages::EtatSecurite). */
+/** Réglages → Sécurité (studio_coeur::securite_reglages::EtatSecurite). */
 export interface EtatSecurite {
   fichierAjouts: string;
   erreur: string | null;
@@ -1072,13 +1072,13 @@ export const ajouterTemoinSecurite = (texte: string, attendu: 'bloque' | 'passe'
 export const retirerTemoinSecurite = (texte: string): Promise<EtatSecurite> =>
   invoke<EtatSecurite>('retirer_temoin_securite', { texte });
 
-/** Une vue des Rushes (aria_coeur::rushes::VUES). */
+/** Une vue des Rushes (studio_coeur::rushes::VUES). */
 export type VueRushes = 'tous' | 'non_ranges' | 'archives' | 'corbeille';
 
-/** Une action sur une sélection de rushes (aria_coeur::rushes::ACTIONS). */
+/** Une action sur une sélection de rushes (studio_coeur::rushes::ACTIONS). */
 export type ActionRushes = 'corbeille' | 'restaurer' | 'archiver' | 'desarchiver' | 'ranger';
 
-/** Les compteurs des Rushes (aria_coeur::rushes::EtatRushes). */
+/** Les compteurs des Rushes (studio_coeur::rushes::EtatRushes). */
 export interface EtatRushes {
   tous: number;
   nonRanges: number;
@@ -1087,7 +1087,7 @@ export interface EtatRushes {
   dossiers: { nom: string; nombre: number }[];
 }
 
-/** Rushes du Plateau (images) ou Bobines du Montage (clips) : chacun ses dossiers (aria_coeur::rushes::GENRES). */
+/** Rushes du Plateau (images) ou Bobines du Montage (clips) : chacun ses dossiers (studio_coeur::rushes::GENRES). */
 export type GenreRushes = 'images' | 'clips';
 
 /** Ce qu'on fait d'un clip des Bobines : le retourner (Variante), reprendre ses réglages, ou ouvrir sa séquence. */
@@ -1246,7 +1246,7 @@ export function messageErreur(erreur: unknown): string {
   return 'erreur inconnue';
 }
 
-/** Le message d'une écriture ou d'une génération arrêtée par ✕ Annuler (aria_coeur::comfy_serveur::ANNULEE). */
+/** Le message d'une écriture ou d'une génération arrêtée par ✕ Annuler (studio_coeur::comfy_serveur::ANNULEE). */
 export const ANNULEE = 'Annulé';
 
 /** L'erreur vient de ✕ Annuler : ce n'est pas une panne. */
@@ -1257,7 +1257,7 @@ export function estAnnulation(erreur: unknown): boolean {
 /** ✕ Annuler : l'écriture en cours du Scénario s'arrête (le LLM cesse d'écrire). */
 export const annulerEcriture = (): Promise<void> => invoke<void>('annuler_ecriture');
 
-// --- Scénario : listes guidées et assemblage (aria_coeur::listes) ---
+// --- Scénario : listes guidées et assemblage (studio_coeur::listes) ---
 
 export interface SujetScenario {
   id: string;
@@ -1356,8 +1356,8 @@ export const structureScenario = (sujet: string): Promise<StructureScenario> =>
 export const assemblerPrompt = (demande: DemandeAssemblage): Promise<Assemblage> =>
   invoke<Assemblage>('assembler_prompt', { demande });
 
-/** « ✨ Écrire le prompt » (aria_coeur::scenario::DemandeEcriture). */
-/** Les ateliers du Scénario où ✨ écrit un prompt (aria_coeur::scenario::ATELIERS). */
+/** « ✨ Écrire le prompt » (studio_coeur::scenario::DemandeEcriture). */
+/** Les ateliers du Scénario où ✨ écrit un prompt (studio_coeur::scenario::ATELIERS). */
 export type AtelierEcriture = 'image' | 'retouche' | 'clip';
 
 export interface DemandeEcriture {
@@ -1422,7 +1422,7 @@ export interface EnvoiClip {
 export const ecrirePromptScenario = (demande: DemandeEcriture): Promise<PromptEcrit> =>
   invoke<PromptEcrit>('ecrire_prompt_scenario', { demande });
 
-/** Un atelier qui propose des directions (aria_coeur::directions::ATELIERS). */
+/** Un atelier qui propose des directions (studio_coeur::directions::ATELIERS). */
 export type AtelierDirections = 'image' | 'retouche' | 'clip' | 'sequence';
 
 /** Une direction proposée par le LLM : un titre court, deux ou trois phrases, et ce qui la distingue des autres. */
@@ -1432,7 +1432,7 @@ export interface Direction {
   difference: string;
 }
 
-/** Une demande de directions (aria_coeur::directions::DemandeDirections). */
+/** Une demande de directions (studio_coeur::directions::DemandeDirections). */
 export interface DemandeDirections {
   atelier: AtelierDirections;
   /** L'envie, souvent vague. */
@@ -1448,7 +1448,7 @@ export interface DemandeDirections {
   ecartees: Direction[];
 }
 
-/** Les directions proposées (aria_coeur::directions::Directions). */
+/** Les directions proposées (studio_coeur::directions::Directions). */
 export interface Directions {
   directions: Direction[];
   /** La réponse a été redemandée au LLM, et pourquoi. */
@@ -1463,11 +1463,11 @@ export interface Directions {
 export const proposerDirections = (demande: DemandeDirections): Promise<Directions> =>
   invoke<Directions>('proposer_directions', { demande });
 
-// --- Expliquer une erreur (aria_coeur::expliquer) ---
+// --- Expliquer une erreur (studio_coeur::expliquer) ---
 
 export type Certitude = 'sure' | 'probable' | 'possible' | 'inconnue';
 
-/** Là où une erreur peut être expliquée (aria_coeur::expliquer::ORIGINES). */
+/** Là où une erreur peut être expliquée (studio_coeur::expliquer::ORIGINES). */
 export type OrigineErreur =
   | 'plateau'
   | 'retouche'
@@ -1514,7 +1514,7 @@ export const expliquerErreur = (demande: DemandeExplication): Promise<Explicatio
 export const traduirePrecisions = (texte: string, llm: string | null): Promise<string> =>
   invoke<string>('traduire_precisions', { texte, llm });
 
-/** Un personnage enregistré (aria_coeur::personnages::Personnage) : ses choix du bloc « personnage » et son âge. */
+/** Un personnage enregistré (studio_coeur::personnages::Personnage) : ses choix du bloc « personnage » et son âge. */
 export interface Personnage {
   nom: string;
   choix: Record<string, string>;
@@ -1528,7 +1528,7 @@ export const enregistrerPersonnage = (nom: string, choix: Record<string, string>
 
 export const supprimerPersonnage = (nom: string): Promise<void> => invoke<void>('supprimer_personnage', { nom });
 
-// --- Scénario : « 💬 M'aider à préciser » (aria_coeur::conversation) ---
+// --- Scénario : « 💬 M'aider à préciser » (studio_coeur::conversation) ---
 
 export interface EchangeConversation {
   role: 'user' | 'assistant';
@@ -1586,7 +1586,7 @@ export interface DemandeConversation {
 export const conversationScenario = (demande: DemandeConversation): Promise<TourConversation> =>
   invoke<TourConversation>('conversation_scenario', { demande });
 
-// --- Montage : tourner un clip (aria_coeur::montage) ---
+// --- Montage : tourner un clip (studio_coeur::montage) ---
 
 export interface QualiteVideo {
   cle: string;
@@ -1628,7 +1628,7 @@ export interface DemandeClip {
 
 export const optionsMontage = (): Promise<OptionsMontage> => invoke<OptionsMontage>('options_montage');
 
-/** Le temps estimé d'un tournage (aria_coeur::estimation::Estimation). */
+/** Le temps estimé d'un tournage (studio_coeur::estimation::Estimation). */
 export interface EstimationTournage {
   /** `calcul` (VRAM lue) ou `tableau_d_origine` (VRAM non lue). */
   source: 'calcul' | 'tableau_d_origine';
@@ -1658,7 +1658,7 @@ export const commanderClip = (demande: DemandeClip): Promise<Commande> => invoke
 /** La vidéo d'un clip, en octets. */
 export const videoCreation = (id: string): Promise<ArrayBuffer> => invoke<ArrayBuffer>('video_creation', { id });
 
-// --- Montage : voix de référence (aria_coeur::voix, au format de la v2) ---
+// --- Montage : voix de référence (studio_coeur::voix, au format de la v2) ---
 
 export interface VoixBibliotheque {
   id: string;
@@ -1710,7 +1710,7 @@ export const importerVoix = (son: string, nom: string, nomOrigine: string): Prom
 /** Le son d'une voix, en octets. */
 export const sonVoix = (id: string): Promise<ArrayBuffer> => invoke<ArrayBuffer>('son_voix', { id });
 
-// --- Montage : séquences (aria_coeur::sequences, data\sequences\ au format de la v2) ---
+// --- Montage : séquences (studio_coeur::sequences, data\sequences\ au format de la v2) ---
 
 export type Enchainement = 'rush' | 'texte' | 'prolonger' | 'couper' | 'transition';
 
@@ -1808,7 +1808,7 @@ export const viderCorbeilleSequences = (): Promise<number> => invoke<number>('vi
 export const tournerSequence = (id: string, plans: number[]): Promise<Commande> =>
   invoke<Commande>('tourner_sequence', { id, plans });
 
-// --- Scénario : atelier Séquence (aria_coeur::decoupage) ---
+// --- Scénario : atelier Séquence (studio_coeur::decoupage) ---
 
 /** Le moment de la réplique dans le plan. */
 export type MomentReplique = 'debut' | 'pendant' | 'fin';
@@ -1871,7 +1871,7 @@ export interface Decoupe {
 export const decouperSequence = (demande: DemandeDecoupage): Promise<Decoupe> =>
   invoke<Decoupe>('decouper_sequence', { demande });
 
-// --- Casting (aria_coeur::casting, data\bancs\ au format de la v2) ---
+// --- Casting (studio_coeur::casting, data\bancs\ au format de la v2) ---
 
 export type TacheCasting = 'texte_vers_image' | 'retouche' | 'reecriture' | 'image_vers_video' | 'texte_vers_video';
 
@@ -2004,7 +2004,7 @@ export const importerSourceCasting = (nom: string, image: string, nomOrigine: st
 export const sourceCastingDepuisRush = (nom: string, rush: string): Promise<EtatCasting> =>
   invoke<EtatCasting>('source_casting_depuis_rush', { nom, rush });
 
-// --- Assistant de premier lancement (aria_coeur::assistant, catalogue/packs.yaml) ---
+// --- Assistant de premier lancement (studio_coeur::assistant, catalogue/packs.yaml) ---
 
 /** Une licence d'un pack, avec ce qu'il faut savoir avant de l'accepter. */
 export interface LicencePack {
@@ -2104,7 +2104,7 @@ export interface DeclarationMcp {
 
 export const commandeMcp = (): Promise<DeclarationMcp> => invoke<DeclarationMcp>('commande_mcp');
 
-// --- Le LLM regarde ce qui est sorti (aria_coeur::verification, nouveauté de la v3) ---
+// --- Le LLM regarde ce qui est sorti (studio_coeur::verification, nouveauté de la v3) ---
 
 /** La vérification d'une création, gardée sur sa fiche (clés en snake_case, comme la fiche). */
 export interface Verification {
@@ -2158,7 +2158,7 @@ export interface Choix {
   dureeS: number;
 }
 
-/** Les images d'un lot, au plus (aria_coeur::verification::IMAGES_MAX), et le minimum pour en choisir les meilleures. */
+/** Les images d'un lot, au plus (studio_coeur::verification::IMAGES_MAX), et le minimum pour en choisir les meilleures. */
 export const IMAGES_MAX_VISION = 8;
 export const CHOIX_MIN = 2;
 

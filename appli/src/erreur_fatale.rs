@@ -1,7 +1,7 @@
 //! Les boîtes de dialogue de Windows, pour ce qui doit être dit hors de toute fenêtre de l'appli : l'appli ne peut
 //! pas démarrer, ou un avertissement au moment de se relancer.
 
-use aria_coeur::identite;
+use studio_coeur::identite;
 
 /// Affiche pourquoi l'appli n'a pas pu démarrer.
 #[cfg(windows)]

@@ -5,18 +5,18 @@
 //! couleurs d'Aria. Le clic gauche ramène la fenêtre principale.
 //!
 //! Un fil relève toutes les quelques secondes ce qui se passe (la file du Plateau, les téléchargements, les moteurs,
-//! la VRAM) : l'icône, son infobulle et le bloc « État » du menu en sortent (`aria_coeur::presence`).
+//! la VRAM) : l'icône, son infobulle et le bloc « État » du menu en sortent (`studio_coeur::presence`).
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use aria_coeur::moteurs::EtatMoteur;
-use aria_coeur::plateau::Plateau;
-use aria_coeur::presence::{self, EtatIcone, Lecture, PageMenu, Ton};
-use aria_coeur::telechargement::Telechargeur;
-use aria_coeur::{carte, identite};
 use serde::{Deserialize, Serialize};
+use studio_coeur::moteurs::EtatMoteur;
+use studio_coeur::plateau::Plateau;
+use studio_coeur::presence::{self, EtatIcone, Lecture, PageMenu, Ton};
+use studio_coeur::telechargement::Telechargeur;
+use studio_coeur::{carte, identite};
 use tauri::image::Image;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::Color;

@@ -1,13 +1,13 @@
 //! L'assistant de premier lancement, comme en v2 (`/api/assistant*`) : packs, licences, téléchargement par la file
-//! habituelle, favoris et image d'essai. Le travail est dans le cœur (`aria_coeur::assistant`) ; ici, les états de
+//! habituelle, favoris et image d'essai. Le travail est dans le cœur (`studio_coeur::assistant`) ; ici, les états de
 //! l'appli (Plateau, file des téléchargements, moteurs) et les commandes.
 
 use std::sync::Arc;
 
-use aria_coeur::assistant::{self, EtatAssistant, Fin, Plan};
-use aria_coeur::plateau::{Commande, Plateau};
-use aria_coeur::telechargement::{self, Telechargeur};
 use serde::Serialize;
+use studio_coeur::assistant::{self, EtatAssistant, Fin, Plan};
+use studio_coeur::plateau::{Commande, Plateau};
+use studio_coeur::telechargement::{self, Telechargeur};
 use tauri::State;
 
 use crate::moteurs::{Moteurs, lecteur_etats};

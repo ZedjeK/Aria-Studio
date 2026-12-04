@@ -19,7 +19,7 @@ export interface TextesLlm {
   remarque: string | null;
 }
 
-/** Ce qui s'est passé à la réécriture, d'après la fiche (aria_coeur::plateau::Reecriture). */
+/** Ce qui s'est passé à la réécriture, d'après la fiche (studio_coeur::plateau::Reecriture). */
 export function remarqueReecriture(etat: string | null | undefined, motif: string | null | undefined): string | null {
   const raison = motif ?? 'raison inconnue';
   switch (etat) {

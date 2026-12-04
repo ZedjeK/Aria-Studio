@@ -1,6 +1,6 @@
 // « Proposer des directions » au Scénario : trois directions proposées par le LLM à partir d'une envie vague, gardées
 // tant qu'on reste dans l'atelier ; « Proposer d'autres directions » donne au LLM celles déjà vues pour qu'il s'en
-// écarte (aria_coeur::directions).
+// écarte (studio_coeur::directions).
 
 import type { Direction } from './api';
 

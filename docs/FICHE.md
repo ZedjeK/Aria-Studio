@@ -125,10 +125,10 @@ d'une dérogation écrite.
 Relevés le 2026-12-04 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.2.1, décisions 0007 à 0013).
 Ils sont l'objet de la migration de la v3 vers le socle partagé.
 
-- **Socle partagé** (décision 0007) : `coeur/` et `interface/` sont des copies du dépôt. `aria-coeur` est une dépendance
-  `path` (`appli/Cargo.toml`) et `interface/` est le code de l'appli, pas le paquet `aria-interface` du modèle
-  (`interface/package.json`) : ni dépendance par tag git, ni archive `aria-interface-X.Y.Z.tgz`, ni PR « Monter le
-  socle ».
+- **Socle partagé** (décision 0007) : `coeur/` (la crate `studio-coeur`) et `interface/` portent encore leur propre copie
+  des modules du contrat. Ni dépendance par tag git sur l'`aria-coeur` du modèle (`appli/Cargo.toml`), ni archive
+  `aria-interface-X.Y.Z.tgz` : `interface/` est le code de l'appli, pas le paquet `aria-interface` du modèle
+  (`interface/package.json`). Pas de PR « Monter le socle ».
 - **Installation pour toutes** (décision 0008) : « Lancer sans installer » et `--portable` existent encore, ainsi que le
   mode portable (`data\` à côté de l'exe) (`coeur/src/installation.rs`, `coeur/src/emplacements.rs`,
   `interface/src/Installation.svelte`).

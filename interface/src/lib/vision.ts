@@ -1,5 +1,5 @@
 // Le LLM regarde ce qui est sorti (nouveauté de la v3) : badges des créations vérifiées ou retenues, textes des
-// bilans, et ce qui se relance d'ici (comme aria_coeur::verification::relance).
+// bilans, et ce qui se relance d'ici (comme studio_coeur::verification::relance).
 
 import { CHOIX_MIN, IMAGES_MAX_VISION, type Choix, type Creation, type Verifications } from './api';
 

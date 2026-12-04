@@ -1,19 +1,19 @@
 //! La page Plateau : créer une image depuis une idée réécrite par le LLM ou depuis un prompt tel quel, suivre la
-//! file, voir les dernières créations. Le travail est dans le cœur (`aria_coeur::plateau`, `aria_coeur::creations`) ;
+//! file, voir les dernières créations. Le travail est dans le cœur (`studio_coeur::plateau`, `studio_coeur::creations`) ;
 //! ici, les commandes, hors du fil de l'interface quand elles lisent le disque.
 
 use std::sync::Arc;
 
-use aria_coeur::emplacements::Emplacements;
-use aria_coeur::estimation::{self, Estimation};
-use aria_coeur::images;
-use aria_coeur::montage::{self, DemandeClip, OptionsMontage};
-use aria_coeur::plateau::{Commande, Contexte, Demande, Options, Plateau};
-use aria_coeur::retouche::{self, DemandeAgrandissement, DemandeRetouche};
-use aria_coeur::rushes::{self, EtatRushes};
-use aria_coeur::{carte, casting, sequences, voix};
-use aria_coeur::{creations, journal};
 use serde_json::Value;
+use studio_coeur::emplacements::Emplacements;
+use studio_coeur::estimation::{self, Estimation};
+use studio_coeur::images;
+use studio_coeur::montage::{self, DemandeClip, OptionsMontage};
+use studio_coeur::plateau::{Commande, Contexte, Demande, Options, Plateau};
+use studio_coeur::retouche::{self, DemandeAgrandissement, DemandeRetouche};
+use studio_coeur::rushes::{self, EtatRushes};
+use studio_coeur::{carte, casting, sequences, voix};
+use studio_coeur::{creations, journal};
 use tauri::State;
 use tauri::ipc::Response;
 

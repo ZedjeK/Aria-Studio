@@ -1,13 +1,13 @@
 //! Réglages → LLM et workflows : les réglages fins de chaque GGUF (et ses consignes réécrites) et de chaque workflow
-//! (et de ses checkpoints). Le travail est dans le cœur (`aria_coeur::reglages_fins`) ; ici, les commandes, hors du
+//! (et de ses checkpoints). Le travail est dans le cœur (`studio_coeur::reglages_fins`) ; ici, les commandes, hors du
 //! fil de l'interface (elles lisent les modèles et l'en-tête des GGUF).
 
 use std::sync::Arc;
 
-use aria_coeur::optimiseur::{self, Adaptation, Recommandations};
-use aria_coeur::plateau::{Contexte, Plateau};
-use aria_coeur::reglages_fins::{self, EtatLlm, EtatReglages, EtatWorkflow};
 use serde_json::{Map, Value};
+use studio_coeur::optimiseur::{self, Adaptation, Recommandations};
+use studio_coeur::plateau::{Contexte, Plateau};
+use studio_coeur::reglages_fins::{self, EtatLlm, EtatReglages, EtatWorkflow};
 use tauri::State;
 
 async fn hors_interface<T: Send + 'static>(
