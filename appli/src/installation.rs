@@ -5,9 +5,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use aria_coeur::installation::{self, Chemins, Installee};
-use aria_coeur::{Reglages, identite, journal};
 use serde::Serialize;
+use studio_coeur::installation::{self, Chemins, Installee};
+use studio_coeur::{Reglages, identite, journal};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, State, Theme, WebviewUrl, WebviewWindowBuilder};
 
@@ -183,7 +183,7 @@ mod systeme {
     use std::io;
     use std::path::Path;
 
-    use aria_coeur::identite;
+    use studio_coeur::identite;
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
         IPersistFile,

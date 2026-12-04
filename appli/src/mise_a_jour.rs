@@ -8,9 +8,9 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use aria_coeur::mises_a_jour::{self, MiseAJour, Recherche};
-use aria_coeur::{Dossier, Reglages, identite, journal};
 use serde::Serialize;
+use studio_coeur::mises_a_jour::{self, MiseAJour, Recherche};
+use studio_coeur::{Dossier, Reglages, identite, journal};
 use tauri::{AppHandle, Emitter, Manager, State};
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -211,7 +211,7 @@ fn installer(maj: &MiseAJour, dossier: &Dossier, exe: &std::path::Path) -> Resul
     .map_err(|e| format!("téléchargement refusé : {e}"))?;
     let versions = dossier
         .sauvegardes()
-        .join(aria_coeur::installation::DOSSIER_VERSIONS);
+        .join(studio_coeur::installation::DOSSIER_VERSIONS);
     let installe = mises_a_jour::installer_zip(&zip, dossier_exe, &versions, &travail).map_err(|e| e.0)?;
     journal::noter(
         dossier,

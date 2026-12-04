@@ -28,8 +28,8 @@ mod vision;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aria_coeur::emplacements::Emplacements;
-use aria_coeur::{Dossier, Reglages, demarrage, identite, journal};
+use studio_coeur::emplacements::Emplacements;
+use studio_coeur::{Dossier, Reglages, demarrage, identite, journal};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -47,8 +47,8 @@ pub struct Etat {
 /// journal ce qui a été repris ou a échoué. L'entrée du Gestionnaire reste en place pour une v2 restaurée.
 #[cfg(windows)]
 fn reprendre_les_cles(dossier: &Dossier) {
-    use aria_coeur::cles::{self, GestionnaireIdentification, Reprise};
-    use aria_coeur::secrets::{Coffre, Dpapi};
+    use studio_coeur::cles::{self, GestionnaireIdentification, Reprise};
+    use studio_coeur::secrets::{Coffre, Dpapi};
 
     let coffre = Coffre::du_dossier(dossier, &Dpapi);
     for (source, reprise) in cles::reprendre_de_la_v2(&coffre, &GestionnaireIdentification) {
@@ -73,14 +73,14 @@ fn reprendre_les_cles(dossier: &Dossier) {
 }
 
 /// Un essai portable sur un PC qui a la v2 : ses modèles, son ComfyUI et ses llama-server repris sans rien copier
-/// ni rien écrire chez elle (`aria_coeur::reprise`). Rend les emplacements à utiliser, et si une v2 tournait.
+/// ni rien écrire chez elle (`studio_coeur::reprise`). Rend les emplacements à utiliser, et si une v2 tournait.
 fn reprendre_la_v2(emplacements: Emplacements, dossier_exe: &Path, profil: &Dossier) -> (Emplacements, bool) {
-    use aria_coeur::reprise::{self, Issue};
+    use studio_coeur::reprise::{self, Issue};
 
     if !emplacements.portable {
         return (emplacements, false);
     }
-    let Ok(catalogue) = aria_coeur::catalogue::Catalogue::embarque() else {
+    let Ok(catalogue) = studio_coeur::catalogue::Catalogue::embarque() else {
         return (emplacements, false);
     };
     let dossier = emplacements.dossier.clone();
@@ -148,7 +148,7 @@ fn lancer() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Lancé par la mise à jour intégrée de la v2 (`--mise-a-jour <pid> <ancien lanceur>`) : installer, relancer et
     // s'arrêter, sans fenêtre ni instance unique.
-    if let Some(demande) = aria_coeur::pont_v2::lire_demande(&arguments) {
+    if let Some(demande) = studio_coeur::pont_v2::lire_demande(&arguments) {
         std::process::exit(pont_v2::executer(demande, &profil));
     }
     // Comme en v2 : un data\ à côté de l'exe (clé USB…) garde tout à côté de lui (mode portable).
@@ -343,7 +343,7 @@ fn lancer() -> Result<(), String> {
                     moteurs::arreter(&moteurs);
                 }
                 if let Some(SessionMcp(Some(session))) = app.try_state::<SessionMcp>().as_deref() {
-                    aria_coeur::mcp::fermer_canal(&etat.dossier, session);
+                    studio_coeur::mcp::fermer_canal(&etat.dossier, session);
                 }
                 journal::noter(&etat.dossier, "Aria fermée", "", journal::Resultat::Ok, None);
             }
@@ -352,7 +352,7 @@ fn lancer() -> Result<(), String> {
 }
 
 /// Le canal MCP de ce lancement, gardé pour le fermer à la sortie (rien si le canal n'a pas pu s'ouvrir).
-struct SessionMcp(Option<aria_coeur::mcp::Session>);
+struct SessionMcp(Option<studio_coeur::mcp::Session>);
 
 /// Ce que `lancer` a décidé avant que Tauri ne démarre ; seule l'instance qui tourne le met en œuvre.
 struct Lancement {
@@ -383,17 +383,22 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
         None,
     );
     // Après une mise à jour lancée par la v2 : la version attendue tourne-t-elle ? Avant le ménage du cache.
-    aria_coeur::pont_v2::bilan_au_demarrage(&dossier, identite::VERSION);
+    studio_coeur::pont_v2::bilan_au_demarrage(&dossier, identite::VERSION);
     reprendre_les_cles(&dossier);
     let (emplacements, v2_lancee) = reprendre_la_v2(emplacements, &dossier_exe, &profil);
     // Restes d'un remplacement précédent, maintenant que l'ancienne version est arrêtée.
-    aria_coeur::installation::nettoyer(&dossier.programme());
+    studio_coeur::installation::nettoyer(&dossier.programme());
     // Exe lancé hors de programme (zip décompressé) : proposition de s'installer, avant la fenêtre de l'appli.
     // Jamais en mode portable, comme en v2.
     let proposer = !silencieux
         && !emplacements.portable
         && std::env::current_exe().is_ok_and(|exe| {
-            aria_coeur::installation::doit_proposer(&exe, &dossier, &Reglages::charger(&dossier), &arguments)
+            studio_coeur::installation::doit_proposer(
+                &exe,
+                &dossier,
+                &Reglages::charger(&dossier),
+                &arguments,
+            )
         });
     let cache_webview = dossier.cache_webview();
     let moteurs = moteurs::Moteurs::new(&emplacements)?;
@@ -415,7 +420,7 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
     app.manage(moteurs);
     app.manage(plateau);
     app.manage(telechargeur);
-    app.manage(Arc::new(aria_coeur::retrouver::Suivi::default()));
+    app.manage(Arc::new(studio_coeur::retrouver::Suivi::default()));
     app.manage(Arc::new(decouvrir::Sources(telechargements::Https::new())));
     app.manage(SessionMcp(session_mcp));
     // La file du Plateau peut prévenir dès que l'appli existe ; la poignée ne se pose qu'une fois.

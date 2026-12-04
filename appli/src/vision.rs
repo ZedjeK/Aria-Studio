@@ -1,10 +1,10 @@
-//! Le LLM regarde ce qui est sorti (`aria_coeur::verification`) : vérifier une image, choisir les meilleures d'un
+//! Le LLM regarde ce qui est sorti (`studio_coeur::verification`) : vérifier une image, choisir les meilleures d'un
 //! lot, relancer avec le prompt corrigé. Le travail est dans le cœur ; ici, les commandes.
 
 use std::sync::Arc;
 
-use aria_coeur::plateau::{Commande, Plateau};
-use aria_coeur::verification::{self, Choix, EtatVision, Relance, Verifications};
+use studio_coeur::plateau::{Commande, Plateau};
+use studio_coeur::verification::{self, Choix, EtatVision, Relance, Verifications};
 use tauri::State;
 
 use crate::moteurs::Moteurs;

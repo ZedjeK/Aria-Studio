@@ -1,4 +1,4 @@
-//! Le serveur MCP pour Claude, côté appli (`aria_coeur::mcp`) : le relais `Aria-Studio.exe --mcp`, le canal local ouvert
+//! Le serveur MCP pour Claude, côté appli (`studio_coeur::mcp`) : le relais `Aria-Studio.exe --mcp`, le canal local ouvert
 //! au lancement, et les cinq outils exécutés avec le Plateau et les moteurs de ce lancement, comme l'interface les
 //! exécute (mêmes contrôles, filtre AS-18 compris). Réglages → Claude (MCP) donne la commande qui le déclare à Claude.
 
@@ -6,13 +6,13 @@ use std::io::{BufReader, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use aria_coeur::mcp::{self, Gestionnaire, NOMBRE_MAX, Session};
-use aria_coeur::orchestrateur::{Actif, Orchestrateur};
-use aria_coeur::plateau::{Demande, EcritureAnnulable, EtatCommande, Plateau};
-use aria_coeur::scenario::{self, DemandeEcriture};
-use aria_coeur::{Dossier, carte, creations, journal};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use studio_coeur::mcp::{self, Gestionnaire, NOMBRE_MAX, Session};
+use studio_coeur::orchestrateur::{Actif, Orchestrateur};
+use studio_coeur::plateau::{Demande, EcritureAnnulable, EtatCommande, Plateau};
+use studio_coeur::scenario::{self, DemandeEcriture};
+use studio_coeur::{Dossier, carte, creations, journal};
 
 use crate::moteurs::Moteurs;
 

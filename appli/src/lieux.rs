@@ -5,12 +5,12 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use aria_coeur::Dossier;
-use aria_coeur::cles::{self, EtatCle, Source};
-use aria_coeur::emplacements::{Emplacements, EtatEmplacements};
-use aria_coeur::reprise::{self, Bilan};
 use serde::Serialize;
 use serde_json::Value;
+use studio_coeur::Dossier;
+use studio_coeur::cles::{self, EtatCle, Source};
+use studio_coeur::emplacements::{Emplacements, EtatEmplacements};
+use studio_coeur::reprise::{self, Bilan};
 use tauri::{AppHandle, Manager, State};
 
 use crate::{FENETRE, disque, mise_a_jour};
@@ -106,11 +106,11 @@ pub async fn annuler_reprise_v2(lieux: State<'_, Emplacements>) -> Result<Vec<St
     let dossier = lieux.dossier.clone();
     hors_interface(move || {
         let retires = reprise::annuler(&dossier)?;
-        aria_coeur::journal::noter(
+        studio_coeur::journal::noter(
             &dossier,
             "Dossiers de la version 2 laissés",
             &retires.join(", "),
-            aria_coeur::journal::Resultat::Ok,
+            studio_coeur::journal::Resultat::Ok,
             Some("l'essai reprend ses propres dossiers au prochain lancement"),
         );
         Ok(retires)
@@ -186,15 +186,15 @@ pub async fn choisir_dossier_modeles(
 
 /// La protection des secrets : DPAPI sous Windows ; ailleurs, aucune, et rien ne se range.
 #[cfg(windows)]
-type Protege = aria_coeur::secrets::Dpapi;
+type Protege = studio_coeur::secrets::Dpapi;
 #[cfg(windows)]
-const PROTECTION: Protege = aria_coeur::secrets::Dpapi;
+const PROTECTION: Protege = studio_coeur::secrets::Dpapi;
 
 #[cfg(not(windows))]
 struct SansDpapi;
 
 #[cfg(not(windows))]
-impl aria_coeur::secrets::Protection for SansDpapi {
+impl studio_coeur::secrets::Protection for SansDpapi {
     fn proteger(&self, _: &[u8]) -> std::io::Result<Vec<u8>> {
         Err(std::io::Error::other(
             "les clés se rangent avec DPAPI, sous Windows seulement",
@@ -213,9 +213,9 @@ const PROTECTION: Protege = SansDpapi;
 
 fn avec_coffre<T>(
     dossier: &Dossier,
-    action: impl FnOnce(&aria_coeur::secrets::Coffre<'_, Protege>) -> T,
+    action: impl FnOnce(&studio_coeur::secrets::Coffre<'_, Protege>) -> T,
 ) -> T {
-    let coffre = aria_coeur::secrets::Coffre::du_dossier(dossier, &PROTECTION);
+    let coffre = studio_coeur::secrets::Coffre::du_dossier(dossier, &PROTECTION);
     action(&coffre)
 }
 
@@ -228,7 +228,7 @@ pub(crate) fn secrets_connus(dossier: &Dossier) -> Vec<String> {
             .filter_map(|s| cles::cle(c, s))
             .collect()
     });
-    if let Ok(session) = aria_coeur::mcp::lire_session(dossier) {
+    if let Ok(session) = studio_coeur::mcp::lire_session(dossier) {
         secrets.push(session.jeton);
     }
     secrets

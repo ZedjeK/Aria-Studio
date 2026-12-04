@@ -1,4 +1,4 @@
-// La reprise d'une v2 installée pour un essai portable (aria_coeur::reprise) : ce que disent le bandeau du premier
+// La reprise d'une v2 installée pour un essai portable (studio_coeur::reprise) : ce que disent le bandeau du premier
 // lancement et Réglages → Emplacements.
 
 import type { EtatReprise } from './api';

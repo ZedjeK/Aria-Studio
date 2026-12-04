@@ -1,6 +1,6 @@
 //! Les notifications Windows de fin de rendu : une image, une retouche, un clip, une séquence ou un casting se
 //! termine, et Windows le dit, même fenêtre réduite ou appli rangée dans son icône. Un clic sur la notification
-//! ramène la fenêtre d'Aria. Les mots sont dans le cœur (`aria_coeur::notifications`), le réglage dans
+//! ramène la fenêtre d'Aria. Les mots sont dans le cœur (`studio_coeur::notifications`), le réglage dans
 //! `reglages.json` (`notifications.active` et `notifications.son`).
 //!
 //! Tout reste local : une notification Windows ne passe par aucun réseau, et rien n'est écrit hors du dossier de
@@ -8,9 +8,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use aria_coeur::notifications::{self, Annonce};
-use aria_coeur::plateau::Commande;
-use aria_coeur::{Dossier, Reglages, identite};
+use studio_coeur::notifications::{self, Annonce};
+use studio_coeur::plateau::Commande;
+use studio_coeur::{Dossier, Reglages, identite};
 use tauri::{AppHandle, Manager};
 
 use crate::FENETRE;

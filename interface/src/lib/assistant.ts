@@ -1,5 +1,5 @@
 // L'assistant de premier lancement, comme en v2 (web/assistant.js) : les étapes, et ce qui permet de passer à la
-// suivante, d'après ce que rend le cœur (aria_coeur::assistant).
+// suivante, d'après ce que rend le cœur (studio_coeur::assistant).
 
 import type { Pack, PlanAssistant, Telechargement } from './api';
 

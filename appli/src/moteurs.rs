@@ -1,6 +1,6 @@
 //! L'onglet Moteurs : état des moteurs et de la carte, installation en arrière-plan avec son suivi, annulation d'un
 //! téléchargement, retour à la version précédente, libération de la carte. Le travail est dans le cœur
-//! (`aria_coeur::moteurs`, `aria_coeur::orchestrateur`) ; ici, le réseau vers GitHub, les fils et les commandes.
+//! (`studio_coeur::moteurs`, `studio_coeur::orchestrateur`) ; ici, le réseau vers GitHub, les fils et les commandes.
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -8,17 +8,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use aria_coeur::carte::{self, Carte, Vram};
-use aria_coeur::catalogue::Catalogue;
-use aria_coeur::comfy::{self, DOSSIER_TRAVAIL};
-use aria_coeur::comfy_serveur::ServeurComfy;
-use aria_coeur::emplacements::Emplacements;
-use aria_coeur::garde::Garde;
-use aria_coeur::llama_serveur::ServeurLlama;
-use aria_coeur::moteurs::{self, EtatMoteur, Extracteurs, Fiche, Reseau};
-use aria_coeur::orchestrateur::Orchestrateur;
-use aria_coeur::{Dossier, identite, journal, local, reglages};
 use serde::Serialize;
+use studio_coeur::carte::{self, Carte, Vram};
+use studio_coeur::catalogue::Catalogue;
+use studio_coeur::comfy::{self, DOSSIER_TRAVAIL};
+use studio_coeur::comfy_serveur::ServeurComfy;
+use studio_coeur::emplacements::Emplacements;
+use studio_coeur::garde::Garde;
+use studio_coeur::llama_serveur::ServeurLlama;
+use studio_coeur::moteurs::{self, EtatMoteur, Extracteurs, Fiche, Reseau};
+use studio_coeur::orchestrateur::Orchestrateur;
+use studio_coeur::{Dossier, identite, journal, local, reglages};
 use tauri::State;
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -133,14 +133,14 @@ impl Moteurs {
 /// Le ComfyUI de l'utilisateur, s'il en a choisi un (`emplacements.comfyui` de `reglages.json`, comme en v2), ou
 /// celui d'une v2 reprise pour un essai.
 fn comfyui_externe(dossier: &Dossier) -> Option<PathBuf> {
-    aria_coeur::emplacements::moteur_externe(dossier, "comfyui")
+    studio_coeur::emplacements::moteur_externe(dossier, "comfyui")
 }
 
 /// Les moteurs pris ailleurs que dans le dossier d'Aria : le ComfyUI choisi, et les moteurs d'une v2 reprise.
 fn externes(dossier: &Dossier) -> std::collections::BTreeMap<String, PathBuf> {
     ["comfyui", "llama", "llama-prism"]
         .into_iter()
-        .filter_map(|id| aria_coeur::emplacements::moteur_externe(dossier, id).map(|c| (id.to_owned(), c)))
+        .filter_map(|id| studio_coeur::emplacements::moteur_externe(dossier, id).map(|c| (id.to_owned(), c)))
         .collect()
 }
 

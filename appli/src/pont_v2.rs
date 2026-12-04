@@ -1,6 +1,6 @@
 //! Le pont de mise à jour depuis la version 2, côté exe : ce que `--mise-a-jour <pid> <ancien lanceur>` demande à
 //! Windows (attendre un processus, attendre l'icône de la v2) et le relancement. Les étapes et leurs règles sont dans
-//! `aria_coeur::pont_v2`, testées sans Windows.
+//! `studio_coeur::pont_v2`, testées sans Windows.
 //!
 //! Cet exe est celui du zip décompressé par la v2 dans `cache\mise-a-jour\Aria-Studio-X.Y.Z\` : il n'ouvre aucune
 //! fenêtre, ne prend pas la place d'exemplaire unique, installe, relance l'exe installé (ou l'ancien lanceur) et
@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aria_coeur::pont_v2::{self, Demande, Systeme};
-use aria_coeur::{Dossier, comfy_serveur, identite, journal};
+use studio_coeur::pont_v2::{self, Demande, Systeme};
+use studio_coeur::{Dossier, comfy_serveur, identite, journal};
 
 use crate::erreur_fatale;
 
@@ -121,7 +121,7 @@ fn relancer(installe: &Path, profil: &Dossier) -> i32 {
 }
 
 /// Fait la mise à jour que demande la v2, puis rend le code de sortie de l'exe. Le bilan se note au démarrage
-/// suivant (`aria_coeur::pont_v2::bilan_au_demarrage`).
+/// suivant (`studio_coeur::pont_v2::bilan_au_demarrage`).
 pub fn executer(demande: Result<Demande, String>, profil: &Dossier) -> i32 {
     let demande = match demande {
         Ok(demande) => demande,

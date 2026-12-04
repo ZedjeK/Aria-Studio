@@ -3,9 +3,9 @@
 //!
 //! Les erreurs remontent en texte français : l'interface les montre telles quelles. Jamais de secret dedans.
 
-use aria_coeur::journal::Operation;
-use aria_coeur::{Reglages, identite, journal};
 use serde::Serialize;
+use studio_coeur::journal::Operation;
+use studio_coeur::{Reglages, identite, journal};
 use tauri::{AppHandle, State};
 
 use crate::disque::{self, Espace};

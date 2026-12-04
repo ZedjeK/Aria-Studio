@@ -1,5 +1,5 @@
 // « Expliquer une erreur » : la cause connue d'Aria (aussitôt, sans LLM), sinon l'analyse du LLM, et les remèdes
-// concrets dans l'appli (aria_coeur::expliquer).
+// concrets dans l'appli (studio_coeur::expliquer).
 
 import type { Certitude, Explication } from './api';
 

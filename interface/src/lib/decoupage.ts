@@ -11,10 +11,10 @@ import type {
   TraductionContrainte,
 } from './api';
 
-/** Les plans d'une séquence, au plus (aria_coeur::sequences::PLANS_MAX) ; l'atelier en veut deux au moins. */
+/** Les plans d'une séquence, au plus (studio_coeur::sequences::PLANS_MAX) ; l'atelier en veut deux au moins. */
 export const PLANS_MAX = 12;
 export const PLANS_MIN = 2;
-/** Débit de parole confortable (aria_coeur::decoupage::MOTS_PAR_SECONDE). */
+/** Débit de parole confortable (studio_coeur::decoupage::MOTS_PAR_SECONDE). */
 export const MOTS_PAR_SECONDE = 2.5;
 
 export const TYPES_DEPART: [Enchainement, string][] = [

@@ -29,9 +29,9 @@ export function texteCadre(
   return `Cadre agrandi : ${milliers(source.largeur)} × ${milliers(source.hauteur)} → ${milliers(largeur)} × ${milliers(hauteur)}, ancré ${place}.`;
 }
 
-/** La plus grande image acceptée, en pixels de côté (aria_coeur::images::TAILLE_MAX). */
+/** La plus grande image acceptée, en pixels de côté (studio_coeur::images::TAILLE_MAX). */
 export const TAILLE_MAX = 4096;
-/** Le fondu le plus large, en pixels (aria_coeur::retouche::FONDU_MAX). */
+/** Le fondu le plus large, en pixels (studio_coeur::retouche::FONDU_MAX). */
 export const FONDU_MAX = 128;
 /** Les fondus d'origine de la v2. */
 export const FONDU_RETOUCHE = 24;

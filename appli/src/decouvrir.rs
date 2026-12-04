@@ -1,14 +1,14 @@
-//! Modèles → Rechercher : Civitai et Hugging Face (`aria_coeur::decouvrir`), en HTTPS avec les clés de Réglages. Un
+//! Modèles → Rechercher : Civitai et Hugging Face (`studio_coeur::decouvrir`), en HTTPS avec les clés de Réglages. Un
 //! fichier trouvé ou collé par lien passe par la même file que les workflows (`telechargements`). Les vignettes de
 //! Civitai sont lues ici : l'interface ne charge rien d'ailleurs.
 
 use std::io::Read;
 use std::sync::Arc;
 
-use aria_coeur::carte;
-use aria_coeur::decouvrir::{self, Demande, Famille, FichiersDepot, Proposition, Recherche};
-use aria_coeur::retrouver::{self, Identification};
-use aria_coeur::telechargement::{Reseau, Tache, Telechargeur};
+use studio_coeur::carte;
+use studio_coeur::decouvrir::{self, Demande, Famille, FichiersDepot, Proposition, Recherche};
+use studio_coeur::retrouver::{self, Identification};
+use studio_coeur::telechargement::{Reseau, Tache, Telechargeur};
 use tauri::State;
 use tauri::ipc::Response;
 
@@ -151,10 +151,10 @@ pub async fn relire_lora(
     file: State<'_, Arc<Telechargeur>>,
     sources: State<'_, Arc<Sources>>,
     cle: String,
-) -> Result<aria_coeur::collection::ReglageLora, String> {
+) -> Result<studio_coeur::collection::ReglageLora, String> {
     hors_interface(&file, &sources, move |f, https| {
         let c = f.contexte();
-        aria_coeur::collection::relire_lora(&c.dossier, &c.data, &c.modeles, https, &c.entetes, &cle)
+        studio_coeur::collection::relire_lora(&c.dossier, &c.data, &c.modeles, https, &c.entetes, &cle)
     })
     .await
 }
