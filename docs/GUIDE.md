@@ -27,7 +27,8 @@ double clic l'agrandit ou la rend à sa taille. Elle se réduit jusqu'à 900 × 
 ## Mettre à jour
 
 Au lancement, l'appli regarde s'il existe une nouvelle version, si la case des Paramètres le permet. Un bandeau le dit ;
-rien ne s'installe sans ton clic. La version remplacée est gardée dans `sauvegardes\versions\`.
+rien ne s'installe sans ton clic. La version remplacée est gardée dans `sauvegardes\versions\`. Une version d'essai
+(son numéro finit par `-essai.N`) ne te propose que la version publiée qui la remplace.
 
 ## Où sont tes données
 

@@ -33,11 +33,8 @@ pub fn est_essai() -> bool {
     est_essai_la(VERSION)
 }
 
-/// [`est_essai`] pour une version donnée : « X.Y.Z-essai.N » est un essai, « X.Y.Z » ne l'est pas, ni un texte qui
-/// n'est pas une version.
-pub fn est_essai_la(version: &str) -> bool {
-    crate::mises_a_jour::lire_actuelle(version).is_some_and(|actuelle| actuelle.essai.is_some())
-}
+/// [`est_essai`] pour une version donnée : celle du socle.
+pub use aria_coeur::identite::est_essai_la;
 
 /// Ce que cette appli dit d'elle-même au socle du dépôt modèle (`aria-coeur`), qui en tire ses noms : « Aria Studio »,
 /// `Aria-Studio` et `.Aria-Studio`, ceux des constantes ci-dessus. À déclarer par [`declarer_au_socle`].

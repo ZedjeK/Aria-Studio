@@ -195,8 +195,16 @@ $toolchain = Get-Content -LiteralPath (Join-Path $racine 'rust-toolchain.toml') 
 if ($toolchain -notmatch 'channel\s*=\s*"([^"]+)"') { throw "Version de Rust introuvable dans rust-toolchain.toml." }
 $rust = $Matches[1]
 
+# L'empreinte de Cargo.lock (fins de ligne LF : la même sous Windows et sous Linux), que tools\verifier-release.ps1 du
+# modèle compare avant chaque tag : une liste générée avant la dernière mise à jour des dépendances est refusée.
+$verrou = [IO.File]::ReadAllText((Join-Path $racine 'Cargo.lock'), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
+$sha = [Security.Cryptography.SHA256]::Create()
+try { $empreinteVerrou = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($verrou)) | ForEach-Object { $_.ToString('x2') }) }
+finally { $sha.Dispose() }
+
 $sortie = New-Object System.Collections.Generic.List[string]
 $sortie.Add($debut)
+$sortie.Add("Cargo.lock (SHA-256, fins de ligne LF) : $empreinteVerrou")
 $sortie.Add('')
 $sortie.Add("Bibliothèque standard de Rust $rust (rust-toolchain.toml), compilée dans l'exe")
 $sortie.Add('  Source  : https://github.com/rust-lang/rust')

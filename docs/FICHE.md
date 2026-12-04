@@ -133,16 +133,19 @@ d'une dérogation écrite.
 - **Fonctions jamais essayées en vrai** : celles qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
   choisir, expliquer), le menu de l'icône et le serveur MCP branché à Claude Code (`docs/migration/PARITE.md`).
 
-## Écarts au contrat v2.2.1 du modèle
+## Écarts au contrat v2.3.0 du modèle
 
-Relevés le 2026-12-04 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.2.1, décisions 0007 à 0013).
+Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014).
 Ils sont l'objet de la migration de la v3 vers le socle partagé.
 
-- **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) dépend de l'`aria-coeur` du modèle, épinglé sur le tag
-  `v2.2.0` (`coeur/Cargo.toml`), mais n'en prend encore que `donnees`, `secrets`, `journal`, `reglages` (son fichier, son
-  format), `sauvegardes` (le module, que Studio n'utilise pas encore : voir « Sauvegardes ») et `Erreur`. Les autres
-  modules du contrat (installation, mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli, pas l'archive `aria-interface-X.Y.Z.tgz` du modèle
-  (`interface/package.json`). Pas de PR « Monter le socle ».
+- **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
+  du modèle, épinglé sur le tag `v2.3.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`). Studio en prend `donnees`, `secrets`,
+  `journal`, `reglages` (son fichier, son format), `sauvegardes` (le module, que Studio n'utilise pas encore : voir
+  « Sauvegardes »), `Erreur`, la version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`,
+  `identite::est_essai_la`), le registre commun et la désinstallation. Les autres modules du contrat (installation,
+  le reste des mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli, pas
+  l'archive `aria-interface-X.Y.Z.tgz` du modèle (`interface/package.json`) : la v2.3.0 de cette archive n'est donc pas
+  installée.
 - **Sauvegardes** : Studio garde ses 20 dernières copies de `reglages.json` sous un nom à lui
   (`reglages-AAAAMMJJ-HHMMSS-micro.json`) et ne passe pas par `aria_coeur::sauvegardes`, qui note chaque copie dans
   `sauvegardes\index.json` pour la restaurer d'un clic et ne supprime jamais rien. Ses copies ne sont donc pas
@@ -173,11 +176,12 @@ Ils sont l'objet de la migration de la v3 vers le socle partagé.
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` diffèrent du modèle,
-  volontairement. La version du modèle refuse les tags `vX.Y.Z-essai.N` que `release.yml` utilise pour les releases de
-  test (un canal d'essai que le modèle ne tient pas), et elle exige l'empreinte de `Cargo.lock` posée par
-  `tools/licences-rust.ps1`, que la v3 n'a pas (elle a `tools/licences-tierces.ps1`). `.\tools\verifier-socle.ps1`
-  signale donc 2 écarts sur 26.
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.3.0 (`.\tools\verifier-socle.ps1 -Ref v2.3.0` ne
+  signale aucun écart), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
+  `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
+  pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa
+  partie générée. Toute mise à jour de `Cargo.lock`, même celle d'une dépendance qui n'est pas dans l'exe, demande donc
+  `.\tools\licences-tierces.ps1 -Ecrire` : sans cela le contrôle de `tools\tester.ps1` échoue.
 
 ## Ce qui a changé depuis la fiche de la v2
 

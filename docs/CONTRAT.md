@@ -140,7 +140,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
     README et les notes de chaque version le disent en toutes lettres (« décompresse d'abord le zip »).
 - **Mises à jour** : lire `releases/latest` du dépôt de l'appli, proposer, ne télécharger que depuis cette release
   sur `github.com` en HTTPS, vérifier la taille (plafonnée) et le SHA-256, plafonner aussi la taille décompressée,
-  garder l'ancienne version, ne rien installer sans accord. Elles remplacent l'exe dans `programme\`. L'empreinte
+  garder l'ancienne version, ne rien installer sans accord. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
+  version publiée qu'elle prépare, et jamais une autre version d'essai. Elles remplacent l'exe dans `programme\`. L'empreinte
   prouve que le téléchargement est intact, pas d'où il vient : la provenance repose sur le compte de l'auteur, les
   releases immuables et l'attestation jointe, et le README le dit dans « Limites à connaître ».
 - **Désinstallation** : un bouton « Désinstaller » dans les Paramètres retire tout ce que l'appli a écrit hors de
@@ -338,12 +339,13 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 | `.\build.ps1` | compile (sortie dans `.work\sortie\`) |
 | `.\tools\tester.ps1` | teste |
 | `.\tools\version.ps1` | affiche la version |
-| `.\tools\verifier-release.ps1 -Tag vX.Y.Z` | vérifie, avant le tag, les notes, la fiche et les licences |
+| `.\tools\verifier-release.ps1 -Tag vX.Y.Z` | vérifie, avant le tag, les notes, la fiche et les licences (`vX.Y.Z-essai.N` pour une version d'essai) |
 | `.\tools\proteger-depot.ps1` | pose et relit les protections GitHub du dépôt |
 
 - Les deux premiers **se lancent avant tout commit**.
 - `tools\empaqueter.ps1` écrit `fichiers.txt` dans le zip : la liste exacte de ce que livre la version.
-- La version vit à un seul endroit ; le tag `vX.Y.Z` doit lui correspondre.
+- La version vit à un seul endroit ; le tag `vX.Y.Z` doit lui correspondre. Elle est `X.Y.Z`, ou `X.Y.Z-essai.N` pour
+  une version d'essai (décision 0014).
 - Le job de CI s'appelle `tests` et **ne se renomme jamais** : le ruleset l'exige.
 - **À tenir à jour** : `README.md`, `docs/FICHE.md`, `LICENCES-TIERS.txt`, `CHANGELOG.md`, `docs/releases/<tag>.md`.
 - **Dépendances Rust** : `cargo deny` (`deny.toml`) passe à chaque test : licences d'une liste explicite, aucune
@@ -371,6 +373,7 @@ voici ce que toute appli y ajoute.
 | Essai à blanc | `gh workflow run Release --ref main` : build, zip et contrôle des notes, sans publication |
 | Zip | contient `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour |
 | Tags `v*` | verrouillés par un ruleset ; un tag poussé par erreur suit le retour arrière décrit dans [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Version d'essai | `X.Y.Z-essai.N`, tag `vX.Y.Z-essai.N` (décision 0014) : mêmes notes (`docs/releases/vX.Y.Z-essai.N.md`) et mêmes contrôles ; `release.yml` la crée en brouillon **et en préversion**, jamais « latest ». Elle se télécharge à la main : aucune version publiée ne la reçoit en mise à jour |
 | Publication | annonce la version à tous les utilisateurs (l'appli lit `releases/latest`) : une prerelease d'abord pour tester sans prévenir |
 | Protections du dépôt | posées et relues par `.\tools\proteger-depot.ps1`, qui garde un état d'avant daté |
 
