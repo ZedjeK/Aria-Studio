@@ -127,9 +127,14 @@ Ils sont l'objet de la migration de la v3 vers le socle partagé.
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) dépend de l'`aria-coeur` du modèle, épinglé sur le tag
   `v2.2.0` (`coeur/Cargo.toml`), mais n'en prend encore que `donnees`, `secrets`, `journal`, `reglages` (son fichier, son
-  format) et `Erreur`. Les autres modules du contrat (sauvegardes, installation, mises à jour…) restent des copies
-  locales, à remplacer un par un. `interface/` est le code de l'appli, pas l'archive `aria-interface-X.Y.Z.tgz` du modèle
+  format), `sauvegardes` (le module, que Studio n'utilise pas encore : voir « Sauvegardes ») et `Erreur`. Les autres
+  modules du contrat (installation, mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli, pas l'archive `aria-interface-X.Y.Z.tgz` du modèle
   (`interface/package.json`). Pas de PR « Monter le socle ».
+- **Sauvegardes** : Studio garde ses 20 dernières copies de `reglages.json` sous un nom à lui
+  (`reglages-AAAAMMJJ-HHMMSS-micro.json`) et ne passe pas par `aria_coeur::sauvegardes`, qui note chaque copie dans
+  `sauvegardes\index.json` pour la restaurer d'un clic et ne supprime jamais rien. Ses copies ne sont donc pas
+  restaurables par les pages du socle, et il en supprime au-delà de 20 (`coeur/src/reglages.rs`). Choisir de passer
+  par celles du socle, et de renoncer à ce plafond, est à faire au remplacement de la fenêtre.
 - **Installation pour toutes** (décision 0008) : « Lancer sans installer », `--portable` et le mode portable (`data\` à
   côté de l'exe) existent encore, mais **seulement dans une version d'essai** (`X.Y.Z-essai.N`) : ils isolent l'essai
   d'une v2 installée (`docs/migration/ESSAI-V3.md`). Une version publiée les refuse : elle propose toujours de
