@@ -35,7 +35,20 @@ ERREUR_INTERNE = "Le casting s'est arrêté sur une erreur inattendue. Le détai
 
 
 class ErreurBanc(RuntimeError):
-    pass
+    """Un refus du Casting : sa phrase est écrite pour l'utilisateur et se dit telle quelle (`phrase`)."""
+
+    def __init__(self, phrase: str):
+        super().__init__(phrase)
+        self.phrase = phrase
+
+
+def _dire(erreur: Exception, id_banc: str) -> str:
+    """Ce que dit un banc arrêté par `erreur` : la phrase d'un refus du Casting, sinon une phrase fixe, le détail
+    (chemin, adresse, contenu d'un fichier) restant dans le journal."""
+    if isinstance(erreur, ErreurBanc):
+        return erreur.phrase
+    log.error("Casting %s arrêté par une erreur inattendue", id_banc, exc_info=erreur)
+    return ERREUR_INTERNE
 
 
 def _go(octets: int) -> float:
@@ -219,7 +232,7 @@ class Banc:
         try:
             self.resultats["vram_base_go"] = _go(_garde_vram())
         except ErreurBanc as e:
-            self.etat, self.erreur = "erreur", str(e)
+            self.etat, self.erreur = "erreur", e.phrase
             return
         self._sauver()
 
@@ -230,9 +243,8 @@ class Banc:
                     await self._banc_workflow(comfy, wf)
             await orchestrateur.liberer()
             self.etat = "termine"
-        except Exception:
-            log.exception("Casting %s arrêté par une erreur inattendue", self.id)
-            self.etat, self.erreur = "erreur", ERREUR_INTERNE
+        except Exception as e:
+            self.etat, self.erreur = "erreur", _dire(e, self.id)
             if await comfy_repond(orchestrateur):
                 await orchestrateur.liberer()
         finally:
@@ -353,7 +365,7 @@ class BancLLM(Banc):
         try:
             self.resultats["vram_base_go"] = _go(_garde_vram())
         except ErreurBanc as e:
-            self.etat, self.erreur = "erreur", str(e)
+            self.etat, self.erreur = "erreur", e.phrase
             return
         self._sauver()
 
@@ -366,9 +378,8 @@ class BancLLM(Banc):
                     await self._rendre(comfy, candidat)
             await orchestrateur.liberer()
             self.etat = "termine"
-        except Exception:
-            log.exception("Casting %s arrêté par une erreur inattendue", self.id)
-            self.etat, self.erreur = "erreur", ERREUR_INTERNE
+        except Exception as e:
+            self.etat, self.erreur = "erreur", _dire(e, self.id)
             await orchestrateur.liberer()
         finally:
             telechargeur.reprendre()

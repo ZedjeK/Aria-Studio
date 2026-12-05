@@ -68,8 +68,7 @@ class UnBancQuiS_Arrete(unittest.TestCase):
         banc = _banc(classe)
         with mock.patch.object(casting, "_garde_vram", return_value=0), \
                 mock.patch.object(casting, "comfy_repond", _faux_comfy_repond), \
-                mock.patch.object(classe, "_sauver"), \
-                self.assertLogs("app.casting", level="ERROR"):  # le détail va au journal, pas à l'écran des tests
+                mock.patch.object(classe, "_sauver"):
             asyncio.run(banc.executer(FauxOrchestrateur(erreur), FauxTelechargeur()))
         self.assertEqual(banc.etat, "erreur")
         return banc.etat_public()
@@ -77,7 +76,8 @@ class UnBancQuiS_Arrete(unittest.TestCase):
     def test_une_exception_interne_ne_part_pas_dans_l_etat_public(self):
         for classe in (casting.Banc, casting.BancLLM):
             with self.subTest(classe.__name__):
-                etat = self.executer(classe, OSError(SECRET))
+                with self.assertLogs("app.casting", level="ERROR"):  # le détail va au journal, pas à l'écran des tests
+                    etat = self.executer(classe, OSError(SECRET))
                 self.assertTrue(etat["erreur"])
                 self.assertNotIn("cle-interne", etat["erreur"])
                 self.assertNotIn("quelqu-un", etat["erreur"])
@@ -97,6 +97,14 @@ class UnBancQuiS_Arrete(unittest.TestCase):
                 mock.patch.object(casting.Banc, "_sauver"):
             asyncio.run(banc.executer(FauxOrchestrateur(OSError(SECRET)), FauxTelechargeur()))
         self.assertEqual(banc.etat_public()["erreur"], "VRAM déjà occupée : 4 Go")
+
+    def test_un_refus_pendant_un_rendu_est_dit_tel_quel(self):
+        """« N'a rien produit », « Aucune image rendue » : levés pendant le rendu, ils restent des phrases pour l'utilisateur."""
+        phrase = "krea2_turbo n'a rien produit pour portrait"
+        for classe in (casting.Banc, casting.BancLLM):
+            with self.subTest(classe.__name__):
+                etat = self.executer(classe, casting.ErreurBanc(phrase))
+                self.assertEqual(etat["erreur"], phrase)
 
 
 if __name__ == "__main__":
