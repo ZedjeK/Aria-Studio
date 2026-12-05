@@ -1,6 +1,7 @@
 """Banc d'essai : mêmes prompts et mêmes seeds sur plusieurs workflows, avec mesures matérielles."""
 
 import json
+import logging
 import random
 import shutil
 import statistics
@@ -24,6 +25,13 @@ GO = 2**30
 TEMOIN = "temoin"  # candidat du Casting LLM qui envoie l'idée brute, sans LLM
 AVEC_SOURCE = ("retouche", "image_vers_video")  # tâches dont chaque test part d'une image de casting/sources
 TACHES = ("texte_vers_image", "retouche", "reecriture", "image_vers_video", "texte_vers_video")  # l'ordre de la page
+
+
+log = logging.getLogger(__name__)
+
+# Ce que dit un banc arrêté par une erreur qui n'est pas un refus du Casting : le texte de l'exception (chemin,
+# adresse, contenu d'un fichier) n'est pas écrit pour l'utilisateur, il reste dans le journal.
+ERREUR_INTERNE = "Le casting s'est arrêté sur une erreur inattendue. Le détail est dans le journal de l'appli."
 
 
 class ErreurBanc(RuntimeError):
@@ -222,8 +230,9 @@ class Banc:
                     await self._banc_workflow(comfy, wf)
             await orchestrateur.liberer()
             self.etat = "termine"
-        except Exception as e:
-            self.etat, self.erreur = "erreur", str(e) or repr(e)
+        except Exception:
+            log.exception("Casting %s arrêté par une erreur inattendue", self.id)
+            self.etat, self.erreur = "erreur", ERREUR_INTERNE
             if await comfy_repond(orchestrateur):
                 await orchestrateur.liberer()
         finally:
@@ -357,8 +366,9 @@ class BancLLM(Banc):
                     await self._rendre(comfy, candidat)
             await orchestrateur.liberer()
             self.etat = "termine"
-        except Exception as e:
-            self.etat, self.erreur = "erreur", str(e) or repr(e)
+        except Exception:
+            log.exception("Casting %s arrêté par une erreur inattendue", self.id)
+            self.etat, self.erreur = "erreur", ERREUR_INTERNE
             await orchestrateur.liberer()
         finally:
             telechargeur.reprendre()
