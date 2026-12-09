@@ -48,6 +48,10 @@ finally { Pop-Location }
 Push-Location -LiteralPath $racine
 try {
     Controler 'Mise en forme du Rust (rustfmt)' { cargo fmt --all --check }
+    # Sans les tests : clippy --all-targets et cargo test ajoutent les dev-dépendances, dont les fonctions
+    # s'additionnent à celles du code livré. Un build réel peut alors échouer quand tout le reste passe (repris du
+    # modèle, socle v2.5.0).
+    Controler 'Compilation sans les tests (cargo check)' { cargo check --workspace --locked }
     Controler 'Contrôles du Rust (clippy)' { cargo clippy --workspace --all-targets --all-features --locked -- -D warnings }
     Controler 'Tests du Rust' { cargo test --workspace --all-features --locked }
     # Après les tests : les crates sont téléchargées et les paquets de l'interface installés.

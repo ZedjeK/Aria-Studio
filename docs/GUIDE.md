@@ -28,7 +28,8 @@ double clic l'agrandit ou la rend à sa taille. Elle se réduit jusqu'à 900 × 
 
 Au lancement, l'appli regarde s'il existe une nouvelle version, si la case des Paramètres le permet. Un bandeau le dit ;
 rien ne s'installe sans ton clic. La version remplacée est gardée dans `sauvegardes\versions\`. Une version d'essai
-(son numéro finit par `-essai.N`) ne te propose que la version publiée qui la remplace.
+(son numéro finit par `-essai.N`) ne te propose que la version publiée qui la remplace. Si l'appli est occupée (une
+partie, un calcul en cours), elle refuse de s'installer et te dit pourquoi : réessaie une fois qu'elle a fini.
 
 ## Où sont tes données
 
