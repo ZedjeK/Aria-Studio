@@ -28,7 +28,7 @@ mod vision;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU32};
 
 use aria_coeur::fenetre::Etat as EtatDeFin;
 use studio_coeur::emplacements::Emplacements;
@@ -473,6 +473,12 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
         cache_webview: cache_webview.clone(),
         desinstallee: AtomicBool::new(false),
         effacer_donnees: AtomicBool::new(false),
+        // Studio ne déclare pas encore les restes de la v2 (`Appli::ancienne_version` du socle).
+        ancienne: None,
+        garder_a_l_effacement: desinstallation::GARDES,
+        // Studio monte sa propre fenêtre : la surveillance de la fenêtre vide du socle ne tourne pas chez lui.
+        interface_montee: AtomicBool::new(false),
+        erreurs_interface: AtomicU32::new(0),
     });
     app.manage(Etat {
         dossier,

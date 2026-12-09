@@ -43,6 +43,10 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Casting : la préparation ne montre plus le texte d'une erreur technique.
 - Relancer l'exe n'ouvre plus un nouvel onglet : il ramène la fenêtre.
 
+### Sécurité
+
+- La bibliothèque de lecture du JSON passe en 1.0.157, qui corrige un avis de sécurité RustSec.
+
 ### Retiré
 
 - La page web, le serveur local et Python : tout tient dans l'exe.

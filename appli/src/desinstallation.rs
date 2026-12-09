@@ -26,6 +26,11 @@ use crate::icone::MENU;
 /// L'action des lignes du journal.
 const ACTION: &str = "Désinstallation";
 
+/// Les dossiers du dossier de données que « Supprimer aussi mes données » garde (`garder_a_l_effacement` du socle) :
+/// aucun pour l'instant, l'effacement emporte tout le dossier, comme avant. Le même tableau sert à l'état du socle et
+/// à la copie de fin, pour que le dialogue et l'effacement disent la même chose.
+pub const GARDES: &[(&str, &str)] = &[];
+
 const PORTABLE: &str = "aucune appli installée (mode portable)";
 const A_LA_FERMETURE: &str = "sera supprimé une fois l'appli fermée";
 const EFFACEES_A_LA_FERMETURE: &str = "seront effacées une fois l'appli fermée";
@@ -293,7 +298,12 @@ pub fn finir_si_demande(arguments: &[String], dossier: &Dossier) -> bool {
     let Some(processus) = desinstallation::processus_a_attendre(arguments) else {
         return false;
     };
-    fin::finir(dossier, processus, desinstallation::effacer_demande(arguments));
+    fin::finir(
+        dossier,
+        processus,
+        desinstallation::effacer_demande(arguments),
+        GARDES,
+    );
     true
 }
 
