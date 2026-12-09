@@ -162,7 +162,7 @@ Modèles et LLM proposés par Aria
 -------------------------------------
 
 === Partie générée par tools\licences-tierces.ps1 : ne pas la modifier à la main ===
-Cargo.lock (SHA-256, fins de ligne LF) : d3ef8ff8adbf9861818fed0923a4f9a48de750f22468bfd5856c9c4f0b5ae18a
+Cargo.lock (SHA-256, fins de ligne LF) : cac6a7e9f0ee22f193537c20eba5d071acc52073916c7702c5e31c2a20bfccb2
 
 Bibliothèque standard de Rust 1.100.0 (rust-toolchain.toml), compilée dans l'exe
   Source  : https://github.com/rust-lang/rust
@@ -241,8 +241,8 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   indexmap 2.14.2 : Apache-2.0 OR MIT : https://github.com/indexmap-rs/indexmap
   infer 0.22.0 : MIT : https://github.com/bojand/infer
   itoa 1.0.19 : MIT OR Apache-2.0 : https://github.com/dtolnay/itoa
-  json-patch 4.2.0 : MIT/Apache-2.0 : https://github.com/idubrov/json-patch
-  jsonptr 0.7.1 : MIT OR Apache-2.0 : https://github.com/chanced/jsonptr
+  json-patch 5.0.0 : MIT/Apache-2.0 : https://github.com/idubrov/json-patch
+  jsonptr 0.8.2 : MIT OR Apache-2.0 : https://github.com/chanced/jsonptr
   keyboard-types 0.8.3 : MIT OR Apache-2.0 : https://github.com/rust-windowing/keyboard-types
   libc 0.2.191 : MIT OR Apache-2.0 : https://github.com/rust-lang/libc
   libloading 0.8.9 : ISC : https://github.com/nagisa/rust_libloading/
@@ -255,7 +255,7 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   miniz_oxide 0.9.1 : MIT OR Zlib OR Apache-2.0 : https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
   mio 1.2.5 : MIT : https://github.com/tokio-rs/mio
   moxcms 0.8.1 : BSD-3-Clause OR Apache-2.0 : https://github.com/awxkee/moxcms.git
-  muda 0.20.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/muda
+  muda 0.22.2 : Apache-2.0 OR MIT : https://github.com/tauri-apps/muda
   native-tls 0.2.18 : MIT OR Apache-2.0 : https://github.com/rust-native-tls/rust-native-tls
   nohash-hasher 0.2.0 : Apache-2.0 OR MIT : https://github.com/paritytech/nohash-hasher
   ntapi 0.4.3 : Apache-2.0 OR MIT : https://github.com/MSxDOS/ntapi
@@ -269,8 +269,8 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   parking_lot_core 0.9.12 : MIT OR Apache-2.0 : https://github.com/Amanieu/parking_lot
   pem-rfc7468 1.0.0 : Apache-2.0 OR MIT : https://github.com/RustCrypto/formats
   percent-encoding 2.3.2 : MIT OR Apache-2.0 : https://github.com/servo/rust-url/
-  phf 0.13.1 : MIT : https://github.com/rust-phf/rust-phf
-  phf_shared 0.13.1 : MIT : https://github.com/rust-phf/rust-phf
+  phf 0.14.0 : MIT : https://github.com/rust-phf/rust-phf
+  phf_shared 0.14.0 : MIT : https://github.com/rust-phf/rust-phf
   pin-project-lite 0.2.18 : Apache-2.0 OR MIT : https://github.com/taiki-e/pin-project-lite
   plist 1.10.4 : MIT : https://github.com/ebarnard/rust-plist/
   png 0.18.1 : MIT OR Apache-2.0 : https://github.com/image-rs/image-png
@@ -310,12 +310,12 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   stable_deref_trait 1.2.1 : MIT OR Apache-2.0 : https://github.com/storyyeller/stable_deref_trait
   static_assertions 1.1.0 : MIT OR Apache-2.0 : https://github.com/nvzqz/static-assertions-rs
   sysinfo 0.40.4 : MIT : https://github.com/GuillaumeGomez/sysinfo
-  tao 0.37.3 : Apache-2.0 : https://github.com/tauri-apps/tao
-  tauri 2.12.7 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
+  tao 0.38.0 : Apache-2.0 : https://github.com/tauri-apps/tao
+  tauri 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   tauri-plugin-single-instance 2.5.5 : Apache-2.0 OR MIT : https://github.com/tauri-apps/plugins-workspace
-  tauri-runtime 2.12.4 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
-  tauri-runtime-wry 2.12.5 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
-  tauri-utils 2.10.4 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
+  tauri-runtime 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
+  tauri-runtime-wry 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
+  tauri-utils 2.11.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   thiserror 1.0.69 : MIT OR Apache-2.0 : https://github.com/dtolnay/thiserror
   thiserror 2.0.21 : MIT OR Apache-2.0 : https://github.com/dtolnay/thiserror
   time 0.3.55 : MIT OR Apache-2.0 : https://github.com/time-rs/time
@@ -329,7 +329,7 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   toml_writer 1.2.0+spec-1.1.0 : MIT OR Apache-2.0 : https://github.com/toml-rs/toml
   tracing 0.1.44 : MIT : https://github.com/tokio-rs/tracing
   tracing-core 0.1.36 : MIT : https://github.com/tokio-rs/tracing
-  tray-icon 0.25.1 : MIT OR Apache-2.0 : https://github.com/tauri-apps/tray-icon
+  tray-icon 0.27.0 : MIT OR Apache-2.0 : https://github.com/tauri-apps/tray-icon
   tungstenite 0.30.0 : MIT OR Apache-2.0 : https://github.com/snapview/tungstenite-rs
   typed-path 0.13.0 : MIT OR Apache-2.0 : https://github.com/chipsenkbeil/typed-path
   typeid 1.0.3 : MIT OR Apache-2.0 : https://github.com/dtolnay/typeid
@@ -367,13 +367,13 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   winnow 1.0.5 : MIT : https://github.com/winnow-rs/winnow
   winreg 0.56.0 : MIT : https://github.com/gentoo90/winreg-rs
   writeable 0.6.4 : Unicode-3.0 : https://github.com/unicode-org/icu4x
-  wry 0.57.3 : Apache-2.0 OR MIT : https://github.com/tauri-apps/wry
+  wry 0.58.2 : Apache-2.0 OR MIT : https://github.com/tauri-apps/wry
   yoke 0.8.4 : Unicode-3.0 : https://github.com/unicode-org/icu4x
   zerofrom 0.1.8 : Unicode-3.0 : https://github.com/unicode-org/icu4x
   zeroize 1.9.2 : Apache-2.0 OR MIT : https://github.com/RustCrypto/utils
   zerotrie 0.2.5 : Unicode-3.0 : https://github.com/unicode-org/icu4x
   zerovec 0.11.9 : Unicode-3.0 : https://github.com/unicode-org/icu4x
-  zip 9.8.1 : MIT : https://github.com/zip-rs/zip2
+  zip 9.9.0 : MIT : https://github.com/zip-rs/zip2
   zlib-rs 0.6.8 : Zlib : https://github.com/trifectatechfoundation/zlib-rs
   zmij 1.0.23 : MIT : https://github.com/dtolnay/zmij
   zune-core 0.5.3 : MIT OR Apache-2.0 OR Zlib : https://github.com/etemesi254/zune-image
@@ -384,9 +384,9 @@ npm ci contrôle l'empreinte (integrity) de chacun, inscrite dans package-lock.j
 
   @fontsource/ibm-plex-mono 5.3.0 : OFL-1.1 : https://github.com/fontsource/font-files
   @fontsource/space-grotesk 5.3.0 : OFL-1.1 : https://github.com/fontsource/font-files
-  @tauri-apps/api 2.12.5 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
+  @tauri-apps/api 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   clsx 2.1.1 : MIT : https://github.com/lukeed/clsx
-  svelte 5.59.1 : MIT : https://github.com/sveltejs/svelte
+  svelte 5.59.2 : MIT : https://github.com/sveltejs/svelte
 
 Textes des licences (173, sans doublon), tels que les paquets les livrent
 
@@ -989,7 +989,7 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 Pour anstyle 1.0.14 : LICENSE-APACHE
 Pour crc32fast 1.5.5 : LICENSE-APACHE
-Pour json-patch 4.2.0 : LICENSE-APACHE
+Pour json-patch 5.0.0 : LICENSE-APACHE
 Pour native-tls 0.2.18 : LICENSE-APACHE
 Pour quick-error 2.0.1 : LICENSE-APACHE
 Pour winapi 0.3.9 : LICENSE-APACHE
@@ -1438,7 +1438,7 @@ Pour keyboard-types 0.8.3 : LICENSE-APACHE
 Pour lock_api 0.4.14 : LICENSE-APACHE
 Pour log 0.4.35 : LICENSE-APACHE
 Pour mime 0.3.18 : LICENSE-APACHE
-Pour muda 0.20.0 : LICENSE-APACHE
+Pour muda 0.22.2 : LICENSE-APACHE
 Pour num-traits 0.2.19 : LICENSE-APACHE
 Pour once_cell 1.21.4 : LICENSE-APACHE
 Pour parking_lot 0.12.5 : LICENSE-APACHE
@@ -1453,7 +1453,7 @@ Pour serde_with 3.25.0 : LICENSE-APACHE
 Pour smallvec 1.16.6 : LICENSE-APACHE
 Pour socket2 0.6.5 : LICENSE-APACHE
 Pour stable_deref_trait 1.2.1 : LICENSE-APACHE
-Pour tray-icon 0.25.1 : LICENSE-APACHE
+Pour tray-icon 0.27.0 : LICENSE-APACHE
 Pour tungstenite 0.30.0 : LICENSE-APACHE
 Pour unicode-normalization 0.1.26 : LICENSE-APACHE
 Pour unicode-segmentation 1.13.3 : LICENSE-APACHE
@@ -1461,7 +1461,7 @@ Pour unicode-width 0.2.3 : LICENSE-APACHE
 Pour url 2.5.9 : LICENSE-APACHE
 Pour uuid 1.29.3 : LICENSE-APACHE
 Pour window-vibrancy 0.8.1 : LICENSE-APACHE
-Pour wry 0.57.3 : LICENSE-APACHE
+Pour wry 0.58.2 : LICENSE-APACHE
 
                               Apache License
                         Version 2.0, January 2004
@@ -3599,7 +3599,7 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 Pour ctor 1.0.14 : LICENSE-APACHE
 Pour dpi 0.1.2 : LICENSE
-Pour tao 0.37.3 : LICENSE
+Pour tao 0.38.0 : LICENSE
 
 Apache License
                            Version 2.0, January 2004
@@ -4706,11 +4706,11 @@ Pour num-conv 0.2.2 : LICENSE-Apache
 Pour pin-project-lite 0.2.18 : LICENSE-APACHE
 Pour raw-window-handle 0.6.2 : LICENSE-APACHE.md
 Pour simdutf8 0.1.5 : LICENSE-Apache
-Pour tauri 2.12.7 : LICENSE-APACHE-2.0
+Pour tauri 2.13.0 : LICENSE-APACHE-2.0
 Pour tauri-plugin-single-instance 2.5.5 : LICENSE_APACHE-2.0
-Pour tauri-runtime 2.12.4 : LICENSE-APACHE-2.0
-Pour tauri-runtime-wry 2.12.5 : LICENSE-APACHE-2.0
-Pour tauri-utils 2.10.4 : LICENSE-APACHE-2.0
+Pour tauri-runtime 2.13.0 : LICENSE-APACHE-2.0
+Pour tauri-runtime-wry 2.13.0 : LICENSE-APACHE-2.0
+Pour tauri-utils 2.11.0 : LICENSE-APACHE-2.0
 Pour time 0.3.55 : LICENSE-Apache
 Pour time-core 0.1.9 : LICENSE-Apache
 
@@ -5788,7 +5788,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour json-patch 4.2.0 : LICENSE-MIT
+Pour json-patch 5.0.0 : LICENSE-MIT
 
 MIT License
 
@@ -5813,7 +5813,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour jsonptr 0.7.1 : LICENSE-APACHE
+Pour jsonptr 0.8.2 : LICENSE-APACHE
 
                                  Apache License
                            Version 2.0, January 2004
@@ -6018,7 +6018,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-Pour jsonptr 0.7.1 : LICENSE-MIT
+Pour jsonptr 0.8.2 : LICENSE-MIT
 
 MIT License
 
@@ -6503,8 +6503,8 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-Pour muda 0.20.0 : LICENSE-MIT
-Pour tray-icon 0.25.1 : LICENSE-MIT
+Pour muda 0.22.2 : LICENSE-MIT
+Pour tray-icon 0.27.0 : LICENSE-MIT
 
 MIT License
 
@@ -6529,7 +6529,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour muda 0.20.0 : LICENSE.spdx
+Pour muda 0.22.2 : LICENSE.spdx
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -7279,8 +7279,8 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour phf 0.13.1 : LICENSE
-Pour phf_shared 0.13.1 : LICENSE
+Pour phf 0.14.0 : LICENSE
+Pour phf_shared 0.14.0 : LICENSE
 
 The MIT License (MIT)
 
@@ -8961,7 +8961,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour tao 0.37.3 : LICENSE.spdx
+Pour tao 0.38.0 : LICENSE.spdx
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -8983,11 +8983,11 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-Pour @tauri-apps/api 2.12.5 : LICENSE-MIT
-Pour tauri 2.12.7 : LICENSE-MIT
-Pour tauri-runtime 2.12.4 : LICENSE-MIT
-Pour tauri-runtime-wry 2.12.5 : LICENSE-MIT
-Pour tauri-utils 2.10.4 : LICENSE-MIT
+Pour @tauri-apps/api 2.13.0 : LICENSE-MIT
+Pour tauri 2.13.0 : LICENSE-MIT
+Pour tauri-runtime 2.13.0 : LICENSE-MIT
+Pour tauri-runtime-wry 2.13.0 : LICENSE-MIT
+Pour tauri-utils 2.11.0 : LICENSE-MIT
 
 MIT License
 
@@ -9140,7 +9140,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour tray-icon 0.25.1 : LICENSE.spdx
+Pour tray-icon 0.27.0 : LICENSE.spdx
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -10357,7 +10357,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour wry 0.57.3 : LICENSE-MIT
+Pour wry 0.58.2 : LICENSE-MIT
 
 MIT License
 
@@ -10382,7 +10382,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour wry 0.57.3 : LICENSE.spdx
+Pour wry 0.58.2 : LICENSE.spdx
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -10435,7 +10435,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour zip 9.8.1 : LICENSE
+Pour zip 9.9.0 : LICENSE
 
 The MIT License (MIT)
 
@@ -10727,7 +10727,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour @tauri-apps/api 2.12.5 : LICENSE-APACHE-2.0
+Pour @tauri-apps/api 2.13.0 : LICENSE-APACHE-2.0
 
 Apache License
                            Version 2.0, January 2004
@@ -10920,9 +10920,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour svelte 5.59.1 : LICENSE.md
+Pour svelte 5.59.2 : LICENSE.md
 
-Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
+Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
