@@ -149,6 +149,7 @@ fn main() {
         "importer_source_casting",
         "source_casting_depuis_rush",
         "lancer_casting",
+        "fenetre_affichee",
     ]);
     let attributs = tauri_build::Attributes::new().app_manifest(commandes);
     if let Err(erreur) = tauri_build::try_build(attributs) {

@@ -17,6 +17,26 @@ export function modeFond(reglages: ReglagesFond, fenetreVisible: boolean, animat
   return fenetreVisible ? 'actif' : 'pause';
 }
 
+/**
+ * Images dessinées par seconde, au plus (contrat, « Fond animé ») : assez pour un fond qui glisse lentement, et la
+ * moitié du travail d'un écran à 60 Hz, le quart d'un écran à 120 Hz.
+ */
+export const IMAGES_PAR_SECONDE = 30;
+
+/**
+ * Tolérance, en millisecondes : requestAnimationFrame ne tombe jamais pile. Sans elle, une image arrivée un rien trop
+ * tôt serait sautée, et un écran à 60 Hz ne dessinerait qu'une image sur trois.
+ */
+const TOLERANCE_MS = 4;
+
+/**
+ * Vrai s'il est temps de dessiner : aucune image encore, ou un trentième de seconde écoulé depuis la dernière (à la
+ * tolérance près). Les horodatages sont ceux de requestAnimationFrame, en millisecondes.
+ */
+export function imageADessiner(maintenant: number, derniere: number | undefined): boolean {
+  return derniere === undefined || maintenant - derniere >= 1000 / IMAGES_PAR_SECONDE - TOLERANCE_MS;
+}
+
 /** Durée d'un passage selon fond.vitesse, en millisecondes : 14 s, 7 s ou 3,5 s. */
 export function dureePassage(vitesse: Vitesse): number {
   switch (vitesse) {
