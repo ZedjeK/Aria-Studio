@@ -205,9 +205,9 @@ version précédente dans `sauvegardes\versions\`, puis redémarre. Une prévers
 raccourci du Bureau (chacun seulement s'il lance ou pointe vers cette appli), puis `%USERPROFILE%\.Aria-Studio\programme`
 dès qu'elle est fermée (« Fermer l'appli » : une copie de l'exe attend sa fermeture et vide le dossier). Le dialogue
 dit chaque étape. Tes données restent dans `%USERPROFILE%\.Aria-Studio`, ainsi que ta version 2 si elle était gardée
-(`programme.precedent`). Pour tout effacer, coche « Supprimer aussi mes données » : le dossier entier part une fois
-Aria fermée, modèles et moteurs compris s'ils y sont (le dialogue le dit), sans retour possible. Les modèles rangés
-ailleurs et les autres applis Aria ne sont jamais touchés.
+(`programme.precedent`). Pour effacer tes données, coche « Supprimer aussi mes données » : le dossier part une fois
+Aria fermée, moteurs compris s'ils y sont (le dialogue le dit), sans retour possible. Tes modèles restent toujours, dans
+ce dossier ou ailleurs, et les autres applis Aria ne sont jamais touchées.
 
 **Diagnostic** : Paramètres → Diagnostic → « Copier le diagnostic » met dans le presse-papiers la version, le build,
 Windows, WebView2, tes réglages communs (le contenu des réglages de Studio n'y est pas : ni le filtre de sécurité, ni les

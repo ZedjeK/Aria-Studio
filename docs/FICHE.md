@@ -36,9 +36,11 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
   l'appli, puis `programme\` (tout de suite si l'exe en cours n'en vient pas, sinon par une copie de l'exe rangée dans
   `cache\desinstallation\`, lancée avec `--finir-desinstallation <pid>`, qui attend la fermeture de l'appli ; code de la
   copie : `aria_coeur::fenetre::desinstallation::finir`). Les données restent ; avec la case « Supprimer aussi mes
-  données » (décochée d'office), la copie efface `%USERPROFILE%\.Aria-Studio` en entier (modèles et moteurs compris
-  s'ils y sont), seulement si le dossier porte bien ce nom dans le profil. `programme.precedent\` (la v2 gardée) n'est
-  jamais supprimé à part : le bilan le signale. Le dossier des modèles choisi ailleurs n'est jamais touché.
+  données » (décochée d'office), la copie efface `%USERPROFILE%\.Aria-Studio` (moteurs compris s'ils y sont),
+  seulement si le dossier porte bien ce nom dans le profil. Les modèles restent toujours : `modeles\`, et un dossier
+  choisi à côté ; s'ils sont mêlés au reste des données, l'effacement est refusé (`coeur/src/modeles_gardes.rs`). Le
+  dossier des modèles choisi ailleurs n'est jamais touché. `programme.precedent\` (la v2 gardée) n'est jamais supprimé à
+  part : le bilan le signale.
 - **Diagnostic** (Paramètres → Diagnostic) : un texte copié dans le presse-papiers, jamais envoyé. Il reprend le diagnostic
   du socle sauf le contenu des réglages de Studio (mots du filtre de sécurité, phrases témoins, favoris, chemins),
   réduits au nom de leurs sections (`coeur/src/diagnostic.rs`). Le journal y est tel quel, titres de séquences compris :
@@ -151,9 +153,9 @@ v3 vers le socle partagé.
   au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.6.0 du modèle apportent par ce chemin ne joue donc pas
   chez lui : la surveillance de la fenêtre vide (`interface_montee`, l'état du socle la porte mais rien ne la lance), la
   boîte qui dit un plantage, `Appli::ancienne_version` (les restes de la v2 ne sont pas déclarés : `ancienne` vaut
-  `None`), `Appli::garder_a_l_effacement` (aucun dossier gardé, `GARDES` dans `appli/src/desinstallation.rs` : « Supprimer
-  aussi mes données » efface tout le dossier de données, `modeles\` compris quand les modèles y sont rangés), `Appli::empecher_mise_a_jour` (une mise à jour peut partir
-  pendant un rendu), le menu latéral, les pages larges et le motif du fond de l'interface du socle.
+  `None`), `Appli::garder_a_l_effacement` (Studio garde ses modèles par son propre code, `GARDES` dans
+  `appli/src/desinstallation.rs`), `Appli::empecher_mise_a_jour` (une mise à jour peut partir pendant un rendu), le menu
+  latéral, les pages larges et le motif du fond de l'interface du socle.
 - **Clients HTTP** : `appli/src/mise_a_jour.rs`, `moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.

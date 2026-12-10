@@ -1,7 +1,7 @@
 <!--
   La désinstallation, posée sur la page des Paramètres : ce qui sera retiré, puis le bilan étape par étape. Les données
   restent, et le dialogue dit où elles sont, sauf si l'utilisateur coche « Supprimer aussi mes données » : la case dit
-  alors ce qui part avec elles (les modèles et les moteurs, s'ils sont dans le dossier de données).
+  alors ce qui part avec elles (les moteurs, s'ils sont dans le dossier de données). Les modèles restent toujours.
 -->
 <script lang="ts">
   import { desinstaller, fermerApresDesinstallation, messageErreur } from '../lib/api';
@@ -10,7 +10,7 @@
   import Bouton from '../lib/composants/Bouton.svelte';
   import Dialogue from '../lib/composants/Dialogue.svelte';
   import Panneau from '../lib/composants/Panneau.svelte';
-  import { avertissementDonnees, modelesGardes, texteEtat } from '../lib/desinstallation';
+  import { avertissementDonnees, suiteDonnees, texteEtat } from '../lib/desinstallation';
 
   interface Props {
     infos: InfosDesinstallation;
@@ -26,7 +26,7 @@
   let effacerDonnees = $state(false);
 
   const avertissement = $derived(avertissementDonnees(infos));
-  const modelesAilleurs = $derived(modelesGardes(infos));
+  const effacable = $derived(infos.effacementPossible && infos.refusEffacement === null);
 
   function signaler(texte: string, estErreur = false) {
     etat = texte;
@@ -74,21 +74,25 @@
           là.
         </li>
         {#if effacerDonnees}
-          <li class="alerte">Tout le dossier de données, une fois l'appli fermée.</li>
+          <li class="alerte">Le dossier de données, sauf tes modèles, une fois l'appli fermée.</li>
         {/if}
       </ul>
     </Panneau>
 
     <Panneau titre="Données">
       <label class="ligne">
-        <input type="checkbox" bind:checked={effacerDonnees} disabled={enCours || !infos.effacementPossible} />
+        <input type="checkbox" bind:checked={effacerDonnees} disabled={enCours || !effacable} />
         Supprimer aussi mes données
       </label>
       {#if !infos.effacementPossible}
         <p class="aide">
           Impossible ici : ce dossier n'est pas <span class="code">.Aria-Studio</span> dans ton profil (mode portable
-          d'un essai, par exemple). Supprime-le à la main si tu veux le retirer.
+          d'un essai, par exemple). Supprime-le à la main si tu veux le retirer{infos.modelesDansLesDonnees
+            ? ', après avoir mis tes modèles de côté'
+            : ''}.
         </p>
+      {:else if infos.refusEffacement}
+        <p class="aide alerte">Impossible pour l'instant, pour protéger tes modèles : {infos.refusEffacement}.</p>
       {:else}
         <p class="aide">
           Réglages, journal, sauvegardes, secrets et créations sont effacés une fois l'appli fermée, et ne se récupèrent
@@ -97,23 +101,15 @@
         {#if avertissement}
           <p class="aide alerte">{avertissement}</p>
         {/if}
-        {#if modelesAilleurs}
-          <p class="aide">
-            Tes modèles sont rangés dans <span class="code">{modelesAilleurs}</span> : ils restent, même avec la case
-            cochée.
-          </p>
-        {/if}
+        <p class="aide">
+          Tes modèles sont rangés dans <span class="code">{infos.modeles}</span> : ils restent, même avec la case
+          cochée.
+        </p>
       {/if}
     </Panneau>
   {:else}
     <ASavoir>
-      {#if bilan.donneesEffacees}
-        Tes données (<span class="code">{bilan.donnees}</span>) seront effacées une fois l'appli fermée. Si le dossier
-        est encore là ensuite, supprime-le à la main.
-      {:else}
-        Tes données sont toujours dans <span class="code">{bilan.donnees}</span>. Pour tout effacer, supprime ce dossier
-        une fois l'appli fermée.
-      {/if}
+      {suiteDonnees(bilan, infos)}
     </ASavoir>
 
     <Panneau titre="Bilan" accentue={bilan.aLaFermeture}>

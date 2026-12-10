@@ -43,6 +43,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Casting : la préparation ne montre plus le texte d'une erreur technique.
 - Relancer l'exe n'ouvre plus un nouvel onglet : il ramène la fenêtre.
 - Le fond animé s'arrête quand la fenêtre est réduite ou rangée dans l'icône près de l'horloge, et reprend quand elle revient ; affiché, il dessine 30 images par seconde au plus.
+- Désinstaller avec « Supprimer aussi mes données » n'efface plus les modèles : ils restent où ils sont.
 
 ### Sécurité
 
