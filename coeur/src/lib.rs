@@ -39,6 +39,7 @@ pub mod local;
 pub mod mcp;
 pub mod mises_a_jour;
 pub mod modeles;
+pub mod modeles_gardes;
 pub mod montage;
 pub mod moteurs;
 pub mod notifications;

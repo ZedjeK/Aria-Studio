@@ -252,7 +252,7 @@ fn contient_un_fichier(dossier: &Path) -> bool {
 }
 
 /// Le dossier des modèles choisi dans les réglages, s'il est donné en chemin complet.
-fn modeles_choisis(dossier: &Dossier) -> Option<PathBuf> {
+pub(crate) fn modeles_choisis(dossier: &Dossier) -> Option<PathBuf> {
     let section = reglages::section(dossier, SECTION)?;
     let chemin = PathBuf::from(section.get(CLE_MODELES)?.as_str()?.trim());
     chemin.is_absolute().then_some(chemin)

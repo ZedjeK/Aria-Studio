@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BilanDesinstallation, InfosDesinstallation } from './api';
-import { avertissementDonnees, contenuEmporte, modelesGardes, texteEtat } from './desinstallation';
+import { avertissementDonnees, suiteDonnees, texteEtat } from './desinstallation';
 
 const infos = (surcharge: Partial<InfosDesinstallation> = {}): InfosDesinstallation => ({
   nom: 'Aria Studio',
@@ -10,6 +10,7 @@ const infos = (surcharge: Partial<InfosDesinstallation> = {}): InfosDesinstallat
   modelesDansLesDonnees: true,
   moteursDansLesDonnees: true,
   effacementPossible: true,
+  refusEffacement: null,
   ...surcharge,
 });
 
@@ -22,21 +23,32 @@ const bilan = (surcharge: Partial<BilanDesinstallation> = {}): BilanDesinstallat
 });
 
 describe('ce que l’effacement des données emporte', () => {
-  it('cite les modèles et les moteurs qui vivent dans le dossier de données', () => {
-    expect(contenuEmporte(infos())).toEqual(['les modèles téléchargés', 'les moteurs (ComfyUI, llama-server)']);
-    expect(avertissementDonnees(infos())).toContain('les modèles téléchargés et les moteurs');
-  });
-
-  it('ne cite pas des modèles rangés ailleurs, et dit où ils restent', () => {
-    const ailleurs = infos({ modelesDansLesDonnees: false, modeles: 'D:\\Modeles' });
-    expect(contenuEmporte(ailleurs)).toEqual(['les moteurs (ComfyUI, llama-server)']);
-    expect(modelesGardes(ailleurs)).toBe('D:\\Modeles');
-    expect(modelesGardes(infos())).toBeNull();
+  it('cite les moteurs du dossier de données, jamais les modèles', () => {
+    expect(avertissementDonnees(infos())).toContain('les moteurs (ComfyUI, llama-server)');
+    expect(avertissementDonnees(infos())).not.toContain('modèles');
   });
 
   it('ne prévient de rien quand rien de lourd ne part', () => {
-    const rien = infos({ modelesDansLesDonnees: false, moteursDansLesDonnees: false });
-    expect(avertissementDonnees(rien)).toBeNull();
+    expect(avertissementDonnees(infos({ moteursDansLesDonnees: false }))).toBeNull();
+  });
+});
+
+describe('suiteDonnees', () => {
+  it('dit que les modèles restent quand les données s’effacent', () => {
+    const texte = suiteDonnees(bilan({ donneesEffacees: true }), infos());
+    expect(texte).toContain('sauf tes modèles');
+    expect(texte).toContain('C:\\Users\\moi\\.Aria-Studio\\modeles');
+  });
+
+  it('ne conseille jamais de supprimer le dossier qui contient les modèles', () => {
+    for (const donneesEffacees of [true, false]) {
+      expect(suiteDonnees(bilan({ donneesEffacees }), infos())).not.toMatch(/supprime/i);
+    }
+  });
+
+  it('ne parle pas de modèles rangés ailleurs', () => {
+    const ailleurs = infos({ modelesDansLesDonnees: false, modeles: 'D:\\Modeles' });
+    expect(suiteDonnees(bilan({ donneesEffacees: true }), ailleurs)).not.toContain('modèles');
   });
 });
 

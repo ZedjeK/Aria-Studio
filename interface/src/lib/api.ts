@@ -1136,12 +1136,14 @@ export interface InfosDesinstallation {
   enFond: boolean;
   /** Le dossier des modèles. */
   modeles: string;
-  /** Les modèles vivent dans le dossier de données : les effacer avec lui les emporte. */
+  /** Les modèles vivent dans le dossier de données : effacer les données les y laisse. */
   modelesDansLesDonnees: boolean;
   /** Les moteurs vivent dans le dossier de données : ils partent avec lui. */
   moteursDansLesDonnees: boolean;
   /** « Supprimer aussi mes données » est possible (le dossier est bien `<profil>\.Aria-Studio`). */
   effacementPossible: boolean;
+  /** Pourquoi l'effacement mettrait les modèles en danger ; rien s'ils sont à l'abri. */
+  refusEffacement: string | null;
 }
 
 /** Une étape de la désinstallation et ce qu'elle a donné. */

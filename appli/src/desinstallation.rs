@@ -2,9 +2,9 @@
 //! Bureau, `programme\`), étape par étape, puis la fermeture qui confie `programme\` — et les données, si
 //! l'utilisateur l'a demandé — à la copie de l'exe du socle (`aria_coeur::fenetre::desinstallation`).
 //!
-//! Les données restent par défaut. Rien ne s'efface hors du dossier de l'appli : le dossier des modèles choisi par
-//! l'utilisateur et les autres applis Aria ne sont jamais touchés. Chaque étape est tentée même si une autre échoue ;
-//! le bilan dit laquelle, et le journal la garde.
+//! Les données restent par défaut. Les modèles restent toujours, même quand les données s'effacent
+//! (`studio_coeur::modeles_gardes`). Rien ne s'efface hors du dossier de l'appli : les autres applis Aria ne sont
+//! jamais touchées. Chaque étape est tentée même si une autre échoue ; le bilan dit laquelle, et le journal la garde.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -15,9 +15,9 @@ use aria_coeur::fenetre::Etat as EtatDeFin;
 use aria_coeur::fenetre::desinstallation as fin;
 use aria_coeur::fenetre::raccourci;
 use serde::Serialize;
-use studio_coeur::emplacements::Emplacements;
+use studio_coeur::emplacements::{DOSSIER_MODELES, Emplacements};
 use studio_coeur::journal::{self, Resultat};
-use studio_coeur::{Dossier, identite};
+use studio_coeur::{Dossier, identite, modeles_gardes};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::Etat;
@@ -26,14 +26,15 @@ use crate::icone::MENU;
 /// L'action des lignes du journal.
 const ACTION: &str = "Désinstallation";
 
-/// Les dossiers du dossier de données que « Supprimer aussi mes données » garde (`garder_a_l_effacement` du socle) :
-/// aucun pour l'instant, l'effacement emporte tout le dossier, comme avant. Le même tableau sert à l'état du socle et
-/// à la copie de fin, pour que le dialogue et l'effacement disent la même chose.
-pub const GARDES: &[(&str, &str)] = &[];
+/// Les dossiers du dossier de données que « Supprimer aussi mes données » garde toujours (`garder_a_l_effacement` du
+/// socle). La copie de fin y ajoute un dossier de modèles choisi à côté (`modeles_gardes::a_garder`).
+pub const GARDES: &[(&str, &str)] = &[(DOSSIER_MODELES, LES_MODELES)];
+
+const LES_MODELES: &str = "les modèles téléchargés";
 
 const PORTABLE: &str = "aucune appli installée (mode portable)";
 const A_LA_FERMETURE: &str = "sera supprimé une fois l'appli fermée";
-const EFFACEES_A_LA_FERMETURE: &str = "seront effacées une fois l'appli fermée";
+const EFFACEES_A_LA_FERMETURE: &str = "seront effacées une fois l'appli fermée, sauf les modèles";
 
 /// Une étape de la désinstallation, telle que l'interface la montre.
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -68,12 +69,14 @@ pub struct InfosDesinstallation {
     en_fond: bool,
     /// Le dossier des modèles.
     modeles: String,
-    /// Les modèles vivent dans le dossier de données : « Supprimer aussi mes données » les efface avec lui.
+    /// Les modèles vivent dans le dossier de données : « Supprimer aussi mes données » les y laisse.
     modeles_dans_les_donnees: bool,
     /// Les moteurs (ComfyUI, llama-server) vivent dans le dossier de données : ils partent avec lui.
     moteurs_dans_les_donnees: bool,
     /// « Supprimer aussi mes données » est possible : le dossier est bien `<profil>\.Aria-Studio`.
     effacement_possible: bool,
+    /// Pourquoi l'effacement mettrait les modèles en danger ; rien s'ils sont à l'abri.
+    refus_effacement: Option<String>,
 }
 
 /// Le dossier de l'utilisateur, parent du dossier de données.
@@ -98,9 +101,10 @@ fn infos(emplacements: &Emplacements, profil: Option<&Path>) -> InfosDesinstalla
         donnees: racine.display().to_string(),
         en_fond: identite::EN_FOND,
         modeles: emplacements.modeles.display().to_string(),
-        modeles_dans_les_donnees: emplacements.modeles.starts_with(racine),
+        modeles_dans_les_donnees: modeles_gardes::dans_les_donnees(racine, &emplacements.modeles),
         moteurs_dans_les_donnees: emplacements.moteurs.starts_with(racine),
         effacement_possible: effacable(racine, profil),
+        refus_effacement: modeles_gardes::a_garder(&emplacements.dossier, Some(&emplacements.modeles)).err(),
     }
 }
 
@@ -221,6 +225,7 @@ pub fn desinstaller(
     app: AppHandle,
     etat: State<'_, Etat>,
     de_fin: State<'_, EtatDeFin>,
+    emplacements: State<'_, Emplacements>,
     effacer_donnees: bool,
 ) -> Result<BilanDesinstallation, String> {
     let exe = std::env::current_exe().map_err(|e| format!("L'exe de l'appli est introuvable : {e}"))?;
@@ -258,15 +263,19 @@ pub fn desinstaller(
     if effacer_donnees {
         let racine = etat.dossier.racine();
         let issue = if effacable(racine, profil().as_deref()) {
-            de_fin.effacer_donnees.store(true, Ordering::SeqCst);
-            donnees_effacees = true;
-            Ok(EFFACEES_A_LA_FERMETURE.to_owned())
+            modeles_gardes::a_garder(&etat.dossier, Some(&emplacements.modeles))
+                .map(|_| EFFACEES_A_LA_FERMETURE.to_owned())
+                .map_err(|raison| format!("gardées : {raison}"))
         } else {
             Err(format!(
                 "gardées : {} n'est pas un dossier de données d'appli Aria",
                 racine.display()
             ))
         };
+        if issue.is_ok() {
+            de_fin.effacer_donnees.store(true, Ordering::SeqCst);
+            donnees_effacees = true;
+        }
         suivi.noter("Données", issue);
     }
 
@@ -282,7 +291,15 @@ pub fn desinstaller(
 /// cache, attend sa fermeture puis vide `programme\` (et les données, si elles sont à effacer).
 #[tauri::command]
 pub fn fermer_apres_desinstallation(app: AppHandle, de_fin: State<'_, EtatDeFin>) -> Result<(), String> {
-    fin::fermer_apres_desinstallation(app, de_fin)
+    let effacer = de_fin.effacer_donnees.load(Ordering::SeqCst);
+    fin::fermer_apres_desinstallation(app, de_fin).map_err(|e| {
+        // Le socle conseille alors de supprimer le dossier de données à la main : les modèles y sont peut-être.
+        if effacer {
+            format!("{e} Mets d'abord tes modèles de côté, s'ils sont dedans.")
+        } else {
+            e
+        }
+    })
 }
 
 /// À la sortie de l'appli : désinstallée sans être passée par « Fermer l'appli », `programme\` est confié maintenant
@@ -298,12 +315,27 @@ pub fn finir_si_demande(arguments: &[String], dossier: &Dossier) -> bool {
     let Some(processus) = desinstallation::processus_a_attendre(arguments) else {
         return false;
     };
-    fin::finir(
-        dossier,
-        processus,
-        desinstallation::effacer_demande(arguments),
-        GARDES,
-    );
+    if !desinstallation::effacer_demande(arguments) {
+        fin::finir(dossier, processus, false, GARDES);
+        return true;
+    }
+    // Relu maintenant : les réglages ont pu changer entre la demande et la fermeture.
+    match modeles_gardes::a_garder(dossier, None) {
+        Ok(noms) => {
+            let gardes: Vec<(&str, &str)> = noms.iter().map(|nom| (nom.as_str(), LES_MODELES)).collect();
+            fin::finir(dossier, processus, true, &gardes);
+        }
+        Err(raison) => {
+            journal::noter(
+                dossier,
+                ACTION,
+                "Données",
+                Resultat::Erreur,
+                Some(&format!("gardées : {raison}")),
+            );
+            fin::finir(dossier, processus, false, GARDES);
+        }
+    }
     true
 }
 
@@ -421,7 +453,7 @@ mod tests {
     }
 
     #[test]
-    fn le_dialogue_dit_ce_que_l_effacement_des_donnees_emporterait() {
+    fn le_dialogue_dit_ou_sont_les_modeles_et_les_moteurs() {
         let profil = Path::new(r"C:\Users\moi");
         let racine = profil.join(identite::DOSSIER_DONNEES);
         let dossier = Dossier::a(&racine);
@@ -437,13 +469,25 @@ mod tests {
         assert!(dedans.moteurs_dans_les_donnees);
         assert!(dedans.effacement_possible);
         assert_eq!(dedans.nom, identite::NOM);
+        assert_eq!(dedans.refus_effacement, None);
 
-        // Des modèles rangés ailleurs par l'utilisateur ne partent pas avec les données.
+        // Mêlés aux données, ils ne seraient pas à l'abri : le dialogue le dit.
+        emplacements.modeles = racine.join("data").join("modeles");
+        assert!(infos(&emplacements, Some(profil)).refus_effacement.is_some());
+
+        // Des modèles rangés ailleurs par l'utilisateur ne sont pas dans les données.
         emplacements.modeles = PathBuf::from(r"D:\Modeles");
         let dehors = infos(&emplacements, Some(profil));
         assert!(!dehors.modeles_dans_les_donnees);
         assert!(dehors.moteurs_dans_les_donnees);
         assert_eq!(dehors.modeles, r"D:\Modeles");
+    }
+
+    #[test]
+    fn les_modeles_sont_gardes_et_le_socle_accepte_ce_nom() {
+        let noms: Vec<&str> = GARDES.iter().map(|(nom, _)| *nom).collect();
+        assert_eq!(noms, ["modeles"]);
+        assert!(desinstallation::verifier_gardes(&noms).is_ok());
     }
 
     #[test]
