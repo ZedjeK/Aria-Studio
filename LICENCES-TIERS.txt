@@ -21,8 +21,8 @@ Interpréteur
     licences de ses composants dans son dossier .dist-info
 
 Dépendances directes (requirements.txt)
-  fastapi 0.165.0 ............................................... MIT
-  uvicorn 0.55.0 ................................................ BSD-3-Clause
+  fastapi 0.165.2 ............................................... MIT
+  uvicorn 0.56.0 ................................................ BSD-3-Clause
   PyYAML 6.0.4 .................................................. MIT
   httpx 0.29.0 .................................................. BSD-3-Clause
   websockets 17.4 ............................................... BSD-3-Clause
