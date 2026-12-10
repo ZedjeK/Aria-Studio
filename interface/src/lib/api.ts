@@ -1,5 +1,5 @@
 // Les commandes Rust que l'interface peut appeler (appli\src\commandes.rs, demarrage_auto.rs, icone.rs, moteurs.rs,
-// plateau.rs), avec
+// plateau.rs, visibilite.rs), avec
 // leurs types. Une commande ajoutée ici doit aussi l'être dans appli\build.rs et dans la capacité de la fenêtre
 // qui l'appelle (appli\capabilities\principale.json, menu.json ou installation.json).
 import { invoke } from '@tauri-apps/api/core';
@@ -1275,11 +1275,18 @@ export const voirNotes = (): Promise<void> => invoke<void>('voir_notes');
 export const installerMiseAJour = (): Promise<void> => invoke<void>('installer_mise_a_jour');
 
 /**
+ * La fenêtre principale est affichée : ni cachée dans l'icône ni réduite. L'état de départ du fond animé ; la suite
+ * arrive par l'événement « visibilite ».
+ */
+export const fenetreAffichee = (): Promise<boolean> => invoke<boolean>('fenetre_affichee');
+
+/**
  * Événements envoyés par l'appli : « etat-icone » (le menu relit son état), « aller-a » (page ou dialogue à
- * montrer : « parametres », « mise-a-jour »), « mise-a-jour » (version disponible).
+ * montrer : « parametres », « mise-a-jour »), « mise-a-jour » (version disponible), « visibilite » (vrai quand la
+ * fenêtre principale n'est ni cachée ni réduite).
  */
 export const ecouter = <T>(
-  evenement: 'etat-icone' | 'aller-a' | 'mise-a-jour',
+  evenement: 'etat-icone' | 'aller-a' | 'mise-a-jour' | 'visibilite',
   rappel: (charge: T) => void,
 ): Promise<UnlistenFn> =>
   listen<T>(evenement, (e) => rappel(e.payload));

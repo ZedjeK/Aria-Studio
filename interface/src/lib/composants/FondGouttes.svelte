@@ -7,8 +7,9 @@
 -->
 <script lang="ts">
   import type { ReglagesFond } from '../api';
-  import { dureePassage, modeFond } from '../fond';
+  import { dureePassage, imageADessiner, modeFond } from '../fond';
   import { avancement, eclat, LARGEUR_ANNEAU, nouveauPassage, PAS_GRILLE, type Goutte, type TeinteGoutte } from '../gouttes';
+  import { suivreVisibilite } from '../visibilite';
 
   interface Props {
     reglages: ReglagesFond;
@@ -26,15 +27,15 @@
   let animations = $state(!moinsAnimations.matches);
   const mode = $derived(modeFond(reglages, visible, animations));
 
-  // Windows qui change de réglage, fenêtre cachée ou réduite : le fond suit, sans redémarrer l'appli.
+  // Windows qui change de réglage, fenêtre réduite ou rangée dans l'icône (signal du cœur, que WebView2 ne donne pas
+  // à la page) : le fond suit, sans redémarrer l'appli.
   $effect(() => {
     const surMouvement = () => (animations = !moinsAnimations.matches);
-    const surVisibilite = () => (visible = !document.hidden);
     moinsAnimations.addEventListener('change', surMouvement);
-    document.addEventListener('visibilitychange', surVisibilite);
+    const arreterSuivi = suivreVisibilite(document, (v) => (visible = v));
     return () => {
       moinsAnimations.removeEventListener('change', surMouvement);
-      document.removeEventListener('visibilitychange', surVisibilite);
+      arreterSuivi();
     };
   });
 
@@ -60,8 +61,15 @@
     let gouttes = nouveauPassage(fond);
     let debut = performance.now();
     let image = 0;
+    let derniere: number | undefined;
 
     const dessiner = (maintenant: number) => {
+      // 30 images par seconde au plus : entre deux, l'écran garde l'image précédente.
+      if (!imageADessiner(maintenant, derniere)) {
+        image = requestAnimationFrame(dessiner);
+        return;
+      }
+      derniere = maintenant;
       const ratio = window.devicePixelRatio || 1;
       const largeur = Math.round(canvas.clientWidth * ratio);
       const hauteur = Math.round(canvas.clientHeight * ratio);

@@ -24,6 +24,7 @@ mod reglages_fins;
 mod scenario;
 mod securite;
 mod telechargements;
+mod visibilite;
 mod vision;
 
 use std::path::{Path, PathBuf};
@@ -372,6 +373,7 @@ fn lancer() -> Result<(), String> {
             plateau::importer_source_casting,
             plateau::source_casting_depuis_rush,
             plateau::lancer_casting,
+            visibilite::fenetre_affichee,
         ])
         .setup(move |app| demarrer_instance(app.handle(), lancement).map_err(Into::into))
         .build(tauri::generate_context!())
@@ -492,6 +494,7 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
     app.manage(Arc::new(studio_coeur::retrouver::Suivi::default()));
     app.manage(Arc::new(decouvrir::Sources(telechargements::Https::new())));
     app.manage(SessionMcp(session_mcp));
+    app.manage(visibilite::Dernier::default());
     // La file du Plateau peut prévenir dès que l'appli existe ; la poignée ne se pose qu'une fois.
     let _ = poignee.set(app.clone());
     if proposer {
@@ -517,14 +520,23 @@ pub fn ouvrir_principale(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         .background_color(Color(3, 8, 18, 255))
         .data_directory(cache_webview.clone())
         .build()?;
+    // Réduite ou rendue à sa taille, Windows envoie `Resized` : l'interface met son fond en pause ou le relance.
+    let poignee = app.clone();
+    fenetre.on_window_event(move |evenement| {
+        if let WindowEvent::Resized(_) = evenement {
+            visibilite::signaler(&poignee);
+        }
+    });
     if identite::EN_FOND {
         icone::creer(app, cache_webview)?;
-        // Fermer la fenêtre ne suffit pas à arrêter l'appli : elle reste dans son icône.
+        // Fermer la fenêtre ne suffit pas à arrêter l'appli : elle reste dans son icône, et son fond s'arrête.
         let rangee = fenetre.clone();
+        let poignee = app.clone();
         fenetre.on_window_event(move |evenement| {
             if let WindowEvent::CloseRequested { api, .. } = evenement {
                 api.prevent_close();
                 let _ = rangee.hide();
+                visibilite::signaler(&poignee);
             }
         });
     }
@@ -546,4 +558,6 @@ fn ramener(app: &AppHandle) {
         let _ = fenetre.show();
         let _ = fenetre.set_focus();
     }
+    // Ramenée : le fond animé reprend.
+    visibilite::signaler(app);
 }
