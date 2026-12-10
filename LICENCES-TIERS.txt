@@ -386,7 +386,7 @@ npm ci contrôle l'empreinte (integrity) de chacun, inscrite dans package-lock.j
   @fontsource/space-grotesk 5.3.0 : OFL-1.1 : https://github.com/fontsource/font-files
   @tauri-apps/api 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   clsx 2.1.1 : MIT : https://github.com/lukeed/clsx
-  svelte 5.60.0 : MIT : https://github.com/sveltejs/svelte
+  svelte 5.60.1 : MIT : https://github.com/sveltejs/svelte
 
 Textes des licences (173, sans doublon), tels que les paquets les livrent
 
@@ -10920,7 +10920,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour svelte 5.60.0 : LICENSE.md
+Pour svelte 5.60.1 : LICENSE.md
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
