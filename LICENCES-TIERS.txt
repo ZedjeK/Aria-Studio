@@ -162,7 +162,7 @@ Modèles et LLM proposés par Aria
 -------------------------------------
 
 === Partie générée par tools\licences-tierces.ps1 : ne pas la modifier à la main ===
-Cargo.lock (SHA-256, fins de ligne LF) : cac6a7e9f0ee22f193537c20eba5d071acc52073916c7702c5e31c2a20bfccb2
+Cargo.lock (SHA-256, fins de ligne LF) : ed990494365aea828ed7af91aad24a090f9c4d9b3ed4c910ba05eaa35a0c4a68
 
 Bibliothèque standard de Rust 1.100.0 (rust-toolchain.toml), compilée dans l'exe
   Source  : https://github.com/rust-lang/rust
@@ -271,7 +271,7 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   percent-encoding 2.3.2 : MIT OR Apache-2.0 : https://github.com/servo/rust-url/
   phf 0.14.0 : MIT : https://github.com/rust-phf/rust-phf
   phf_shared 0.14.0 : MIT : https://github.com/rust-phf/rust-phf
-  pin-project-lite 0.2.18 : Apache-2.0 OR MIT : https://github.com/taiki-e/pin-project-lite
+  pin-project-lite 0.2.19 : Apache-2.0 OR MIT : https://github.com/taiki-e/pin-project-lite
   plist 1.10.4 : MIT : https://github.com/ebarnard/rust-plist/
   png 0.18.1 : MIT OR Apache-2.0 : https://github.com/image-rs/image-png
   potential_utf 0.1.6 : Unicode-3.0 : https://github.com/unicode-org/icu4x
@@ -291,16 +291,16 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   schannel 0.1.30 : MIT : https://github.com/steffengy/schannel-rs
   scopeguard 1.2.0 : MIT OR Apache-2.0 : https://github.com/bluss/scopeguard
   semver 1.0.28 : MIT OR Apache-2.0 : https://github.com/dtolnay/semver
-  serde 1.0.229 : MIT OR Apache-2.0 : https://github.com/serde-rs/serde
+  serde 1.0.230 : MIT OR Apache-2.0 : https://github.com/serde-rs/serde
   serde-saphyr 2.2.0 : MIT OR Apache-2.0 : https://github.com/bourumir-wyngs/serde-saphyr
   serde-untagged 0.1.9 : MIT OR Apache-2.0 : https://github.com/dtolnay/serde-untagged
-  serde_core 1.0.229 : MIT OR Apache-2.0 : https://github.com/serde-rs/serde
+  serde_core 1.0.230 : MIT OR Apache-2.0 : https://github.com/serde-rs/serde
   serde_json 1.0.157 : MIT OR Apache-2.0 : https://github.com/serde-rs/json
   serde_spanned 1.1.3 : MIT OR Apache-2.0 : https://github.com/toml-rs/toml
   serde_with 3.25.0 : MIT OR Apache-2.0 : https://github.com/jonasbb/serde_with/
   serialize-to-javascript 0.1.2 : MIT OR Apache-2.0 : https://github.com/chippers/serialize-to-javascript
   sha1 0.11.0 : MIT OR Apache-2.0 : https://github.com/RustCrypto/hashes
-  sha2 0.11.1 : MIT OR Apache-2.0 : https://github.com/RustCrypto/hashes
+  sha2 0.11.3 : MIT OR Apache-2.0 : https://github.com/RustCrypto/hashes
   simd-adler32 0.3.10 : MIT : https://github.com/mcountryman/simd-adler32
   simdutf8 0.1.5 : MIT OR Apache-2.0 : https://github.com/rusticstuff/simdutf8
   siphasher 1.0.4 : MIT OR Apache-2.0 : https://github.com/jedisct1/rust-siphash
@@ -309,7 +309,7 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   softbuffer 0.4.8 : MIT OR Apache-2.0 : https://github.com/rust-windowing/softbuffer
   stable_deref_trait 1.2.1 : MIT OR Apache-2.0 : https://github.com/storyyeller/stable_deref_trait
   static_assertions 1.1.0 : MIT OR Apache-2.0 : https://github.com/nvzqz/static-assertions-rs
-  sysinfo 0.40.4 : MIT : https://github.com/GuillaumeGomez/sysinfo
+  sysinfo 0.40.5 : MIT : https://github.com/GuillaumeGomez/sysinfo
   tao 0.38.0 : Apache-2.0 : https://github.com/tauri-apps/tao
   tauri 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   tauri-plugin-single-instance 2.5.5 : Apache-2.0 OR MIT : https://github.com/tauri-apps/plugins-workspace
@@ -386,7 +386,7 @@ npm ci contrôle l'empreinte (integrity) de chacun, inscrite dans package-lock.j
   @fontsource/space-grotesk 5.3.0 : OFL-1.1 : https://github.com/fontsource/font-files
   @tauri-apps/api 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   clsx 2.1.1 : MIT : https://github.com/lukeed/clsx
-  svelte 5.59.2 : MIT : https://github.com/sveltejs/svelte
+  svelte 5.60.0 : MIT : https://github.com/sveltejs/svelte
 
 Textes des licences (173, sans doublon), tels que les paquets les livrent
 
@@ -617,12 +617,12 @@ Pour anyhow 1.0.104 : LICENSE-MIT
 Pour erased-serde 0.4.11 : LICENSE-MIT
 Pour itoa 1.0.19 : LICENSE-MIT
 Pour once_cell 1.21.4 : LICENSE-MIT
-Pour pin-project-lite 0.2.18 : LICENSE-MIT
+Pour pin-project-lite 0.2.19 : LICENSE-MIT
 Pour semver 1.0.28 : LICENSE-MIT
-Pour serde 1.0.229 : LICENSE-MIT
+Pour serde 1.0.230 : LICENSE-MIT
 Pour serde-saphyr 2.2.0 : LICENSE-MIT
 Pour serde-untagged 0.1.9 : LICENSE-MIT
-Pour serde_core 1.0.229 : LICENSE-MIT
+Pour serde_core 1.0.230 : LICENSE-MIT
 Pour serde_json 1.0.157 : LICENSE-MIT
 Pour thiserror 1.0.69 : LICENSE-MIT
 Pour thiserror 2.0.21 : LICENSE-MIT
@@ -1203,10 +1203,10 @@ Pour erased-serde 0.4.11 : LICENSE-APACHE
 Pour itoa 1.0.19 : LICENSE-APACHE
 Pour libc 0.2.191 : LICENSE-APACHE
 Pour semver 1.0.28 : LICENSE-APACHE
-Pour serde 1.0.229 : LICENSE-APACHE
+Pour serde 1.0.230 : LICENSE-APACHE
 Pour serde-saphyr 2.2.0 : LICENSE-APACHE
 Pour serde-untagged 0.1.9 : LICENSE-APACHE
-Pour serde_core 1.0.229 : LICENSE-APACHE
+Pour serde_core 1.0.230 : LICENSE-APACHE
 Pour serde_json 1.0.157 : LICENSE-APACHE
 Pour thiserror 1.0.69 : LICENSE-APACHE
 Pour thiserror 2.0.21 : LICENSE-APACHE
@@ -1702,7 +1702,7 @@ Pour digest 0.11.3 : LICENSE-APACHE
 Pour hybrid-array 0.4.15 : LICENSE-APACHE
 Pour pem-rfc7468 1.0.0 : LICENSE-APACHE
 Pour sha1 0.11.0 : LICENSE-APACHE
-Pour sha2 0.11.1 : LICENSE-APACHE
+Pour sha2 0.11.3 : LICENSE-APACHE
 
                               Apache License
                         Version 2.0, January 2004
@@ -4703,7 +4703,7 @@ Pour image-webp 0.2.4 : LICENSE-APACHE
 Pour miniz_oxide 0.8.9 : LICENSE-APACHE.md
 Pour miniz_oxide 0.9.1 : LICENSE-APACHE.md
 Pour num-conv 0.2.2 : LICENSE-Apache
-Pour pin-project-lite 0.2.18 : LICENSE-APACHE
+Pour pin-project-lite 0.2.19 : LICENSE-APACHE
 Pour raw-window-handle 0.6.2 : LICENSE-APACHE.md
 Pour simdutf8 0.1.5 : LICENSE-Apache
 Pour tauri 2.13.0 : LICENSE-APACHE-2.0
@@ -8513,7 +8513,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 Pour sha1 0.11.0 : LICENSE-MIT
-Pour sha2 0.11.1 : LICENSE-MIT
+Pour sha2 0.11.3 : LICENSE-MIT
 
 Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2016 Artyom Pavlov
@@ -8936,7 +8936,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour sysinfo 0.40.4 : LICENSE
+Pour sysinfo 0.40.5 : LICENSE
 
 The MIT License (MIT)
 
@@ -10920,7 +10920,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour svelte 5.59.2 : LICENSE.md
+Pour svelte 5.60.0 : LICENSE.md
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
