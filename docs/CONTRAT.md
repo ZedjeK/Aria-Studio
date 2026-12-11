@@ -13,7 +13,9 @@ par le dépôt modèle. Les décisions d'où viennent ses règles sont dans `doc
    service et sans droits administrateur, et se désinstalle par son propre bouton (décision 0008).
 3. **Rien sans accord, et tout se restaure** : récapitulatif, sauvegarde avant modification, annulation, et un
    bouton « Restaurer » pour chaque sauvegarde. Une restauration ne supprime rien.
-4. **Le README ne promet que ce que le code tient** (section « Limites à connaître »).
+4. **Le README ne promet que ce que le code tient** (section « Limites à connaître »), et il décrit la version publiée :
+   une fonction fusionnée après la dernière version s'écrit dans « Non publié » du CHANGELOG, et dans le README
+   seulement sous la mention « À partir de la version qui suivra la X.Y.Z », retirée quand cette version sort.
 5. **Moindre privilège** : pas de droits administrateur si on peut s'en passer.
 6. **Français et tutoiement** : interface, README, erreurs, commentaires, commits. Le contenu que l'appli traite peut
    être dans n'importe quelle langue ; son interface reste en français.
@@ -85,6 +87,7 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   | --- | --- |
   | `reglages.json` | les réglages, avec le numéro de leur format |
   | `journal.json` | les 500 dernières opérations |
+  | `recents.json` | les derniers fichiers ouverts, pour une appli à documents qui les garde (module `fichiers`) |
   | `sauvegardes\` | les sauvegardes ; `sauvegardes\versions\` garde la version précédente du programme |
   | `secrets\` | les secrets, chiffrés par DPAPI, un fichier par secret (si l'appli en garde) |
   | `cache\` | le cache de l'interface |
@@ -120,7 +123,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 
 ### Lancement et présence
 
-- **Instance unique** : relancer l'exe ramène la fenêtre existante.
+- **Instance unique** : relancer l'exe ramène la fenêtre existante ; `Aria-<Nom>.exe --quitter` la ferme comme
+  « Quitter », et s'arrête seul sans fenêtre quand l'appli n'est pas ouverte.
 - **Assistant de premier lancement** : au premier lancement après l'installation, un assistant à étapes présente
   l'appli et règle l'essentiel. Il se rouvre depuis les Paramètres.
 - **Tâches longues** : une opération qui peut durer montre sa progression, s'annule, et ne fige jamais la fenêtre.
@@ -147,15 +151,18 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   - **Proposition** : lancé hors de son dossier (zip décompressé), l'exe propose de s'installer. S'il est refusé,
     l'appli se ferme. Il n'y a ni lancement sans installation, ni option `--portable`.
   - **Installer** range l'exe, ce qu'il livre à côté de lui (`fichiers.txt`) et les licences dans
-    `%USERPROFILE%\.Aria-<Nom>\programme`, garde la version précédente, puis relance depuis là.
+    `%USERPROFILE%\.Aria-<Nom>\programme`, garde la version précédente, puis relance depuis là. Une appli élevée en
+    permanence s'installe dans `%ProgramFiles%\Aria-<Nom>` (décision 0017), qui garde aussi la version précédente.
   - **Raccourci** : une case « Créer un raccourci sur le Bureau », décochée d'office : Bureau de l'utilisateur
     seulement, jamais le Bureau public, cible stable d'une version à l'autre. Un raccourci déjà présent est proposé en
     mise à jour s'il pointe vers l'appli, et laissé tel quel sinon : il n'est jamais remplacé en silence.
-  - **Droits du dossier** : une appli qui tourne élevée vérifie, avant de copier, que le dossier des données (et
-    `programme\`) n'est modifiable que par le système et les administrateurs, propriétaire compris, et refuse sinon :
-    on ne lance pas un exe élevé depuis un dossier qu'un programme sans droits peut modifier. Une appli lancée avec
-    les droits de l'utilisateur ne fait pas ce contrôle : elle ne pourrait pas créer un tel dossier, et elle n'a pas
-    de droits élevés à protéger.
+  - **Droits du dossier** : une appli qui tourne élevée vérifie, avant de copier et à son lancement, que son dossier
+    d'installation n'est modifiable que par le système, les administrateurs et TrustedInstaller, propriétaire compris,
+    et refuse de travailler élevée sinon : on ne lance pas un exe élevé depuis un dossier qu'un programme sans droits
+    peut modifier. Un dossier du profil ne convient pas, même verrouillé : un programme sans droits élevés peut le
+    renommer depuis son parent et prendre sa place (décision 0017). Le dossier des données est verrouillé de même, par
+    prudence ; l'appli le traite comme non fiable. Une appli lancée avec les droits de l'utilisateur ne fait pas ce
+    contrôle : elle n'a pas de droits élevés à protéger.
   - **Marque Internet** : les fichiers installés n'héritent pas de la marque « téléchargé depuis Internet » :
     l'utilisateur a lancé l'exe et accepté l'installation.
   - **Fin de l'installation** : la fenêtre se ferme d'elle-même une fois la copie finie, et l'appli se relance depuis
@@ -190,16 +197,17 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 
 | Module | Règles |
 | --- | --- |
-| Démarrage avec Windows | désactivé par défaut ; case dans les réglages et dans le menu de l'icône ; lancement avec `--silencieux` ; état relu du système, et compté seulement si l'entrée lance cet exe ; l'exe installé reprend à son lancement une entrée qui lance un autre exe (copie d'avant l'installation, ancienne version), noté au journal |
+| Démarrage avec Windows | désactivé par défaut ; case dans les réglages et dans le menu de l'icône ; lancement avec `--silencieux` ; état relu du système, et compté seulement si l'entrée lance cet exe ; l'exe installé reprend à son lancement une entrée qui lance un autre exe (copie d'avant l'installation, ancienne version), noté au journal ; une appli dont le service doit reprendre à l'ouverture de session (`Appli::demarrage_attendu`) le signale en orange dans son icône tant que la case est décochée |
 | Icône de notification | avec le démarrage avec Windows : Ouvrir, Démarrer avec Windows, Quitter (voir « Icône et menu ») |
 | Moteur local (décision 0009) | moteurs dans le dossier commun, une version par dossier ; l'appli déclare la plage de versions qu'elle accepte ; une mise à jour n'est proposée que dans cette plage ; essai après mise à jour, retour à la version précédente s'il échoue ; un moteur ou un modèle ne s'efface que sur demande, après avoir dit quelles applis s'en servent |
-| Téléchargement vérifié | source épinglée et annoncée dans la fiche, HTTPS, taille et SHA-256 contrôlés avant usage, reprise d'un téléchargement coupé |
+| Téléchargement vérifié | source épinglée et annoncée dans la fiche, HTTPS, taille et SHA-256 contrôlés avant usage, reprise d'un téléchargement coupé ; d'une source à compte, le jeton de l'utilisateur (gardé dans `secrets\`) ne part que vers l'hôte déclaré avec lui, jamais vers l'adresse d'une redirection ailleurs, et n'apparaît ni dans un message ni au journal |
 | Partage de la carte graphique | l'appli qui charge un modèle déclare ce qu'elle occupe dans le dossier commun, et avertit quand une autre appli occupe déjà la mémoire vidéo |
+| Liens | une page web s'ouvre dans le navigateur de l'utilisateur, jamais dans la fenêtre de l'appli ; en HTTPS seulement, vers un hôte déclaré par l'appli (`Appli::liens`) et annoncé dans « Connexions sortantes » de la fiche ; l'adresse venue de l'interface est vérifiée en entier (ni identifiant, ni port, ni caractère suspect) ; le journal note l'hôte, pas l'adresse |
 | Notifications | notifications de Windows, désactivables dans les réglages (`notifications`) ; une notification par événement que l'utilisateur doit voir, jamais pour attirer l'attention, et aucune quand la fenêtre est devant ; sans son ; un clic ramène la fenêtre ; l'inscription auprès de Windows (`HKCU\Software\Classes\AppUserModelId\Aria.<Nom>`) est retirée à la désinstallation |
 | Raccourcis clavier globaux | déclarés par l'appli, modifiables et désactivables dans les Paramètres (`raccourcis` dans `reglages.json`) ; avec Ctrl, Alt ou Win, jamais une touche de frappe seule ; un conflit avec un autre programme ou dans l'appli est signalé, jamais forcé ; rien ne reste dans Windows une fois l'appli fermée |
 | Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une appli qui réécrit souvent le même fichier (un éditeur) peut ne garder que ses copies les plus récentes, et sa fiche dit combien : c'est la seule suppression de copies ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
 | Échanges entre applis | sur la boucle locale seulement, avec un jeton (voir « Service local ») ; port fixe noté dans `docs/PORTS.md`, port libre s'il est pris ; port et jeton annoncés dans `%USERPROFILE%\.Aria\echanges\<Nom>.json`, retirés à la fermeture ; `POST` seulement, aucun `Origin` accepté ; en lecture par défaut ; une action qui modifie passe par l'accord de l'utilisateur dans l'appli, refusée sans réponse en une minute, et notée au journal |
-| Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté ; chaque essai est noté au journal |
+| Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté ; chaque essai est noté au journal. Exception, si la fiche dit « en permanence » : l'appli est élevée dès son lancement, s'installe dans `%ProgramFiles%\Aria-<Nom>` et démarre avec Windows par une tâche planifiée (décision 0017) |
 
 ### Réseau et droits
 
@@ -306,12 +314,13 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
   l'appli déclare large (un éditeur et son aperçu côte à côte), qui va jusqu'à 1760 px, ou pleine (une
   conversation sur un grand écran), qui prend toute la largeur de la zone.
   `npm run rendu`, dans `socle/interface`, le vérifie à cinq tailles, de 900 × 600 à 2560 × 1440.
-- **Menu latéral**, à gauche, opaque : la mini-cartouche de l'appli, ARIA et le nom de
+- **Menu latéral**, à gauche, opaque : la mini-cartouche de l'appli (64 px), ARIA et le nom de
   l'appli en orange ; les pages groupées en familles, chaque famille titrée en cyan avec un filet ; l'entrée active
   marquée d'une barre cyan à gauche ; pour une appli en arrière-plan, « Quitter » en rouge sous un filet ; la version
   en bas. Une appli qui garde une liste de travail sous la main (conversations, documents) la met sous ses familles,
   avec son propre défilement : le menu passe alors à 256 px, et le Journal et les Paramètres descendent en bas, sans
-  titre de famille.
+  titre de famille. Une appli qui n'a qu'une page de travail peut la cacher du menu : le Journal et les Paramètres
+  ont alors en haut un bouton qui y ramène (« Retour à l'éditeur »).
 - **Haut de la zone principale** : le chemin de la page (famille / page) à gauche, l'état en direct à droite (une
   pastille par élément suivi : point de couleur, nom, détail) ; dessous, un bandeau teinté d'orange quand une mise à
   jour est disponible.
@@ -389,6 +398,8 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 | `.\tools\version.ps1` | affiche la version |
 | `.\tools\verifier-release.ps1 -Tag vX.Y.Z` | vérifie, avant le tag, les notes, la fiche et les licences (`vX.Y.Z-essai.N` pour une version d'essai) |
 | `.\tools\proteger-depot.ps1` | pose et relit les protections GitHub du dépôt |
+| `.\tools\nettoyer.ps1` | libère la place des compilations (dossiers `target` de Cargo, `.work\sortie`, `.work\release`, `dist`), avec `-Dossier` pour tous les dépôts Aria-* d'un dossier ; montre la place gagnée et demande l'accord |
+| `.\tools\vitrine.ps1` | pose la vitrine GitHub d'après la fiche : description (la promesse), site web (la dernière version), sujets ; signale l'image de partage à poser à la main |
 
 - Les deux premiers **se lancent avant tout commit**.
 - `tools\empaqueter.ps1` écrit `fichiers.txt` dans le zip : la liste exacte de ce que livre la version.

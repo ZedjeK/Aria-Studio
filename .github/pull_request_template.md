@@ -10,6 +10,8 @@ Le problème réglé ou le besoin couvert. `Closes #n` si une issue est liée.
 
 - [ ] `.\tools\tester.ps1`
 - [ ] `.\build.ps1`
+- [ ] README : il décrit la version publiée ; ce qui n'est pas encore sorti porte la mention « À partir de la version
+  qui suivra la X.Y.Z »
 
 Sortie utile, réduite aux lignes qui comptent.
 

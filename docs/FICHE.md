@@ -8,10 +8,12 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 | | |
 | --- | --- |
 | Nom | Aria Studio (dépôt `ZedjeK/Aria-Studio`, exe `Aria-Studio.exe`, identifiant `io.github.zedjek.aria-studio`) : `coeur/src/identite.rs`, `appli/tauri.conf.json`. |
-| Promesse | Un studio de génération d'images et de vidéos 100 % local : un LLM local écrit le prompt, ComfyUI le tourne, dans une fenêtre à lui, sans navigateur (`README.md`, `appli/tauri.conf.json`). |
+| Promesse | Un studio de génération d'images et de vidéos 100 % local : un LLM local écrit le prompt, ComfyUI le tourne, dans une fenêtre à lui, sans navigateur. |
+| Topics GitHub | `comfyui` `llama-cpp` `image-generation` `video-generation` `text-to-image` `local-ai` `offline` |
+| Capture du README | Pas encore faite (`docs/capture.png`) : à prendre avant la 3.0.0, la page Plateau avec des créations de démonstration, sans chemin ni nom de profil. |
 | Élément orange du logo | Le clap de cinéma (`docs/logo.svg`, source unique : son commentaire d'en-tête ; `docs/logo.png` et `interface/src/lib/logo.svg` en sont tirés). L'icône Windows `appli/icons/icon.ico` est encore celle de la famille : `tools/icone.ps1` n'a pas tourné (voir les écarts). |
 | Fond animé | Une grille de points que des gouttes, des cercles qui grandissent, allument au hasard en cyan, en bleu et en orange ; leur place, leur départ, leur taille et leur couleur sont tirés au hasard à chaque passage. Un passage dure 14 s (lente), 7 s (normale) ou 3,5 s (rapide) ; 2 à 5 gouttes par défaut, de 1 à 12 ; vitesse normale ; actif d'office. Zone des pages seulement, jamais sous le menu ; en pause quand la fenêtre est réduite ou rangée dans l'icône (signal de `appli/src/visibilite.rs`, que WebView2 ne donne pas à la page), 30 images par seconde au plus, coupé si Windows demande moins d'animations. Réglages : Paramètres → Fond animé, gardés dans `reglages.json`, section `fond` (`actif`, `vitesse`, `minimum`, `maximum`). C'est le motif propre à Studio, qui remplace celui par défaut du modèle (`interface/src/lib/composants/FondGouttes.svelte`, calcul dans `interface/src/lib/gouttes.ts`, règles communes dans `interface/src/lib/fond.ts`, réglages dans `coeur/src/reglages.rs`). |
-| Stack | Rust 1.100.0, édition 2024 (`rust-toolchain.toml`, `Cargo.toml`) ; fenêtre Tauri 2.12 sur WebView2 ; interface Svelte 5.59, TypeScript 6, Vite 8 (`interface/package.json`) ; HTTPS par `ureq` avec les certificats de Windows (`appli/Cargo.toml`), WebSocket par `tungstenite` (`coeur/Cargo.toml`) ; YAML par `serde-saphyr`. Moteurs téléchargés : ComfyUI portable v0.42.1, llama.cpp b11734 et le fork PrismML (`catalogue/moteurs.yaml`). Un seul exe, rien à extraire au lancement (`build.ps1`). |
+| Stack | Rust 1.100.0, édition 2024 (`rust-toolchain.toml`, `Cargo.toml`) ; fenêtre Tauri 2.13 sur WebView2 ; interface Svelte 5.60, TypeScript 6, Vite 8 (`interface/package.json`) ; HTTPS par `ureq` avec les certificats de Windows (`appli/Cargo.toml`), WebSocket par `tungstenite` (`coeur/Cargo.toml`) ; YAML par `serde-saphyr`. Moteurs téléchargés : ComfyUI portable v0.42.1, llama.cpp b11734 et le fork PrismML (`catalogue/moteurs.yaml`). Un seul exe, rien à extraire au lancement (`build.ps1`). |
 | Droits administrateur | Non. Aucune élévation dans le code ni dans le build : `appli/build.rs` et `appli/Cargo.toml` ne demandent aucun niveau d'exécution (recherche de `requireAdministrator` sans résultat) ; le manifeste Windows que Tauri ajoute à l'exe n'a pas été relu : non vérifié. |
 | Démarrage automatique | Désactivé par défaut. « Démarrer avec Windows » (menu de l'icône, ou Paramètres → Démarrage) écrit la valeur « Aria Studio » sous la clé `Run` de l'utilisateur (`HKCU`), vers l'exe en cours, avec `--silencieux` : l'icône seule, sans fenêtre. L'état est relu dans le registre à chaque affichage, une désactivation faite dans Windows est respectée ; après une installation, la valeur vise l'exe installé. Ni tâche planifiée, ni service (`coeur/src/demarrage.rs`, `appli/src/demarrage_auto.rs`, `interface/src/MenuIcone.svelte`). |
 | Installation par l'exe | Oui. Lancé depuis un zip décompressé (avec son `fichiers.txt` à côté), l'exe propose « Installer » (et, dans une version d'essai seulement, « Lancer sans installer ») : installer copie ce que liste `fichiers.txt` (l'exe, `LICENCES-TIERS.txt`, `BUILDINFO.txt`) dans `%USERPROFILE%\.Aria-Studio\programme`, sans la marque « téléchargé depuis Internet », garde la version 3 d'avant dans `sauvegardes\versions\` (une v2 installée est gardée entière dans `programme.precedent\`), puis relance depuis là. Pas de proposition depuis `programme\`. Dans une version d'essai (`X.Y.Z-essai.N`) seulement, pas non plus de proposition avec `--portable`, avec un dossier `data\` à côté de l'exe, ni après « Ne plus me proposer » (`installation.proposee` dans `reglages.json`, réactivable dans Paramètres → Installation) ; une version publiée propose toujours, et fermer la fenêtre ferme l'appli (`identite::est_essai`). Lancé depuis l'aperçu du zip de l'Explorateur (l'exe seul, sans `fichiers.txt`) ou depuis un zip décompressé à moitié, il dit de décompresser d'abord et s'arrête, sans rien installer (`installation::lancement` du socle, `appli/src/erreur_fatale.rs`). Le raccourci du Bureau est une case décochée d'office (`coeur/src/installation.rs`, `appli/src/installation.rs`, `interface/src/Installation.svelte`). |
@@ -137,33 +139,39 @@ d'une dérogation écrite.
 - **Fonctions jamais essayées en vrai** : celles qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
   choisir, expliquer), le menu de l'icône et le serveur MCP branché à Claude Code (`docs/migration/PARITE.md`).
 
-## Écarts au contrat v2.6.0 du modèle
+## Écarts au contrat v2.7.0 du modèle
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
-puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016). Ils sont l'objet de la migration de la
-v3 vers le socle partagé.
+puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
+v2.7.0 (décision 0017, sans effet ici : Studio n'est jamais élevée). Ils sont l'objet de la migration de la v3 vers le
+socle partagé.
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.6.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`). Studio en prend `donnees`, `secrets`,
+  du modèle, épinglé sur le tag `v2.7.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`). Studio en prend `donnees`, `secrets`,
   `journal`, `reglages` (son fichier, son format), `sauvegardes` (le module, que Studio n'utilise pas encore : voir
   « Sauvegardes »), `Erreur`, la version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`,
   `identite::est_essai_la`), le registre commun et la désinstallation. Les autres modules du contrat (installation,
   le reste des mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli, pas
-  l'archive `aria-interface-X.Y.Z.tgz` du modèle (`interface/package.json`) : la v2.6.0 de cette archive n'est donc pas
+  l'archive `aria-interface-X.Y.Z.tgz` du modèle (`interface/package.json`) : la v2.7.0 de cette archive n'est donc pas
   installée.
 - **Fenêtre de Studio, pas celle du socle** : Studio construit sa fenêtre lui-même (`tauri::Builder`, `appli/src/main.rs`)
-  au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.6.0 du modèle apportent par ce chemin ne joue donc pas
+  au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.7.0 du modèle apportent par ce chemin ne joue donc pas
   chez lui : la surveillance de la fenêtre vide (`interface_montee`, l'état du socle la porte mais rien ne la lance), la
   boîte qui dit un plantage, `Appli::ancienne_version` (les restes de la v2 ne sont pas déclarés : `ancienne` vaut
-  `None`), `Appli::garder_a_l_effacement` (Studio garde ses modèles par son propre code, `GARDES` dans
-  `appli/src/desinstallation.rs`), `Appli::empecher_mise_a_jour` (Studio refuse une mise à jour pendant un rendu par son
-  propre code, `appli/src/mise_a_jour.rs`), le menu latéral, les pages larges et le motif du fond de l'interface du socle.
+  `None`, donc rien ne propose de les ranger), `Appli::garder_a_l_effacement` (Studio garde ses modèles par son propre
+  code, `GARDES` dans `appli/src/desinstallation.rs`), `Appli::empecher_mise_a_jour` (Studio refuse une mise à jour
+  pendant un rendu par son propre code, `appli/src/mise_a_jour.rs`), `--quitter` (repris dans `appli/src/main.rs`), le
+  menu latéral, les pages larges et le motif du fond de l'interface du socle.
 - **Clients HTTP** : `appli/src/mise_a_jour.rs`, `moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.
 - **Logo** (décision 0016) : `docs/logo.svg` est encore le dessin de Studio (le clap), pas le A commun du modèle ;
   `docs/symbole.svg` n'existe pas et `tools/icone.ps1` n'a pas tourné. `.\tools\verifier-socle.ps1` signale donc
   `docs/logo.svg` comme différent.
+- **Vitrine GitHub** (v2.7.0) : `tools/vitrine.ps1` n'a pas été lancé. La description et les sujets du dépôt sont encore
+  ceux de la v2, qui est la version publiée ; il se lance à la sortie de la 3.0.0.
+- **Monter le socle** : le workflow `monter-socle.yml` n'est pas repris. Planifié, il ne tournerait que sur la branche
+  par défaut, la v2 : la montée se fait à la main jusqu'à la bascule.
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.
@@ -197,7 +205,7 @@ v3 vers le socle partagé.
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.6.0 (`.\tools\verifier-socle.ps1 -Ref v2.6.0` ne
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.7.0 (`.\tools\verifier-socle.ps1 -Ref v2.7.0` ne
   signale que `docs/logo.svg`, voir « Logo »), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa

@@ -191,9 +191,13 @@ fn lancer() -> Result<(), String> {
     }
     // Lancé à l'ouverture de session : l'icône seule, la fenêtre reste rangée jusqu'à ce qu'on l'ouvre.
     let silencieux = identite::EN_FOND && demarrage::est_silencieux(&arguments);
+    // `--quitter` : l'instance unique transmet la demande à l'appli ouverte ; sans elle, ce lancement s'arrête dans
+    // `setup`, sans fenêtre ni reprise.
+    let quitter = aria_coeur::demarrage::quitter_demande(&arguments);
     // Lancé depuis l'aperçu du zip de l'Explorateur (l'exe seul, sans les fichiers livrés à côté de lui), ou depuis un
     // zip décompressé à moitié : il le dit et s'arrête, comme le contrat des applis le demande (décision 0008).
-    if let Ok(exe) = std::env::current_exe()
+    if !quitter
+        && let Ok(exe) = std::env::current_exe()
         && studio_coeur::installation::lancement(&exe, &dossier, Some(&std::env::temp_dir()))
             == studio_coeur::installation::Lancement::ADecompresser
     {
@@ -221,7 +225,13 @@ fn lancer() -> Result<(), String> {
         // s'arrête ici, dans le greffon : rien de ce que fait `demarrer_instance` (journal, canal MCP, moteurs) ne
         // doit avoir eu lieu avant, sinon il écraserait le canal de l'instance qui tourne.
         .plugin(tauri_plugin_single_instance::init(|app, arguments, _dossier| {
-            if demarrage::doit_ramener(&arguments) {
+            // `--quitter` : l'appli se ferme comme par « Quitter ».
+            if aria_coeur::demarrage::quitter_demande(arguments.iter().skip(1)) {
+                if let Some(etat) = app.try_state::<Etat>() {
+                    noter_quitter(&etat.dossier, "fermeture demandée");
+                }
+                app.exit(0);
+            } else if demarrage::doit_ramener(&arguments) {
                 ramener(app);
             }
         }))
@@ -375,7 +385,15 @@ fn lancer() -> Result<(), String> {
             plateau::lancer_casting,
             visibilite::fenetre_affichee,
         ])
-        .setup(move |app| demarrer_instance(app.handle(), lancement).map_err(Into::into))
+        .setup(move |app| {
+            // Ce lancement est la seule instance : il n'y a rien à fermer.
+            if quitter {
+                noter_quitter(&lancement.emplacements.dossier, "aucune appli ouverte à fermer");
+                app.handle().exit(0);
+                return Ok(());
+            }
+            demarrer_instance(app.handle(), lancement).map_err(Into::into)
+        })
         .build(tauri::generate_context!())
         .map_err(|e| format!("l'interface n'a pas pu démarrer : {e}"))?
         .run(|app, evenement| {
@@ -400,6 +418,16 @@ fn lancer() -> Result<(), String> {
             }
         });
     Ok(())
+}
+
+fn noter_quitter(dossier: &Dossier, detail: &str) {
+    journal::noter(
+        dossier,
+        "Arrêt par --quitter",
+        "",
+        journal::Resultat::Ok,
+        Some(detail),
+    );
 }
 
 /// Le canal MCP de ce lancement, gardé pour le fermer à la sortie (rien si le canal n'a pas pu s'ouvrir).

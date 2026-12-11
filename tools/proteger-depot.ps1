@@ -90,6 +90,7 @@ $rulesets = @(Lire "repos/$Depot/rulesets")
 $reglesBranche = @(Lire "repos/$Depot/rules/branches/$([uri]::EscapeDataString($branche))")
 $immuables = Lire "repos/$Depot/immutable-releases"
 $actions = Lire "repos/$Depot/actions/permissions"
+$jetonActions = Lire "repos/$Depot/actions/permissions/workflow"
 $correctifs = Lire "repos/$Depot/automated-security-fixes"
 $labels = @(Lire "repos/$Depot/labels?per_page=100" | Where-Object { $_ -and $_ -isnot [bool] })
 
@@ -97,7 +98,7 @@ New-Item -ItemType Directory -Path (Join-Path $racine '.work') -Force | Out-Null
 $maintenant = Get-Date
 $avant = [ordered]@{
     date = $maintenant.ToString('s'); depot = $depotInfo; rulesets = $rulesets; regles = $reglesBranche
-    releasesImmuables = $immuables; actions = $actions; correctifsDependabot = $correctifs; labels = $labels
+    releasesImmuables = $immuables; actions = $actions; jetonActions = $jetonActions; correctifsDependabot = $correctifs; labels = $labels
 }
 # Un fichier par lancement : relancer le script pour vérifier ne doit pas écraser l'état d'avant un changement.
 $relatifAvant = ".work\protection-avant-$($maintenant.ToString('yyyy-MM-ddTHH-mm-ss')).json"
@@ -314,6 +315,22 @@ else {
     $liste = ($labelsManquants | ForEach-Object { $_.name }) -join ', '
     Prevoir "Labels de type créés : $liste" {
         foreach ($label in $labelsManquants) { Ecrire 'POST' "repos/$Depot/labels" $label }
+    }
+}
+
+# 10. PR ouvertes par Actions : « Monter le socle » ouvre sa PR avec le jeton du workflow. Le réglage est seulement
+# signalé, jamais changé : l'autoriser donne plus de droits au jeton, c'est un choix à faire à la main. Le dépôt
+# modèle (celui qui a « squelettes ») ne lance pas ce workflow : rien à signaler.
+if ($exiges -notcontains 'squelettes' -and (Lire "repos/$Depot/contents/.github/workflows/monter-socle.yml")) {
+    if (-not ($jetonActions -and $jetonActions -isnot [bool] -and $jetonActions.PSObject.Properties['can_approve_pull_request_reviews'])) {
+        Write-Host "  À FAIRE À LA MAIN : droit d'Actions à ouvrir des PR illisible." -ForegroundColor Yellow
+    }
+    elseif ($jetonActions.can_approve_pull_request_reviews) {
+        Write-Host "  déjà en place : Actions peut ouvrir des PR (« Monter le socle » ouvre la sienne)"
+    }
+    else {
+        Write-Host "  à savoir : Actions ne peut pas ouvrir de PR ; « Monter le socle » ouvrira une issue à la place." -ForegroundColor Yellow
+        Write-Host "    Pour l'autoriser : gh api -X PUT repos/$Depot/actions/permissions/workflow -f default_workflow_permissions=$($jetonActions.default_workflow_permissions) -F can_approve_pull_request_reviews=true"
     }
 }
 
