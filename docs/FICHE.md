@@ -51,7 +51,9 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
   v2 reprise pour un essai ; rien d'autre n'y est écrit par la reprise (`coeur/src/reprise.rs`).
 - **Mise à jour intégrée** : elle remplace l'exe et ses fichiers là où il tourne. Installée, c'est `programme\` ; lancée
   depuis un zip décompressé ou en mode portable, c'est le dossier de l'exe, hors du dossier de données. La version
-  d'avant est gardée dans `sauvegardes\versions\` (`coeur/src/mises_a_jour.rs`, `appli/src/mise_a_jour.rs`).
+  d'avant est gardée dans `sauvegardes\versions\` (`coeur/src/mises_a_jour.rs`, `appli/src/mise_a_jour.rs`). Elle est
+  refusée pendant un rendu, une écriture du LLM ou l'installation d'un moteur ; un téléchargement de modèle ne la retient
+  pas.
 - **ComfyUI externe** (« J'ai déjà ComfyUI ») : Aria n'écrit rien dans son dossier. Elle le lance avec ses dossiers
   d'entrées, de sorties et de temporaires dans `cache\comfyui\` : les entrées et les temporaires y sont vidés avant chaque
   lancement, une sortie est effacée dès qu'Aria l'a récupérée (`coeur/src/comfy.rs`). ComfyUI peut encore écrire lui-même
@@ -154,8 +156,8 @@ v3 vers le socle partagé.
   chez lui : la surveillance de la fenêtre vide (`interface_montee`, l'état du socle la porte mais rien ne la lance), la
   boîte qui dit un plantage, `Appli::ancienne_version` (les restes de la v2 ne sont pas déclarés : `ancienne` vaut
   `None`), `Appli::garder_a_l_effacement` (Studio garde ses modèles par son propre code, `GARDES` dans
-  `appli/src/desinstallation.rs`), `Appli::empecher_mise_a_jour` (une mise à jour peut partir pendant un rendu), le menu
-  latéral, les pages larges et le motif du fond de l'interface du socle.
+  `appli/src/desinstallation.rs`), `Appli::empecher_mise_a_jour` (Studio refuse une mise à jour pendant un rendu par son
+  propre code, `appli/src/mise_a_jour.rs`), le menu latéral, les pages larges et le motif du fond de l'interface du socle.
 - **Clients HTTP** : `appli/src/mise_a_jour.rs`, `moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.

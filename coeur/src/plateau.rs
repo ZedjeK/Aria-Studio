@@ -905,6 +905,8 @@ struct File {
     commandes: Vec<Commande>,
     /// La commande en cours.
     courante: Option<String>,
+    /// Pourquoi la file ne prend plus de commande, tant qu'une [`Suspension`] vit.
+    suspendue: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -1007,6 +1009,22 @@ impl Suivi<'_> {
     /// Le drapeau d'annulation, que ComfyUI surveille.
     pub fn drapeau(&self) -> &AtomicBool {
         &self.partage.annule
+    }
+}
+
+/// La file du Plateau ne prend plus de commande tant que ceci vit (voir [`Plateau::suspendre`]).
+pub struct Suspension(Arc<Partage>);
+
+impl Suspension {
+    /// La file reste fermée jusqu'à la fin de l'appli, qui s'arrête.
+    pub fn garder(self) {
+        std::mem::forget(self);
+    }
+}
+
+impl Drop for Suspension {
+    fn drop(&mut self) {
+        self.0.file().suspendue = None;
     }
 }
 
@@ -1216,11 +1234,39 @@ impl Plateau {
     }
 
     fn mettre_en_file(&self, commande: Commande) -> Result<Commande, String> {
-        self.partage.file().commandes.push(commande.clone());
+        {
+            let mut file = self.partage.file();
+            if let Some(raison) = &file.suspendue {
+                return Err(raison.clone());
+            }
+            file.commandes.push(commande.clone());
+        }
         self.envoi
             .send(commande.id.clone())
             .map_err(|_| "le Plateau est arrêté".to_owned())?;
         Ok(commande)
+    }
+
+    /// Ce que fait la file (« création en cours (43 %) · 2 en attente ») ; rien quand elle est vide.
+    pub fn occupation(&self) -> Option<String> {
+        crate::presence::texte_file(&self.partage.file().commandes)
+    }
+
+    /// Ferme la file, si elle est vide : `raison` est dite à qui commande, jusqu'à ce que la suspension tombe. D'un
+    /// seul geste : aucune commande ne se glisse entre la vérification et la fermeture.
+    ///
+    /// # Errors
+    /// La file travaille (voir [`Plateau::occupation`]), ou elle est déjà fermée.
+    pub fn suspendre(&self, raison: &str) -> Result<Suspension, String> {
+        let mut file = self.partage.file();
+        if let Some(travail) = crate::presence::texte_file(&file.commandes) {
+            return Err(travail);
+        }
+        if let Some(deja) = &file.suspendue {
+            return Err(deja.clone());
+        }
+        file.suspendue = Some(raison.to_owned());
+        Ok(Suspension(Arc::clone(&self.partage)))
     }
 
     /// Les commandes de ce lancement, la plus récente en premier.
@@ -2207,6 +2253,50 @@ mod tests {
         // Les commandes, la plus récente en premier.
         let ids: Vec<String> = plateau.commandes().into_iter().map(|c| c.id).collect();
         assert_eq!(ids, vec![seconde.id, premiere.id]);
+    }
+
+    #[test]
+    fn une_file_qui_travaille_ne_se_suspend_pas() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, KREA);
+        let (generateur, recus) = faux(None, Duration::from_secs(10));
+        let plateau = Plateau::demarrer(ctx, generateur);
+        assert_eq!(plateau.occupation(), None);
+        let premiere = plateau.commander(&demande("a fox")).unwrap();
+        let seconde = plateau.commander(&demande("a cat")).unwrap();
+        let fin = Instant::now() + Duration::from_secs(10);
+        while recus.lock().unwrap().is_empty() && Instant::now() < fin {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let travail = plateau.occupation().unwrap();
+        assert!(travail.contains("création en cours"), "{travail}");
+        assert!(travail.contains("1 en attente"), "{travail}");
+        assert!(plateau.suspendre("mise à jour").is_err());
+        // Annulée mais pas encore arrêtée : la commande tient toujours la carte.
+        plateau.annuler(&seconde.id).unwrap();
+        plateau.annuler(&premiere.id).unwrap();
+        attendre(&plateau, &premiere.id);
+        assert_eq!(plateau.occupation(), None);
+        assert!(plateau.suspendre("mise à jour").is_ok());
+    }
+
+    #[test]
+    fn une_file_suspendue_refuse_les_commandes_puis_les_reprend() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, KREA);
+        let (generateur, _recus) = faux(None, Duration::ZERO);
+        let plateau = Plateau::demarrer(ctx, generateur);
+        let suspension = plateau.suspendre("Aria se met à jour").unwrap();
+        assert_eq!(
+            plateau.commander(&demande("a fox")).unwrap_err(),
+            "Aria se met à jour"
+        );
+        assert!(plateau.commandes().is_empty());
+        assert!(plateau.suspendre("autre").is_err());
+        // La mise à jour a échoué : le Plateau reprend.
+        drop(suspension);
+        let commande = plateau.commander(&demande("a fox")).unwrap();
+        assert_eq!(attendre(&plateau, &commande.id).etat, EtatCommande::Termine);
     }
 
     #[test]

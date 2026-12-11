@@ -199,7 +199,8 @@ publiée l'ignore : elle s'installe.
 nouvelle version ; le bandeau « une mise à jour est disponible » et « Voir la mise à jour » proposent de l'installer. Tu
 peux aussi cliquer sur « Vérifier maintenant ». Après ta confirmation, Aria télécharge le zip de la dernière release (et
 d'elle seule, sur `github.com`), vérifie sa taille et son empreinte SHA-256, remplace son exe là où il est et garde la
-version précédente dans `sauvegardes\versions\`, puis redémarre. Une préversion (`-essai.N`) n'est jamais proposée.
+version précédente dans `sauvegardes\versions\`, puis redémarre. Pendant un rendu, une écriture du LLM ou l'installation
+d'un moteur, elle refuse et dit ce qui est en cours. Une préversion (`-essai.N`) n'est jamais proposée.
 
 **Désinstaller** : Paramètres → Désinstallation → « Désinstaller… ». Aria retire le démarrage avec Windows et le
 raccourci du Bureau (chacun seulement s'il lance ou pointe vers cette appli), puis `%USERPROFILE%\.Aria-Studio\programme`
