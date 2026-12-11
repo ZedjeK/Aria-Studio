@@ -33,14 +33,11 @@
     texteCadre,
     versImage,
   } from '../lib/retouche';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import CarteChoix from '../lib/composants/CarteChoix.svelte';
+  import { ASavoir, Bouton, CarteChoix, Panneau } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
   import { lignesPour, lorasChoisies, type LigneLora } from '../lib/loras';
-  import Panneau from '../lib/composants/Panneau.svelte';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
   import CeQueLeLlmAEcrit from './CeQueLeLlmAEcrit.svelte';
   import DialogueRush from './DialogueRush.svelte';

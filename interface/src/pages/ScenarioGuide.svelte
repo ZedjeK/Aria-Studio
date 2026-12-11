@@ -26,7 +26,7 @@
     type ReponseGuide,
   } from '../lib/guide';
   import type { ContexteListes } from '../lib/scenario';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { Bouton } from 'aria-interface';
 
   interface Props {
     structure: StructureScenario | null;

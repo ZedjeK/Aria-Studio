@@ -17,7 +17,7 @@
   } from '../api';
   import { pasRelancable } from '../vision';
   import AnnulerEcriture from './AnnulerEcriture.svelte';
-  import Bouton from './Bouton.svelte';
+  import { Bouton } from 'aria-interface';
 
   interface Props {
     creation: Creation;

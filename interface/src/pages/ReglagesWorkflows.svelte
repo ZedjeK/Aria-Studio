@@ -20,10 +20,8 @@
   import { ecarts, parCible } from '../lib/optimiseur';
   import { changements, filtrerReglages, nombreModifies, texteChangements, type Saisies } from '../lib/reglages';
   import ApercuPropositions from '../lib/composants/ApercuPropositions.svelte';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { ASavoir, Bouton, Panneau } from 'aria-interface';
   import ChampReglage from '../lib/composants/ChampReglage.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
   import RechercheReglage from '../lib/composants/RechercheReglage.svelte';
 
   interface Props {

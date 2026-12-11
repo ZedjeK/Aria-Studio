@@ -6,10 +6,7 @@
 <script lang="ts">
   import { desinstaller, fermerApresDesinstallation, messageErreur } from '../lib/api';
   import type { BilanDesinstallation, InfosDesinstallation } from '../lib/api';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { ASavoir, Bouton, Dialogue, Panneau } from 'aria-interface';
   import { avertissementDonnees, suiteDonnees, texteEtat } from '../lib/desinstallation';
 
   interface Props {

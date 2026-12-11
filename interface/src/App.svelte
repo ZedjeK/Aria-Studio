@@ -36,9 +36,8 @@
   import { texteBandeau } from './lib/reprise';
   import type { VersPage } from './lib/rushes';
   import { suivreErreurs } from './lib/surveillance';
-  import Bandeau from './lib/composants/Bandeau.svelte';
+  import { Bandeau, Bouton } from 'aria-interface';
   import BarreTitre from './lib/composants/BarreTitre.svelte';
-  import Bouton from './lib/composants/Bouton.svelte';
   import EtatDirectVram from './lib/EtatDirectVram.svelte';
   import FondGouttes from './lib/composants/FondGouttes.svelte';
   import MenuLateral from './lib/composants/MenuLateral.svelte';

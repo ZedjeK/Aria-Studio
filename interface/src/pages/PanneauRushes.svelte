@@ -42,9 +42,7 @@
   } from '../lib/rushes';
   import { badgeMeilleure, badgeVerification, peutChoisir, texteChoix } from '../lib/vision';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import VerificationCreation from '../lib/composants/VerificationCreation.svelte';
   import VideoCreation from '../lib/composants/VideoCreation.svelte';
 

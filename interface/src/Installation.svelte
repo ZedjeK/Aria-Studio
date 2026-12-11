@@ -8,9 +8,7 @@
   import { infosInstallation, installer, lancerSansInstaller, messageErreur } from './lib/api';
   import type { InfosInstallation } from './lib/api';
   import { libelleRaccourci, texteDemarrage, texteInstallee } from './lib/installation';
-  import ASavoir from './lib/composants/ASavoir.svelte';
-  import Bouton from './lib/composants/Bouton.svelte';
-  import Panneau from './lib/composants/Panneau.svelte';
+  import { ASavoir, Bouton, Panneau } from 'aria-interface';
 
   let infos = $state<InfosInstallation | null>(null);
   let raccourci = $state(false);

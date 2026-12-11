@@ -150,10 +150,12 @@ socle partagé.
   du modèle, épinglé sur le tag `v2.7.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`). Studio en prend `donnees`, `secrets`,
   `journal`, `reglages` (son fichier, son format), `sauvegardes` (le module, que Studio n'utilise pas encore : voir
   « Sauvegardes »), `Erreur`, la version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`,
-  `identite::est_essai_la`), le registre commun et la désinstallation. Les autres modules du contrat (installation,
-  le reste des mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli, pas
-  l'archive `aria-interface-X.Y.Z.tgz` du modèle (`interface/package.json`) : la v2.7.0 de cette archive n'est donc pas
-  installée.
+  `identite::est_essai_la`), le registre commun et la désinstallation. Les autres modules du contrat (installation, le
+  reste des mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli ; il
+  prend de l'archive `aria-interface-2.7.0.tgz` du modèle (`interface/package.json`) les composants qu'elle exporte
+  (`ASavoir`, `Bandeau`, `Bouton`, `CarteChoix`, `Dialogue`, `Jauge`, `Panneau`, `SousOnglets`). Le reste (menu
+  latéral, barre de titre, état en direct, fonds animés, dialogues, Journal, Paramètres) attend la bascule sur la
+  fenêtre du socle.
 - **Fenêtre de Studio, pas celle du socle** : Studio construit sa fenêtre lui-même (`tauri::Builder`,
   `appli/src/main.rs`) au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.7.0 du modèle apportent par ce
   chemin ne joue donc pas chez lui, sauf ce qu'il reprend à son compte : la surveillance de la fenêtre vide, les
@@ -171,7 +173,8 @@ socle partagé.
 - **Vitrine GitHub** (v2.7.0) : `tools/vitrine.ps1` n'a pas été lancé. La description et les sujets du dépôt sont encore
   ceux de la v2, qui est la version publiée ; il se lance à la sortie de la 3.0.0.
 - **Monter le socle** : le workflow `monter-socle.yml` n'est pas repris. Planifié, il ne tournerait que sur la branche
-  par défaut, la v2 : la montée se fait à la main jusqu'à la bascule.
+  par défaut, la v2 : la montée se fait à la main jusqu'à la bascule, crate (`Cargo.toml`) et archive
+  (`interface/package.json`) ensemble.
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.

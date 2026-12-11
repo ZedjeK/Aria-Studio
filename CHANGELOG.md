@@ -16,6 +16,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Relancer l'exe quand Aria tourne déjà ramène sa fenêtre, au lieu d'en ouvrir une seconde.
 - `Aria-Studio.exe --quitter` ferme Aria si elle est ouverte, par exemple depuis un script.
 - Aria ne se ferme plus sans un mot sur une erreur interne, et signale une fenêtre restée vide : une boîte le dit, et le Journal le note.
+- Au clavier, le bouton ou le sous-onglet choisi se voit, et le bandeau d'une fenêtre étroite se replie au lieu d'être coupé.
 - Paramètres : « Vérifier maintenant » cherche une nouvelle version à la demande, et « Voir la mise à jour » ouvre ses notes.
 - Au Scénario : un bouton Créer qui envoie le prompt au Plateau et lance la création ; un champ Format dans l'atelier Image ; le dialogue et la musique d'ambiance d'un clip dans son idée.
 - Au Plateau, on voit quels LLM regardent les images ; la fiche d'une création garde ton idée, ce que le LLM a écrit et ce qui est vraiment parti au modèle.

@@ -11,8 +11,7 @@
   import { aEcarter, alertesDe, apresProposition, type EtatDirections } from '../lib/directions';
   import type { Snippet } from 'svelte';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import CarteChoix from '../lib/composants/CarteChoix.svelte';
+  import { Bouton, CarteChoix } from 'aria-interface';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
 
   interface Props {

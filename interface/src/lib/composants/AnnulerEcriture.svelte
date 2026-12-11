@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { annulerEcriture } from '../api';
-  import Bouton from './Bouton.svelte';
+  import { Bouton } from 'aria-interface';
 
   let demande = $state(false);
 

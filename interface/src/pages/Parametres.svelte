@@ -20,10 +20,7 @@
     InfosMiseAJour,
     Reglages,
   } from '../lib/api';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import CarteChoix from '../lib/composants/CarteChoix.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { ASavoir, Bouton, CarteChoix, Panneau } from 'aria-interface';
   import DialogueDesinstallation from '../dialogues/Desinstallation.svelte';
   import DialogueMiseAJour from '../dialogues/MiseAJour.svelte';
   import { texteRecherche } from '../lib/miseAJour';

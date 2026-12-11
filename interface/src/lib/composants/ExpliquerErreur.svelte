@@ -7,7 +7,7 @@
   import { expliquerErreur, messageErreur, type Explication, type OrigineErreur } from '../api';
   import { libelleCertitude, libelleSource } from '../expliquer';
   import AnnulerEcriture from './AnnulerEcriture.svelte';
-  import Bouton from './Bouton.svelte';
+  import { Bouton } from 'aria-interface';
 
   interface Props {
     erreur: string;

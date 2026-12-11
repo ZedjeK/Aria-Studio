@@ -38,8 +38,7 @@
   } from '../lib/assistant';
   import { fractionTache, libelleStatut, manquants, texteCarte } from '../lib/moteurs';
   import { estActive } from '../lib/plateau';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
+  import { Bouton, Dialogue } from 'aria-interface';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
 
   interface Props {

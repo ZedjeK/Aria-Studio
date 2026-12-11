@@ -7,10 +7,8 @@
   import { lireJournal, messageErreur, type Operation } from '../lib/api';
   import { erreurDuJournal } from '../lib/expliquer';
   import { dateLisible, libelleResultat, lireBilan } from '../lib/journal';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { ASavoir, Bouton, Panneau } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;

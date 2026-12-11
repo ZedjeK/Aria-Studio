@@ -36,14 +36,10 @@
     texteCommande,
   } from '../lib/plateau';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import CarteChoix from '../lib/composants/CarteChoix.svelte';
+  import { ASavoir, Bouton, CarteChoix, Panneau, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
-  import SousOnglets from '../lib/composants/SousOnglets.svelte';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
   import DialogueRush from './DialogueRush.svelte';
   import MontageSequences from './MontageSequences.svelte';
