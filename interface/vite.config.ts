@@ -7,6 +7,10 @@ export default defineConfig({
   plugins: [svelte()],
   // Le port de développement que Tauri attend (devUrl de appli\tauri.conf.json).
   server: { port: 1420, strictPort: true, host: '127.0.0.1' },
+  // aria-interface arrive en sources Svelte et TypeScript (archive de la release du modèle) : le pré-empaquetage du
+  // serveur de développement ne sait pas les lire (« Unexpected token » sur un `import { type … }`) et le serveur
+  // s'arrête. Vite les compile alors comme le code de l'appli.
+  optimizeDeps: { exclude: ['aria-interface'] },
   clearScreen: false,
   build: {
     // WebView2 suit Chromium : pas besoin de code pour les vieux navigateurs.

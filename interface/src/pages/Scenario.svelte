@@ -56,11 +56,7 @@
   import { repereVision, rushesMax, workflowsPour } from '../lib/plateau';
   import { etatVide, versIdee, type EtatDirections } from '../lib/directions';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import CarteChoix from '../lib/composants/CarteChoix.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
-  import SousOnglets from '../lib/composants/SousOnglets.svelte';
+  import { ASavoir, Bouton, CarteChoix, Panneau, SousOnglets } from 'aria-interface';
   import CasesRushes from './CasesRushes.svelte';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
   import ScenarioEtape from './ScenarioEtape.svelte';

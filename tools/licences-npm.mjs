@@ -28,6 +28,8 @@ for (const fichier of readdirSync(assets).filter((f) => f.endsWith('.map'))) {
     paquets.add(morceaux[0].startsWith('@') ? `${morceaux[0]}/${morceaux[1]}` : morceaux[0]);
   }
 }
+// aria-interface est Aria, comme aria-coeur côté Rust : son code est sous la licence de l'appli.
+paquets.delete('aria-interface');
 const declares = JSON.parse(readFileSync(join(dossierInterface, 'package.json'), 'utf8')).dependencies ?? {};
 for (const nom of Object.keys(declares)) {
   if (nom.startsWith('@fontsource/')) paquets.add(nom);

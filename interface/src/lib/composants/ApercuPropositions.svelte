@@ -5,9 +5,7 @@
 <script lang="ts">
   import type { Proposition } from '../api';
   import { valeurLisible, type Ecart } from '../optimiseur';
-  import ASavoir from './ASavoir.svelte';
-  import Bouton from './Bouton.svelte';
-  import Dialogue from './Dialogue.svelte';
+  import { ASavoir, Bouton, Dialogue } from 'aria-interface';
 
   interface Props {
     titre: string;

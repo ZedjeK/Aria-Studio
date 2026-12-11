@@ -5,8 +5,7 @@
 -->
 <script lang="ts">
   import { importerImage, messageErreur, type Creation } from '../lib/api';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
+  import { Bouton, Dialogue } from 'aria-interface';
   import ChoixRushes from './ChoixRushes.svelte';
 
   interface Props {

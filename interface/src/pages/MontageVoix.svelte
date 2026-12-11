@@ -16,8 +16,7 @@
     type VoixBibliotheque,
   } from '../lib/api';
   import { lireSeed } from '../lib/plateau';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { Bouton, Panneau } from 'aria-interface';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
 

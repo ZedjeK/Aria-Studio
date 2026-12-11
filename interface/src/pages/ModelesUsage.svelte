@@ -21,8 +21,7 @@
   import { octetsLisibles } from '../lib/jauge';
   import { repereVision } from '../lib/plateau';
   import { attentes, natureDe, nomLlm, puces } from '../lib/usages';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { Bouton, Panneau } from 'aria-interface';
 
   interface Props {
     usage: UsageModeles;

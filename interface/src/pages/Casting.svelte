@@ -50,13 +50,8 @@
     totalChoisi,
     unite,
   } from '../lib/casting';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import CarteChoix from '../lib/composants/CarteChoix.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
+  import { ASavoir, Bouton, CarteChoix, Dialogue, Panneau, SousOnglets } from 'aria-interface';
   import MediaCasting from '../lib/composants/MediaCasting.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
-  import SousOnglets from '../lib/composants/SousOnglets.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
 
   interface Props {

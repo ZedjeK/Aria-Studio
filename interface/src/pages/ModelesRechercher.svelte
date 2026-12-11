@@ -24,8 +24,7 @@
   } from '../lib/api';
   import { octetsLisibles } from '../lib/jauge';
   import { TYPES, compte, conseil, dossierDeFamille, libelleSource, libelleVram, sources, tris } from '../lib/rechercher';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { Bouton, Panneau } from 'aria-interface';
   import VignetteModele from '../lib/composants/VignetteModele.svelte';
 
   interface Props {

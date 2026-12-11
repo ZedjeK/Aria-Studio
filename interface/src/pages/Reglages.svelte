@@ -34,13 +34,8 @@
     texteInstaller,
   } from '../lib/moteurs';
   import { fractionVram, texteVram } from '../lib/menu';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { ASavoir, Bouton, Dialogue, Jauge, Panneau, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
-  import Jauge from '../lib/composants/Jauge.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
-  import SousOnglets from '../lib/composants/SousOnglets.svelte';
   import ReglagesLieux from './ReglagesLieux.svelte';
   import ReglagesLlm from './ReglagesLlm.svelte';
   import ReglagesMcp from './ReglagesMcp.svelte';

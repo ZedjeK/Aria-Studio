@@ -42,10 +42,8 @@
     stepsSequence,
     SUITES,
   } from '../lib/sequences';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import VideoCreation from '../lib/composants/VideoCreation.svelte';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';

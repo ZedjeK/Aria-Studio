@@ -23,10 +23,7 @@
   } from '../lib/api';
   import { enVigueur } from '../lib/reprise';
   import { octetsLisibles } from '../lib/jauge';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { ASavoir, Bouton, Dialogue, Panneau } from 'aria-interface';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;

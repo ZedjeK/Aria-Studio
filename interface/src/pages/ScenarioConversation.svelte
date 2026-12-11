@@ -30,7 +30,7 @@
     unTourEnArriere,
     type MessageConversation,
   } from '../lib/conversation';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { Bouton } from 'aria-interface';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
 
   interface Props {

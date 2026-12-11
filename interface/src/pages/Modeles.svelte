@@ -39,12 +39,8 @@
     texteBoutonTelechargements,
     texteTelechargement,
   } from '../lib/modeles';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
+  import { ASavoir, Bouton, Dialogue, Panneau, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
-  import Dialogue from '../lib/composants/Dialogue.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
-  import SousOnglets from '../lib/composants/SousOnglets.svelte';
   import ModelesCollection from './ModelesCollection.svelte';
   import ModelesRechercher from './ModelesRechercher.svelte';
   import ModelesUsage from './ModelesUsage.svelte';

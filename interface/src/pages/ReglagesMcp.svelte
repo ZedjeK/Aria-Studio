@@ -6,9 +6,7 @@
   import { onMount } from 'svelte';
   import { commandeMcp, messageErreur, type DeclarationMcp } from '../lib/api';
   import { blocMcp, OUTILS_MCP } from '../lib/mcp';
-  import ASavoir from '../lib/composants/ASavoir.svelte';
-  import Bouton from '../lib/composants/Bouton.svelte';
-  import Panneau from '../lib/composants/Panneau.svelte';
+  import { ASavoir, Bouton, Panneau } from 'aria-interface';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
