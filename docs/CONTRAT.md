@@ -126,7 +126,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 - **Instance unique** : relancer l'exe ramène la fenêtre existante ; `Aria-<Nom>.exe --quitter` la ferme comme
   « Quitter », et s'arrête seul sans fenêtre quand l'appli n'est pas ouverte.
 - **Assistant de premier lancement** : au premier lancement après l'installation, un assistant à étapes présente
-  l'appli et règle l'essentiel. Il se rouvre depuis les Paramètres.
+  l'appli et règle l'essentiel. Il se rouvre depuis les Paramètres. Une appli qui a besoin d'un assistant à elle (installer un
+  moteur, par exemple) le remplace : un seul s'ouvre au premier lancement.
 - **Tâches longues** : une opération qui peut durer montre sa progression, s'annule, et ne fige jamais la fenêtre.
   Son état apparaît dans les pastilles du haut de la page, et dans l'icône de notification si l'appli en a une.
 
@@ -151,8 +152,11 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   - **Proposition** : lancé hors de son dossier (zip décompressé), l'exe propose de s'installer. S'il est refusé,
     l'appli se ferme. Il n'y a ni lancement sans installation, ni option `--portable`.
   - **Installer** range l'exe, ce qu'il livre à côté de lui (`fichiers.txt`) et les licences dans
-    `%USERPROFILE%\.Aria-<Nom>\programme`, garde la version précédente, puis relance depuis là. Une appli élevée en
-    permanence s'installe dans `%ProgramFiles%\Aria-<Nom>` (décision 0017), qui garde aussi la version précédente.
+    `%USERPROFILE%\.Aria-<Nom>\programme`, garde la version précédente, puis relance depuis là. Une version que le socle
+    n'a pas installée (l'ancienne d'une refonte, sans `fichiers.txt`) part entière dans `programme.precedent\`, sans rien
+    supprimer. Une appli élevée en
+    permanence s'installe dans `%ProgramFiles%\Aria-<Nom>` (décision 0017), qui reçoit aussi la version précédente,
+    le téléchargement des mises à jour et le dossier de WebView2.
   - **Raccourci** : une case « Créer un raccourci sur le Bureau », décochée d'office : Bureau de l'utilisateur
     seulement, jamais le Bureau public, cible stable d'une version à l'autre. Un raccourci déjà présent est proposé en
     mise à jour s'il pointe vers l'appli, et laissé tel quel sinon : il n'est jamais remplacé en silence.
@@ -163,6 +167,9 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
     renommer depuis son parent et prendre sa place (décision 0017). Le dossier des données est verrouillé de même, par
     prudence ; l'appli le traite comme non fiable. Une appli lancée avec les droits de l'utilisateur ne fait pas ce
     contrôle : elle n'a pas de droits élevés à protéger.
+  - **Ce qu'une appli élevée refuse en plus** : les réglages de WebView2 posés dans l'environnement
+    (`WEBVIEW2_*`), et les jonctions créées sans les droits administrateur, qui détourneraient ses écritures ou ses
+    effacements hors de son dossier de données (sur un Windows qui sait le refuser ; sinon le journal le dit).
   - **Marque Internet** : les fichiers installés n'héritent pas de la marque « téléchargé depuis Internet » :
     l'utilisateur a lancé l'exe et accepté l'installation.
   - **Fin de l'installation** : la fenêtre se ferme d'elle-même une fois la copie finie, et l'appli se relance depuis
@@ -170,9 +177,11 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   - **Décompresser d'abord** : le zip se décompresse en entier (clic droit, « Extraire tout ») avant de lancer l'exe.
     Lancé depuis l'aperçu du zip de l'Explorateur, l'exe ne s'installe pas : il demande de décompresser d'abord. Le
     README et les notes de chaque version le disent en toutes lettres (« décompresse d'abord le zip »).
-- **Mises à jour** : lire `releases/latest` du dépôt de l'appli, proposer, ne télécharger que depuis cette release
+- **Mises à jour** : lire `releases/latest` du dépôt de l'appli (au lancement si le réglage le permet, ou par
+  « Vérifier maintenant » dans les Paramètres), proposer, ne télécharger que depuis cette release
   sur `github.com` en HTTPS, vérifier la taille (plafonnée) et le SHA-256, plafonner aussi la taille décompressée,
-  garder l'ancienne version, ne rien installer sans accord. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
+  garder l'ancienne version, ne rien installer sans accord. Une recherche qui échoue au lancement se note au journal,
+  sans rien montrer. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
   version publiée qu'elle prépare, et jamais une autre version d'essai. Une appli occupée (une partie, un calcul) peut
   refuser de se mettre à jour : le socle lui demande avant le téléchargement, puis juste avant d'installer
   (`Appli::empecher_mise_a_jour`), et le dialogue montre sa raison. Elles remplacent l'exe dans `programme\`. L'empreinte
@@ -180,7 +189,8 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   releases immuables et l'attestation jointe, et le README le dit dans « Limites à connaître ».
 - **Désinstallation** : un bouton « Désinstaller » dans les Paramètres retire tout ce que l'appli a écrit hors de
   son dossier de données (démarrage automatique, raccourci du Bureau s'il pointe vers elle, association de fichiers
-  qu'elle a posée), puis supprime `programme\` une fois l'appli fermée. Les données restent, et l'appli dit où elles
+  qu'elle a posée), puis supprime `programme\` une fois l'appli fermée ; une appli élevée en permanence retire son
+  dossier de `%ProgramFiles%` en entier, sans passer par une copie de l'exe dans le profil. Les données restent, et l'appli dit où elles
   sont. Une case « Supprimer aussi mes données », décochée d'office, dit ce qui part (réglages, journal, sauvegardes,
   secrets) et que cela ne se récupère pas ; cochée, la copie de fin efface tout `%USERPROFILE%\.Aria-<Nom>` une fois
   l'appli fermée, elle comprise. Le dossier commun `%USERPROFILE%\.Aria` n'est jamais touché. Une appli dont le

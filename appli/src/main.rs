@@ -510,6 +510,8 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
         effacer_donnees: AtomicBool::new(false),
         // Studio ne déclare pas encore les restes de la v2 (`Appli::ancienne_version` du socle).
         ancienne: None,
+        // La phrase de l'appli dans « Ranger l'ancienne version » (`Appli::avertir_ancienne_version`) : sans objet ici.
+        avertissement_ancienne: None,
         garder_a_l_effacement: desinstallation::GARDES,
         // Studio monte sa propre fenêtre : sa surveillance (`surveillance.rs`) se sert de ces deux champs.
         interface_montee: AtomicBool::new(false),

@@ -117,8 +117,14 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "gh est introuv
 function Lire([string[]]$arguments) {
     # Sous PowerShell 5.1, une sortie d'erreur de gh redirigée arrêterait le script : on la lit comme une réponse.
     $ErrorActionPreference = 'Continue'
-    $tout = @(& gh @arguments 2>&1)
-    $code = $LASTEXITCODE
+    # gh écrit en UTF-8 : sans ce réglage, une console dans une autre page de codes (850) en abîmerait les accents.
+    $encodage = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+        $tout = @(& gh @arguments 2>&1)
+        $code = $LASTEXITCODE
+    }
+    finally { [Console]::OutputEncoding = $encodage }
     $erreurs = @($tout | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
     $sortie = @($tout | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
     if ($code -ne 0) { throw "Lecture impossible : gh $($arguments -join ' ') ($($erreurs -join ' '))" }
