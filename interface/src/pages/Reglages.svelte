@@ -48,11 +48,9 @@
     ouvrirAssistant?: () => void;
     /** Va à la page Modèles (« Ouvrir dans Modèles », à côté du checkpoint par défaut). */
     ouvrirModeles?: () => void;
-    /** L'onglet à ouvrir d'abord (le bandeau de la reprise de la v2 ouvre Emplacements). */
-    ongletInitial?: string | undefined;
   }
 
-  let { signaler, ouvrirAssistant, ouvrirModeles, ongletInitial }: Props = $props();
+  let { signaler, ouvrirAssistant, ouvrirModeles }: Props = $props();
 
   const onglets = [
     { id: 'moteurs', titre: 'Moteurs' },
@@ -159,7 +157,6 @@
   }
 
   onMount(() => {
-    if (ongletInitial && onglets.some((o) => o.id === ongletInitial)) onglet = ongletInitial;
     void relire();
     const minuteurVram = setInterval(() => {
       if (onglet === 'moteurs' && !document.hidden) void relireVram();

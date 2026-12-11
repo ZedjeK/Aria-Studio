@@ -1,66 +1,11 @@
-// Les points de couleur : bloc « État » du menu de l'icône, pastilles de l'état en direct.
-import type { ActionMenu, EtatMoteur, LigneMenu, PageMenu, Ton, Vram } from './api';
-
-/** Les pages du bloc « Aller à » du menu de l'icône, dans l'ordre du menu. */
-export const pagesDuMenu: { page: PageMenu; titre: string }[] = [
-  { page: 'plateau', titre: 'Plateau' },
-  { page: 'montage', titre: 'Montage' },
-  { page: 'modeles', titre: 'Modèles' },
-  { page: 'reglages', titre: 'Réglages' },
-  { page: 'parametres', titre: 'Paramètres' },
-];
-
-/** La page que demande l'événement « aller-a » : une page du menu, ou rien (« mise-a-jour » a son propre chemin). */
-export function pageDuMenu(cible: string): PageMenu | null {
-  return pagesDuMenu.find((p) => p.page === cible)?.page ?? null;
-}
-
-/** Une ligne du bloc « Agir sans ouvrir ». */
-export interface LigneAction {
-  action: ActionMenu;
-  titre: string;
-  /** Grisée quand elle n'a rien à faire. */
-  active: boolean;
-}
-
-/** Le bloc « Agir sans ouvrir » : annuler la génération en cours (seulement si une tourne), libérer la carte. */
-export function actionsSansOuvrir(generationEnCours: boolean): LigneAction[] {
-  return [
-    { action: 'annulerGeneration', titre: 'Annuler la génération en cours', active: generationEnCours },
-    { action: 'libererCarte', titre: 'Libérer la carte graphique', active: true },
-  ];
-}
-
-/** La couleur du point d'une ligne « État » : la même palette que la pastille de l'icône. */
-export function couleurTon(ton: Ton): string {
-  switch (ton) {
-    case 'actif':
-      return 'var(--cyan)';
-    case 'attention':
-      return 'var(--orange)';
-    case 'information':
-      return 'var(--bleu)';
-    case 'repos':
-      return '#3a4d70';
-  }
-}
-
-/** Une erreur montrée dans le bloc « État », à regarder. */
-export function ligneErreur(message: string): LigneMenu {
-  return { ton: 'attention', texte: message.charAt(0).toUpperCase() + message.slice(1) };
-}
-
-/** Une pastille de l'état en direct, en haut à droite des pages. */
-export interface Pastille {
-  nom: string;
-  detail: string;
-  ton: Ton;
-}
+// Les pastilles de l'état en direct d'Aria Studio, en haut à droite des pages (composant EtatDirect du socle).
+import type { Pastille } from 'aria-interface';
+import type { EtatMoteur, Vram } from './api';
 
 /**
- * Les pastilles de l'état en direct d'Aria Studio : ComfyUI et le LLM (llama.cpp, officiel ou PrismML). Un moteur
- * en marche est « actif », un moteur installé qui attend est « au repos » (Aria le lance au besoin), un moteur
- * absent est « à regarder ». `null` : l'état n'est pas encore lu.
+ * Les pastilles des moteurs : ComfyUI et le LLM (llama.cpp, officiel ou PrismML). Un moteur en marche est « actif », un
+ * moteur installé qui attend est « au repos » (Aria le lance au besoin), un moteur absent est « à regarder ». `null` :
+ * l'état n'est pas encore lu.
  */
 export function pastillesMoteurs(moteurs: EtatMoteur[] | null): Pastille[] {
   const pastille = (nom: string, parmi: EtatMoteur[] | undefined): Pastille => {
@@ -78,12 +23,18 @@ export function pastillesMoteurs(moteurs: EtatMoteur[] | null): Pastille[] {
 
 /** Une lecture de VRAM n'est utilisable que si les deux valeurs existent et que la carte a une mémoire. */
 function vramLisible(vram: Vram | null): vram is Vram {
-  return vram !== null && Number.isFinite(vram.utiliseeGo) && Number.isFinite(vram.totaleGo) && vram.totaleGo > 0 && vram.utiliseeGo >= 0;
+  return (
+    vram !== null &&
+    Number.isFinite(vram.utiliseeGo) &&
+    Number.isFinite(vram.totaleGo) &&
+    vram.totaleGo > 0 &&
+    vram.utiliseeGo >= 0
+  );
 }
 
 /**
- * La part de VRAM utilisée, de 0 à 1 : le fond orangé des pastilles ComfyUI et LLM, dont le bloc entier représente
- * la VRAM totale. `null` sans lecture : pas de fond, jamais une part supposée.
+ * La part de VRAM utilisée, de 0 à 1 : le fond orangé des pastilles ComfyUI et LLM, dont le bloc entier représente la
+ * VRAM totale, et la jauge de Réglages. `null` sans lecture : pas de fond, jamais une part supposée.
  */
 export function fractionVram(vram: Vram | null): number | null {
   if (!vramLisible(vram)) return null;
@@ -95,8 +46,26 @@ function enGo(valeur: number): string {
   return valeur.toFixed(1).replace('.', ',').replace(/,0$/, '');
 }
 
-/** L'info-bulle des pastilles : « 9,8 Go sur 16 Go ». `null` sans lecture. */
+/** La VRAM en clair pour la jauge de Réglages : « 9,8 Go sur 16 Go ». `null` sans lecture. */
 export function texteVram(vram: Vram | null): string | null {
   if (!vramLisible(vram)) return null;
   return `${enGo(Math.min(vram.utiliseeGo, vram.totaleGo))} Go sur ${enGo(vram.totaleGo)} Go`;
+}
+
+/** La VRAM en clair dans la pastille du haut, où la place est comptée : « 9,8 / 16 Go ». `null` sans lecture. */
+export function detailVram(vram: Vram | null): string | null {
+  if (!vramLisible(vram)) return null;
+  return `${enGo(Math.min(vram.utiliseeGo, vram.totaleGo))} / ${enGo(vram.totaleGo)} Go`;
+}
+
+/**
+ * Toutes les pastilles de l'état en direct : les moteurs, avec la VRAM de la carte en fond (le bloc entier de la
+ * pastille est la VRAM totale), puis la VRAM en clair. Sans lecture de la carte (pas de NVIDIA), ni fond ni pastille de
+ * VRAM.
+ */
+export function pastillesEtat(moteurs: EtatMoteur[] | null, vram: Vram | null): Pastille[] {
+  const remplissage = fractionVram(vram);
+  const lisible = detailVram(vram);
+  const engins = pastillesMoteurs(moteurs).map((p): Pastille => (remplissage === null ? p : { ...p, remplissage }));
+  return lisible === null ? engins : [...engins, { nom: 'VRAM', detail: lisible, ton: 'repos' }];
 }

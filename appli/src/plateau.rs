@@ -30,7 +30,6 @@ fn genre(choisi: Option<String>) -> String {
 /// Le Plateau de ce lancement : ComfyUI passe par l'orchestrateur des moteurs, et la fin de chaque commande prévient
 /// l'utilisateur si les notifications le veulent (`notifications::prevenir`).
 pub fn demarrer(emplacements: &Emplacements, moteurs: &Moteurs, poignee: Poignee) -> Arc<Plateau> {
-    let dossier = emplacements.dossier.clone();
     Arc::new(Plateau::demarrer_avec_fin(
         Contexte {
             dossier: emplacements.dossier.clone(),
@@ -40,7 +39,7 @@ pub fn demarrer(emplacements: &Emplacements, moteurs: &Moteurs, poignee: Poignee
             port_llama: PORT_LLAMA,
         },
         Arc::clone(&moteurs.orchestrateur),
-        move |commande| notifications::prevenir(&poignee, &dossier, commande),
+        move |commande| notifications::prevenir(&poignee, commande),
     ))
 }
 

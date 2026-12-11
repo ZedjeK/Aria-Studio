@@ -1,77 +1,11 @@
-// Les commandes Rust que l'interface peut appeler (appli\src\commandes.rs, demarrage_auto.rs, icone.rs, moteurs.rs,
-// plateau.rs, visibilite.rs), avec
-// leurs types. Une commande ajoutée ici doit aussi l'être dans appli\build.rs et dans la capacité de la fenêtre
-// qui l'appelle (appli\capabilities\principale.json, menu.json ou installation.json).
+// Les commandes Rust propres à Aria Studio que l'interface peut appeler (appli\src\moteurs.rs, plateau.rs,
+// telechargements.rs…), avec leurs types. Une commande ajoutée ici doit aussi l'être dans appli\build.rs et dans la
+// capacité de la fenêtre principale (appli\capabilities\principale.json). Celles du socle (identité, réglages,
+// journal, mises à jour, installation, désinstallation, icône) sont dans le paquet aria-interface.
 import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-
-export type Vitesse = 'lente' | 'normale' | 'rapide';
-
-export interface ReglagesFond {
-  actif: boolean;
-  vitesse: Vitesse;
-  minimum: number;
-  maximum: number;
-}
-
-/** Les notifications Windows de fin de rendu (`notifications.active` et `notifications.son` dans reglages.json). */
-export interface ReglagesNotifications {
-  /** Prévenir quand une image, une retouche, un clip, une séquence ou un casting se termine. */
-  active: boolean;
-  /** Avec le son de Windows ; décoché, la notification est silencieuse. */
-  son: boolean;
-}
-
-export interface Reglages {
-  fond: ReglagesFond;
-  proposerInstallation: boolean;
-  chercherMisesAJour: boolean;
-  notifications: ReglagesNotifications;
-}
-
-export interface Identite {
-  nom: string;
-  version: string;
-  promesse: string;
-  enFond: boolean;
-  installable: boolean;
-  dossier: string;
-}
-
-/** Place libre et taille du disque, en octets. */
-export interface Espace {
-  libre: number;
-  total: number;
-}
-
-export const identite = (): Promise<Identite> => invoke<Identite>('identite');
-
-/** La fenêtre principale est montée : sans ce signal, le cœur la tient pour vide au bout de 30 s. */
-export const interfaceMontee = (): Promise<void> => invoke<void>('interface_montee');
-
-/** Une erreur de l'interface, pour le journal. */
-export const erreurInterface = (message: string): Promise<void> => invoke<void>('erreur_interface', { message });
-
-export const lireReglages = (): Promise<Reglages> => invoke<Reglages>('lire_reglages');
-
-/** Renvoie les réglages vraiment enregistrés : les bornes peuvent avoir été ramenées. */
-export const enregistrerReglages = (reglages: Reglages): Promise<Reglages> =>
-  invoke<Reglages>('enregistrer_reglages', { reglages });
-
-export const mesurerDisque = (): Promise<Espace> => invoke<Espace>('mesurer_disque');
 
 /** Comment une opération s'est terminée (journal::Resultat). */
 export type Resultat = 'ok' | 'erreur' | 'partiel' | 'annule';
-
-/** Une opération du journal (journal.json), au format du socle (aria_coeur::journal::Operation). */
-export interface Operation {
-  /** Heure locale, avec ou sans décalage : « 2026-11-21T19:05:00+01:00 », ou « 2026-11-14T10:12:03 » (journal de la v2). */
-  date: string;
-  /** Le genre d'opération : « Téléchargement », « Réglages modifiés »… */
-  type: string;
-  /** Ce qui s'est passé, en une ligne ; le résultat y est en tête quand ce n'est pas « ok » (voir `lireBilan`). */
-  bilan: string;
-}
 
 /** L'état d'un moteur sur le disque (studio_coeur::moteurs::Statut). */
 export type StatutMoteur = 'absent' | 'manuel' | 'different' | 'a_jour' | 'externe';
@@ -805,7 +739,6 @@ export interface DossierConnu {
 
 /** Réglages → Emplacements : les dossiers, et le choix du dossier des modèles. */
 export interface EtatLieux {
-  portable: boolean;
   dossiers: DossierConnu[];
   modelesChoisi: string | null;
   modelesDefaut: string;
@@ -832,39 +765,6 @@ export interface TestCle {
 }
 
 export const etatEmplacements = (): Promise<EtatLieux> => invoke<EtatLieux>('etat_emplacements');
-
-/** Un dossier d'une v2 repris pour un essai portable (studio_coeur::reprise::Element). */
-export interface ElementRepris {
-  /** `modeles`, `comfyui`, `llama` ou `llama-prism`. */
-  cle: string;
-  nom: string;
-  chemin: string;
-}
-
-/** Ce qui a été repris d'une v2 installée (studio_coeur::reprise::Bilan). */
-export interface Bilan {
-  depuis: string;
-  date: string;
-  repris: ElementRepris[];
-  /** Le bandeau du premier lancement a été vu. */
-  annonce: boolean;
-  /** Les clés reprises qui valent encore (ni changées ni retirées depuis). */
-  enVigueur: string[];
-}
-
-export interface EtatReprise {
-  bilan: Bilan | null;
-  /** Une v2 installée tournait au lancement : rien n'a été repris. */
-  v2Lancee: boolean;
-}
-
-export const etatRepriseV2 = (): Promise<EtatReprise> => invoke<EtatReprise>('etat_reprise_v2');
-
-/** Le bandeau de la reprise a été vu : il ne revient plus. */
-export const repriseV2Vue = (): Promise<void> => invoke<void>('reprise_v2_vue');
-
-/** Ne plus utiliser les dossiers de la v2 (au prochain lancement) ; rend les clés retirées. */
-export const annulerRepriseV2 = (): Promise<string[]> => invoke<string[]>('annuler_reprise_v2');
 
 /** Ouvre un dossier connu dans l'Explorateur (`sous` : un sous-dossier connu des modèles). */
 export const ouvrirDossier = (cle: string, sous: string | null = null): Promise<void> =>
@@ -1123,181 +1023,6 @@ export const supprimerDossier = (nom: string, genre: GenreRushes = 'images'): Pr
 
 /** Le PNG d'une création, en octets. */
 export const imageCreation = (id: string): Promise<ArrayBuffer> => invoke<ArrayBuffer>('image_creation', { id });
-
-/** Les opérations du journal, la plus récente d'abord. */
-export const lireJournal = (): Promise<Operation[]> => invoke<Operation[]>('lire_journal');
-
-/** Quitte l'appli, icône de notification comprise. */
-export const quitter = (): Promise<void> => invoke<void>('quitter');
-
-/** Le diagnostic à coller dans un signalement de bug. Rien n'est envoyé : l'utilisateur le relit et le colle. */
-export const diagnostic = (): Promise<string> => invoke<string>('diagnostic');
-
-/** Ce que le dialogue de désinstallation dit avant de désinstaller (`desinstallation::InfosDesinstallation`). */
-export interface InfosDesinstallation {
-  nom: string;
-  /** Le dossier de données. */
-  donnees: string;
-  /** L'appli sert en arrière-plan : elle a pu s'inscrire au démarrage de Windows. */
-  enFond: boolean;
-  /** Le dossier des modèles. */
-  modeles: string;
-  /** Les modèles vivent dans le dossier de données : effacer les données les y laisse. */
-  modelesDansLesDonnees: boolean;
-  /** Les moteurs vivent dans le dossier de données : ils partent avec lui. */
-  moteursDansLesDonnees: boolean;
-  /** « Supprimer aussi mes données » est possible (le dossier est bien `<profil>\.Aria-Studio`). */
-  effacementPossible: boolean;
-  /** Pourquoi l'effacement mettrait les modèles en danger ; rien s'ils sont à l'abri. */
-  refusEffacement: string | null;
-}
-
-/** Une étape de la désinstallation et ce qu'elle a donné. */
-export interface EtapeDesinstallation {
-  etape: string;
-  reussie: boolean;
-  bilan: string;
-}
-
-/** Ce que la désinstallation a fait (`desinstallation::BilanDesinstallation`). */
-export interface BilanDesinstallation {
-  etapes: EtapeDesinstallation[];
-  donnees: string;
-  /** `programme\` ou les données seront supprimés une fois l'appli fermée : proposer de la fermer. */
-  aLaFermeture: boolean;
-  donneesEffacees: boolean;
-}
-
-export const infosDesinstallation = (): Promise<InfosDesinstallation> =>
-  invoke<InfosDesinstallation>('infos_desinstallation');
-
-/** Désinstalle ; les données restent sauf `effacerDonnees` (effacées une fois l'appli fermée). */
-export const desinstaller = (effacerDonnees: boolean): Promise<BilanDesinstallation> =>
-  invoke<BilanDesinstallation>('desinstaller', { effacerDonnees });
-
-/** Ferme l'appli après la désinstallation : la copie de fin vide `programme\` (et les données demandées). */
-export const fermerApresDesinstallation = (): Promise<void> => invoke<void>('fermer_apres_desinstallation');
-
-/** « Démarrer avec Windows », relu dans le registre à chaque appel. */
-export const lireDemarrageAuto = (): Promise<boolean> => invoke<boolean>('lire_demarrage_auto');
-
-/** Coche ou décoche « Démarrer avec Windows » ; renvoie l'état relu ensuite. */
-export const reglerDemarrageAuto = (actif: boolean): Promise<boolean> =>
-  invoke<boolean>('regler_demarrage_auto', { actif });
-
-/** Couleur du point d'une ligne « État » du menu de l'icône. */
-export type Ton = 'repos' | 'actif' | 'attention' | 'information';
-
-export interface LigneMenu {
-  ton: Ton;
-  texte: string;
-}
-
-export interface EtatMenu {
-  nom: string;
-  lignes: LigneMenu[];
-  demarrageAuto: boolean;
-  /** La version disponible : « Voir la mise à jour » n'apparaît qu'avec elle. */
-  miseAJour: string | null;
-  /** Une génération tourne : « Annuler la génération en cours » n'agit que dans ce cas. */
-  generationEnCours: boolean;
-}
-
-/** Les pages où le menu de l'icône envoie (le nom que reçoit l'événement « aller-a »). */
-export type PageMenu = 'plateau' | 'montage' | 'modeles' | 'reglages' | 'parametres';
-
-export type ActionMenu =
-  | 'ouvrir'
-  | 'annulerGeneration'
-  | 'libererCarte'
-  | { aller: PageMenu }
-  | 'miseAJour'
-  | 'quitter';
-
-export const etatMenu = (): Promise<EtatMenu> => invoke<EtatMenu>('etat_menu');
-
-/** Le menu se range, puis l'action se fait. */
-export const actionMenu = (action: ActionMenu): Promise<void> => invoke<void>('action_menu', { action });
-
-/** La fenêtre du menu prend la hauteur de son contenu. */
-export const tailleMenu = (hauteur: number): Promise<void> => invoke<void>('taille_menu', { hauteur });
-
-export interface InfosInstallation {
-  nom: string;
-  version: string;
-  /** Le dossier programme\ du dossier de données. */
-  dossier: string;
-  /** La version 3 déjà installée, remplacée puis gardée dans les sauvegardes. */
-  versionInstallee: string | null;
-  /** Une version 2 occupe le dossier d'installation : elle est gardée entière dans `dossierV2`. */
-  version2Installee: boolean;
-  dossierV2: string;
-  /** Le raccourci du Bureau qui serait créé ; null si le Bureau est introuvable. */
-  raccourci: string | null;
-  /** Un raccourci du même nom est déjà sur le Bureau : la case propose de le mettre à jour. */
-  raccourciExiste: boolean;
-  /** « Démarrer avec Windows » est coché : l'entrée visera l'exe installé. */
-  demarrageActif: boolean;
-  /** Version d'essai : « Lancer sans installer » et « Ne plus me proposer » existent. Une version publiée s'installe. */
-  essai: boolean;
-}
-
-export const infosInstallation =(): Promise<InfosInstallation> => invoke<InfosInstallation>('infos_installation');
-
-/** Installe, puis l'appli se relance depuis son dossier et ce lancement se ferme : seul un échec revient ici. */
-export const installer = (raccourci: boolean): Promise<void> => invoke<void>('installer', { raccourci });
-
-export const lancerSansInstaller = (nePlusProposer: boolean): Promise<void> =>
-  invoke<void>('lancer_sans_installer', { nePlusProposer });
-
-export interface InfosMiseAJour {
-  nom: string;
-  actuelle: string;
-  version: string;
-  /** Taille du zip, en octets. */
-  taille: number;
-}
-
-/** La mise à jour trouvée au lancement ; null s'il n'y en a pas (ou pas encore). */
-export const miseAJourDisponible = (): Promise<InfosMiseAJour | null> =>
-  invoke<InfosMiseAJour | null>('mise_a_jour_disponible');
-
-/**
- * « Vérifier maintenant » : une seule requête anonyme vers GitHub (la dernière release du dépôt de l'appli), à la
- * demande. Rend la version trouvée, ou null quand l'appli est à jour ; l'erreur dit ce qui a manqué. Rien n'est
- * téléchargé ni installé.
- */
-export const chercherMiseAJour = (): Promise<InfosMiseAJour | null> =>
-  invoke<InfosMiseAJour | null>('chercher_mise_a_jour');
-
-/**
- * « Essayer » (Paramètres › Notifications) : montre une notification Windows d'essai, avec ou sans son, même si les
- * notifications sont décochées. Rien ne passe par le réseau.
- */
-export const essayerNotification = (son: boolean): Promise<void> => invoke<void>('essayer_notification', { son });
-
-/** Ouvre la page de la release dans le navigateur. */
-export const voirNotes = (): Promise<void> => invoke<void>('voir_notes');
-
-/** Télécharge, vérifie et installe, puis l'appli se relance : seul un échec revient ici. */
-export const installerMiseAJour = (): Promise<void> => invoke<void>('installer_mise_a_jour');
-
-/**
- * La fenêtre principale est affichée : ni cachée dans l'icône ni réduite. L'état de départ du fond animé ; la suite
- * arrive par l'événement « visibilite ».
- */
-export const fenetreAffichee = (): Promise<boolean> => invoke<boolean>('fenetre_affichee');
-
-/**
- * Événements envoyés par l'appli : « etat-icone » (le menu relit son état), « aller-a » (page ou dialogue à
- * montrer : « parametres », « mise-a-jour »), « mise-a-jour » (version disponible), « visibilite » (vrai quand la
- * fenêtre principale n'est ni cachée ni réduite).
- */
-export const ecouter = <T>(
-  evenement: 'etat-icone' | 'aller-a' | 'mise-a-jour' | 'visibilite',
-  rappel: (charge: T) => void,
-): Promise<UnlistenFn> =>
-  listen<T>(evenement, (e) => rappel(e.payload));
 
 /** Le message d'une erreur renvoyée par une commande Rust (du texte) ou par le navigateur. */
 export function messageErreur(erreur: unknown): string {

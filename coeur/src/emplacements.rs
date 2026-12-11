@@ -1,10 +1,6 @@
 //! Où vivent les affaires d'Aria Studio, décidé une fois au lancement, comme en v2 (`app/emplacements.py`).
 //!
 //! - Par défaut, tout est dans `%USERPROFILE%\.Aria-Studio` : réglages, journal, `data\`, `modeles\`, `moteurs\`.
-//! - Mode portable, **versions d'essai seulement** (`3.0.0-essai.N`) : un dossier `data\` à côté de l'exe, et l'exe
-//!   n'est pas dans `.Aria-Studio` lui-même. Tout reste alors à côté de l'exe, et les moteurs vont dans `services\`
-//!   (nom de la v2). L'essai ne touche ainsi pas à une v2 installée. Une version publiée ignore ce `data\` : chaque
-//!   appli s'installe (décision 0008 du modèle).
 //! - Le dossier des modèles peut être choisi ailleurs : `emplacements.modeles` dans `reglages.json`, un chemin
 //!   complet. Un chemin relatif est ignoré.
 
@@ -14,7 +10,6 @@ use serde::Serialize;
 
 use aria_coeur::commun::{self, Commun};
 
-use crate::installation::meme_dossier;
 use crate::{Dossier, reglages};
 
 /// Ce qui se crée et se lit : séquences, rushes, voix, journaux des moteurs.
@@ -23,8 +18,6 @@ pub const DOSSIER_DATA: &str = "data";
 pub const DOSSIER_MODELES: &str = "modeles";
 /// ComfyUI portable et llama-server.
 pub const DOSSIER_MOTEURS: &str = "moteurs";
-/// Les moteurs en mode portable.
-pub const DOSSIER_MOTEURS_PORTABLE: &str = "services";
 
 const SECTION: &str = "emplacements";
 const CLE_MODELES: &str = "modeles";
@@ -32,38 +25,24 @@ const CLE_MODELES: &str = "modeles";
 /// Les dossiers de l'appli pour ce lancement.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Emplacements {
-    /// Le dossier de données : celui du profil, ou celui de l'exe en mode portable.
+    /// Le dossier de données : celui du profil.
     pub dossier: Dossier,
-    /// Vrai si tout vit à côté de l'exe.
-    pub portable: bool,
     pub data: PathBuf,
     pub modeles: PathBuf,
     pub moteurs: PathBuf,
 }
 
 impl Emplacements {
-    /// Décide des dossiers d'après la place de l'exe. `profil` est le dossier de données du profil
-    /// ([`Dossier::du_profil`]). `portable_permis` : le mode portable n'existe que pour une version d'essai
-    /// ([`crate::identite::est_essai`]) ; sinon un `data\` à côté de l'exe est ignoré et tout vit dans le profil.
-    pub fn decider(dossier_exe: &Path, profil: &Dossier, portable_permis: bool) -> Self {
-        let portable = portable_permis && est_portable(dossier_exe, profil);
-        let dossier = if portable {
-            Dossier::a(dossier_exe)
-        } else {
-            profil.clone()
-        };
+    /// Décide des dossiers de ce lancement. `profil` est le dossier de données du profil ([`Dossier::du_profil`]) :
+    /// tout y vit, sauf le dossier des modèles que l'utilisateur a choisi ailleurs.
+    pub fn decider(profil: &Dossier) -> Self {
+        let dossier = profil.clone();
         let racine = dossier.racine().to_path_buf();
-        let modeles = modeles_choisis(&dossier).unwrap_or_else(|| modeles_par_defaut(&dossier, portable));
-        let moteurs = racine.join(if portable {
-            DOSSIER_MOTEURS_PORTABLE
-        } else {
-            DOSSIER_MOTEURS
-        });
+        let modeles = modeles_choisis(&dossier).unwrap_or_else(|| modeles_par_defaut(&dossier));
         Self {
             data: racine.join(DOSSIER_DATA),
             modeles,
-            moteurs,
-            portable,
+            moteurs: racine.join(DOSSIER_MOTEURS),
             dossier,
         }
     }
@@ -82,7 +61,6 @@ pub struct DossierConnu {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EtatEmplacements {
-    pub portable: bool,
     pub dossiers: Vec<DossierConnu>,
     /// Le dossier des modèles choisi dans les réglages, s'il y en a un.
     pub modeles_choisi: Option<String>,
@@ -108,10 +86,9 @@ impl Emplacements {
         let choisi = reglages::section(&self.dossier, SECTION)
             .and_then(|s| s.get(CLE_MODELES)?.as_str().map(str::to_owned))
             .filter(|c| !c.trim().is_empty());
-        let defaut = modeles_par_defaut(&self.dossier, self.portable);
+        let defaut = modeles_par_defaut(&self.dossier);
         let prochain = modeles_choisis(&self.dossier).unwrap_or_else(|| defaut.clone());
         EtatEmplacements {
-            portable: self.portable,
             dossiers: self
                 .connus()
                 .into_iter()
@@ -197,8 +174,7 @@ impl Emplacements {
 }
 
 /// Le dossier d'un moteur pris ailleurs que dans celui d'Aria (`emplacements.comfyui`, `emplacements.llama`,
-/// `emplacements.llama-prism` de `reglages.json`) : « J'ai déjà ComfyUI », ou les moteurs d'une v2 repris pour un essai
-/// ([`crate::reprise`]). Un chemin relatif ou vide est ignoré.
+/// `emplacements.llama-prism` de `reglages.json`) : « J'ai déjà ComfyUI ». Un chemin relatif ou vide est ignoré.
 pub fn moteur_externe(dossier: &Dossier, id: &str) -> Option<PathBuf> {
     let section = reglages::section(dossier, SECTION)?;
     let texte = section.get(id)?.as_str()?.trim();
@@ -206,22 +182,16 @@ pub fn moteur_externe(dossier: &Dossier, id: &str) -> Option<PathBuf> {
     (!texte.is_empty() && chemin.is_absolute()).then_some(chemin)
 }
 
-/// Un `data\` à côté de l'exe, et l'exe ailleurs que dans le dossier du profil lui-même.
-fn est_portable(dossier_exe: &Path, profil: &Dossier) -> bool {
-    dossier_exe.join(DOSSIER_DATA).is_dir() && !meme_dossier(dossier_exe, profil.racine())
-}
-
 /// Le dossier des modèles quand l'utilisateur n'en a pas choisi (décision 0009 du modèle : les modèles de la famille
 /// vivent dans `%USERPROFILE%\.Aria\modeles`) :
 ///
-/// - en mode portable (un essai), `modeles\` à côté de l'exe : l'essai n'écrit rien chez les autres applis ;
 /// - si `<dossier de données>\modeles` contient déjà des fichiers (la v2 et les v3 d'avant les y rangent), ils restent
 ///   où ils sont : rien ne se déplace sans l'accord de l'utilisateur ;
 /// - sinon, le dossier commun `modeles\` (déplacé ou non, `ailleurs.txt`), qui n'est créé que le jour où un modèle y
 ///   est posé.
-fn modeles_par_defaut(dossier: &Dossier, portable: bool) -> PathBuf {
+fn modeles_par_defaut(dossier: &Dossier) -> PathBuf {
     let propre = dossier.racine().join(DOSSIER_MODELES);
-    if portable || contient_un_fichier(&propre) {
+    if contient_un_fichier(&propre) {
         return propre;
     }
     commun_de(dossier).map_or(propre, |commun| commun.modeles())
@@ -265,21 +235,14 @@ mod tests {
 
     struct Essai {
         _temp: tempfile::TempDir,
-        exe: PathBuf,
         profil: Dossier,
     }
 
     fn essai() -> Essai {
         let temp = tempfile::tempdir().unwrap();
-        let exe = temp.path().join("cle-usb").join("Aria-Studio");
-        fs::create_dir_all(&exe).unwrap();
         let profil = Dossier::a(temp.path().join("profil").join(".Aria-Studio"));
         fs::create_dir_all(profil.racine()).unwrap();
-        Essai {
-            _temp: temp,
-            exe,
-            profil,
-        }
+        Essai { _temp: temp, profil }
     }
 
     /// Le dossier commun de la famille, à côté de `.Aria-Studio` dans le profil de l'utilisateur.
@@ -290,8 +253,7 @@ mod tests {
     #[test]
     fn par_defaut_les_donnees_et_les_moteurs_sont_dans_le_profil() {
         let e = essai();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
-        assert!(!lieux.portable);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.dossier, e.profil);
         assert_eq!(lieux.data, e.profil.racine().join("data"));
         assert_eq!(lieux.moteurs, e.profil.racine().join("moteurs"));
@@ -300,13 +262,13 @@ mod tests {
     #[test]
     fn une_nouvelle_installation_range_les_modeles_dans_le_dossier_commun() {
         let e = essai();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, commun(&e).join("modeles"));
         // Rien n'est créé tant qu'aucun modèle n'y est posé.
         assert!(!commun(&e).exists());
         // Des dossiers vides, ceux d'un lancement d'avant, ne font pas des modèles.
         fs::create_dir_all(e.profil.racine().join("modeles").join("image").join("Krea2")).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, commun(&e).join("modeles"));
     }
 
@@ -322,12 +284,12 @@ mod tests {
             .join("modeles");
         fs::create_dir_all(&profond).unwrap();
         fs::write(profond.join("krea2.safetensors"), b"x").unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
         // Même si le dossier commun a déjà des modèles d'une autre appli : ceux de Studio ne bougent pas.
         fs::create_dir_all(commun(&e).join("modeles")).unwrap();
         fs::write(commun(&e).join("modeles").join("autre.gguf"), b"x").unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
     }
 
@@ -337,7 +299,7 @@ mod tests {
         let corbeille = e.profil.racine().join("modeles").join(".corbeille").join("llm");
         fs::create_dir_all(&corbeille).unwrap();
         fs::write(corbeille.join("vieux.gguf"), b"x").unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, e.profil.racine().join("modeles"));
     }
 
@@ -347,18 +309,8 @@ mod tests {
         let ailleurs = e._temp.path().join("disque-d").join("Aria");
         fs::create_dir_all(commun(&e)).unwrap();
         fs::write(commun(&e).join("ailleurs.txt"), ailleurs.display().to_string()).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, ailleurs.join("modeles"));
-    }
-
-    #[test]
-    fn en_mode_portable_les_modeles_ne_vont_jamais_dans_le_dossier_commun() {
-        let e = essai();
-        fs::create_dir(e.exe.join("data")).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
-        assert!(lieux.portable);
-        assert_eq!(lieux.modeles, e.exe.join("modeles"));
-        assert!(!commun(&e).exists());
     }
 
     #[test]
@@ -367,7 +319,7 @@ mod tests {
         let choisi = e._temp.path().join("mes-modeles");
         let reglages = serde_json::json!({ "emplacements": { "modeles": choisi.to_string_lossy() } });
         fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, choisi);
     }
 
@@ -391,44 +343,12 @@ mod tests {
     }
 
     #[test]
-    fn un_dossier_data_a_cote_de_l_exe_rend_portable() {
-        let e = essai();
-        fs::create_dir(e.exe.join("data")).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
-        assert!(lieux.portable);
-        assert_eq!(lieux.dossier.racine(), e.exe.as_path());
-        assert_eq!(lieux.data, e.exe.join("data"));
-        assert_eq!(lieux.modeles, e.exe.join("modeles"));
-        assert_eq!(lieux.moteurs, e.exe.join("services"));
-    }
-
-    #[test]
-    fn hors_d_une_version_d_essai_un_dossier_data_a_cote_de_l_exe_est_ignore() {
-        let e = essai();
-        fs::create_dir(e.exe.join("data")).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, false);
-        assert!(!lieux.portable);
-        assert_eq!(lieux.dossier, e.profil);
-        assert_eq!(lieux.data, e.profil.racine().join("data"));
-        assert_eq!(lieux.moteurs, e.profil.racine().join("moteurs"));
-    }
-
-    #[test]
-    fn l_exe_dans_le_dossier_du_profil_n_est_pas_portable() {
-        let e = essai();
-        fs::create_dir(e.profil.racine().join("data")).unwrap();
-        let lieux = Emplacements::decider(e.profil.racine(), &e.profil, true);
-        assert!(!lieux.portable);
-        assert_eq!(lieux.moteurs, e.profil.racine().join("moteurs"));
-    }
-
-    #[test]
     fn le_dossier_des_modeles_choisi_est_suivi() {
         let e = essai();
-        let choisi = e.exe.parent().unwrap().join("modeles-ailleurs");
+        let choisi = e.profil.racine().parent().unwrap().join("modeles-ailleurs");
         let reglages = serde_json::json!({ "emplacements": { "modeles": choisi.to_string_lossy() } });
         fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.modeles, choisi);
     }
 
@@ -438,7 +358,7 @@ mod tests {
         for valeur in ["modeles-relatifs", "", "  "] {
             let reglages = serde_json::json!({ "emplacements": { "modeles": valeur } });
             fs::write(e.profil.reglages(), reglages.to_string()).unwrap();
-            let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+            let lieux = Emplacements::decider(&e.profil);
             // Retour au dossier par défaut : le dossier commun, pour une installation sans modèles.
             assert_eq!(lieux.modeles, commun(&e).join("modeles"), "{valeur:?}");
         }
@@ -447,7 +367,7 @@ mod tests {
     #[test]
     fn reglages_montre_le_dossier_par_defaut_de_cette_installation() {
         let e = essai();
-        let neuf = Emplacements::decider(&e.exe, &e.profil, true).etat();
+        let neuf = Emplacements::decider(&e.profil).etat();
         assert_eq!(
             neuf.modeles_defaut,
             commun(&e).join("modeles").display().to_string()
@@ -457,20 +377,9 @@ mod tests {
         let ancien = e.profil.racine().join("modeles");
         fs::create_dir_all(&ancien).unwrap();
         fs::write(ancien.join("m.safetensors"), b"x").unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
+        let lieux = Emplacements::decider(&e.profil);
         assert_eq!(lieux.etat().modeles_defaut, ancien.display().to_string());
         assert_eq!(lieux.modeles, ancien);
-    }
-
-    #[test]
-    fn en_mode_portable_les_reglages_lus_sont_ceux_d_a_cote_de_l_exe() {
-        let e = essai();
-        fs::create_dir(e.exe.join("data")).unwrap();
-        let choisi = e.exe.join("mes-modeles");
-        let reglages = serde_json::json!({ "emplacements": { "modeles": choisi.to_string_lossy() } });
-        fs::write(e.exe.join("reglages.json"), reglages.to_string()).unwrap();
-        let lieux = Emplacements::decider(&e.exe, &e.profil, true);
-        assert_eq!(lieux.modeles, choisi);
     }
 }
 
@@ -486,9 +395,8 @@ mod tests_reglages {
         fs::create_dir_all(&exe).unwrap();
         let profil = Dossier::a(temp.path().join("profil"));
         fs::create_dir_all(profil.racine()).unwrap();
-        let lieux = Emplacements::decider(&exe, &profil, true);
+        let lieux = Emplacements::decider(&profil);
         let e = lieux.etat();
-        assert!(!e.portable);
         assert_eq!(e.dossiers.len(), 4);
         assert_eq!(e.dossiers[1].nom, "Données");
         assert!(!e.redemarrage);
@@ -524,7 +432,7 @@ mod tests_reglages {
         assert_eq!(e.modeles_prochain, ailleurs.display().to_string());
         assert!(ailleurs.is_dir() && !ailleurs.join(".aria-ecriture").exists());
         // Le lancement suivant le prend.
-        assert_eq!(Emplacements::decider(&exe, &profil, true).modeles, ailleurs);
+        assert_eq!(Emplacements::decider(&profil).modeles, ailleurs);
         let e = lieux.choisir_modeles(None).unwrap();
         assert!(!e.redemarrage && e.modeles_choisi.is_none());
     }
@@ -535,7 +443,7 @@ mod tests_reglages {
         let exe = temp.path().join("exe");
         fs::create_dir_all(&exe).unwrap();
         let profil = Dossier::a(temp.path().join("profil"));
-        let lieux = Emplacements::decider(&exe, &profil, true);
+        let lieux = Emplacements::decider(&profil);
         assert_eq!(lieux.a_ouvrir("data", None).unwrap(), lieux.data);
         assert!(lieux.data.is_dir());
         assert!(lieux.a_ouvrir("C:\\Windows", None).is_err());
