@@ -125,7 +125,7 @@ fn texte_en_cours(commande: &Commande) -> String {
 }
 
 /// Ce que fait la file du Plateau : la commande en cours (avec son avancement) et celles qui attendent.
-fn texte_file(commandes: &[Commande]) -> Option<String> {
+pub(crate) fn texte_file(commandes: &[Commande]) -> Option<String> {
     let en_attente = commandes
         .iter()
         .filter(|c| c.etat == EtatCommande::Attente)

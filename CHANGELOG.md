@@ -44,6 +44,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Relancer l'exe n'ouvre plus un nouvel onglet : il ramène la fenêtre.
 - Le fond animé s'arrête quand la fenêtre est réduite ou rangée dans l'icône près de l'horloge, et reprend quand elle revient ; affiché, il dessine 30 images par seconde au plus.
 - Désinstaller avec « Supprimer aussi mes données » n'efface plus les modèles : ils restent où ils sont.
+- Une mise à jour ne s'installe plus pendant un rendu, une écriture du LLM ou l'installation d'un moteur : Aria dit ce qui est en cours, et rien n'est perdu.
 
 ### Sécurité
 

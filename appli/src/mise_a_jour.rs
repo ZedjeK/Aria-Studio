@@ -1,21 +1,26 @@
 //! Mise à jour intégrée, côté appli : une requête vers GitHub au lancement (si le réglage le permet) ou quand
 //! l'utilisateur clique « Vérifier maintenant », la pastille bleue, le bandeau et « Voir la mise à jour » quand
 //! une version plus récente existe, puis le dialogue de la fenêtre de l'appli (`dialogues/MiseAJour.svelte`),
-//! qui télécharge, vérifie et installe seulement sur demande.
+//! qui télécharge, vérifie et installe seulement sur demande, et jamais pendant un rendu.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
 use studio_coeur::mises_a_jour::{self, MiseAJour, Recherche};
+use studio_coeur::plateau::{Plateau, Suspension};
 use studio_coeur::{Dossier, Reglages, identite, journal};
 use tauri::{AppHandle, Emitter, Manager, State};
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
+use crate::moteurs::Moteurs;
 use crate::{Etat, FENETRE, icone, installation};
+
+/// Ce que dit le Plateau à qui commande un rendu pendant l'installation (l'interface, ou Claude par le MCP).
+const MISE_A_JOUR_EN_COURS: &str = "Aria se met à jour et va redémarrer : réessaie dans un instant";
 
 /// La mise à jour trouvée au lancement, s'il y en a une.
 #[derive(Default)]
@@ -169,8 +174,54 @@ pub fn voir_notes(disponible: State<'_, Disponible>) -> Result<(), String> {
         .map_err(|e| format!("le navigateur n'a pas pu être ouvert : {e}"))
 }
 
+/// Ce que le dialogue montre quand Aria travaille (le même début que dans le socle, `empecher_mise_a_jour`).
+fn impossible(raison: &str) -> String {
+    format!(
+        "mise à jour impossible pour l'instant : {raison}. Attends que ce soit fini, ou annule, puis réessaie."
+    )
+}
+
+/// Aria peut-elle se mettre à jour maintenant ? Un rendu, une écriture du LLM ou l'installation d'un moteur
+/// seraient perdus. Un téléchargement de modèle garde ce qu'il a reçu (`.part`) et reprend quand on le relance.
+fn libre(app: &AppHandle) -> Result<(), String> {
+    match app.state::<Arc<Plateau>>().occupation() {
+        Some(travail) => Err(impossible(&travail)),
+        None => moteurs_libres(app),
+    }
+}
+
+fn moteurs_libres(app: &AppHandle) -> Result<(), String> {
+    let moteurs = app.state::<Moteurs>();
+    if let Some(nom) = moteurs.installation_en_cours() {
+        return Err(impossible(&format!("installation de {nom} en cours")));
+    }
+    if moteurs.au_travail() {
+        return Err(impossible("le LLM ou un moteur travaille"));
+    }
+    Ok(())
+}
+
+/// Juste avant de remplacer l'exe (un rendu a pu commencer pendant le téléchargement) : ferme la file du Plateau,
+/// puis vérifie les moteurs. La file rouvre si la mise à jour échoue.
+fn reserver(app: &AppHandle) -> Result<Suspension, String> {
+    let suspension = app
+        .state::<Arc<Plateau>>()
+        .suspendre(MISE_A_JOUR_EN_COURS)
+        .map_err(|travail| impossible(&travail))?;
+    moteurs_libres(app)?;
+    Ok(suspension)
+}
+
+/// Refusée après le téléchargement, la mise à jour ne garde pas le zip : il sera téléchargé de nouveau.
+fn reserver_ou_jeter<R>(zip: &Path, reserver: impl FnOnce() -> Result<R, String>) -> Result<R, String> {
+    reserver().inspect_err(|_| {
+        let _ = std::fs::remove_file(zip);
+    })
+}
+
 /// Télécharge, vérifie et installe la mise à jour là où tourne l'exe, puis relance l'appli. À la moindre erreur,
-/// rien n'a changé et le message dit pourquoi.
+/// rien n'a changé et le message dit pourquoi. Refusée pendant un rendu : avant le téléchargement, et de nouveau
+/// juste avant l'installation.
 #[tauri::command]
 pub async fn installer_mise_a_jour(app: AppHandle) -> Result<(), String> {
     let maj = app
@@ -179,13 +230,27 @@ pub async fn installer_mise_a_jour(app: AppHandle) -> Result<(), String> {
         .ok_or_else(|| "aucune mise à jour connue".to_owned())?;
     let dossier = app.state::<Etat>().dossier.clone();
     let exe = std::env::current_exe().map_err(|e| format!("l'exe de l'appli est introuvable : {e}"))?;
-    let installe = tauri::async_runtime::spawn_blocking(move || installer(&maj, &dossier, &exe))
-        .await
-        .map_err(|e| format!("mise à jour interrompue : {e}"))??;
-    installation::relancer(&app, &installe)
+    let appli = app.clone();
+    let (installe, suspension) = tauri::async_runtime::spawn_blocking(move || {
+        installer(&maj, &dossier, &exe, || libre(&appli), || reserver(&appli))
+    })
+    .await
+    .map_err(|e| format!("mise à jour interrompue : {e}"))??;
+    installation::relancer(&app, &installe)?;
+    // L'appli s'arrête : plus aucun rendu ne doit partir d'ici là.
+    suspension.garder();
+    Ok(())
 }
 
-fn installer(maj: &MiseAJour, dossier: &Dossier, exe: &std::path::Path) -> Result<PathBuf, String> {
+/// `libre` : l'appli peut-elle se mettre à jour ? `reserver` : pareil, et elle le reste tant que sa réponse vit.
+fn installer<R>(
+    maj: &MiseAJour,
+    dossier: &Dossier,
+    exe: &Path,
+    libre: impl FnOnce() -> Result<(), String>,
+    reserver: impl FnOnce() -> Result<R, String>,
+) -> Result<(PathBuf, R), String> {
+    libre()?;
     if !maj
         .paquet
         .adresse
@@ -209,6 +274,7 @@ fn installer(maj: &MiseAJour, dossier: &Dossier, exe: &std::path::Path) -> Resul
         &zip,
     )
     .map_err(|e| format!("téléchargement refusé : {e}"))?;
+    let reservee = reserver_ou_jeter(&zip, reserver)?;
     let versions = dossier
         .sauvegardes()
         .join(studio_coeur::installation::DOSSIER_VERSIONS);
@@ -224,5 +290,50 @@ fn installer(maj: &MiseAJour, dossier: &Dossier, exe: &std::path::Path) -> Resul
         journal::Resultat::Ok,
         Some("l'ancienne version est gardée dans les sauvegardes"),
     );
-    Ok(installe)
+    Ok((installe, reservee))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use studio_coeur::mises_a_jour::Paquet;
+
+    #[test]
+    fn une_appli_occupee_refuse_avant_de_telecharger() {
+        let maj = MiseAJour {
+            version: (3, 1, 0),
+            page: String::new(),
+            paquet: Paquet {
+                nom: "Aria-Studio.zip".to_owned(),
+                // Jamais appelée : l'adresse n'est pas celle d'une release.
+                adresse: "https://exemple.invalid/Aria-Studio.zip".to_owned(),
+                taille: 1,
+                sha256: String::new(),
+            },
+        };
+        let dossier = Dossier::a(std::env::temp_dir().join("aria-studio-jamais-cree"));
+        let resultat = installer(
+            &maj,
+            &dossier,
+            Path::new(r"C:\Aria\Aria-Studio.exe"),
+            || Err(impossible("création en cours (43 %)")),
+            || -> Result<(), String> { panic!("rien ne se réserve") },
+        );
+        let erreur = resultat.unwrap_err();
+        assert!(
+            erreur.starts_with("mise à jour impossible pour l'instant : création en cours (43 %)"),
+            "{erreur}"
+        );
+        assert!(!dossier.racine().exists());
+    }
+
+    #[test]
+    fn refusee_apres_le_telechargement_elle_jette_le_zip() {
+        let zip = std::env::temp_dir().join(format!("aria-studio-maj-{}.zip", std::process::id()));
+        std::fs::write(&zip, b"zip").expect("zip de test");
+        assert_eq!(reserver_ou_jeter(&zip, || Ok(1)), Ok(1));
+        assert!(zip.is_file());
+        assert!(reserver_ou_jeter(&zip, || Err::<(), _>("occupée".to_owned())).is_err());
+        assert!(!zip.exists());
+    }
 }

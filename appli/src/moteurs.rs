@@ -5,8 +5,8 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, TryLockError};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use studio_coeur::carte::{self, Carte, Vram};
@@ -121,12 +121,33 @@ impl Moteurs {
         tache.as_ref().filter(|t| !t.fini).map(|t| t.nom.clone())
     }
 
+    /// Un moteur travaille-t-il : le LLM écrit, un rendu, une mise en place ? Leur verrou est tenu tout du long. Un
+    /// verrou pris un instant (une lecture d'état) ne compte pas : il est redemandé pendant une seconde.
+    pub fn au_travail(&self) -> bool {
+        verrou_tenu(&self.orchestrateur, Duration::from_secs(1))
+    }
+
     /// Rend la carte graphique (voir [`liberer_carte`]), pour le menu de l'icône.
     ///
     /// # Errors
     /// Les moteurs ne se sont pas libérés.
     pub fn liberer(&self) -> Result<(), String> {
         liberer_la_carte(&self.orchestrateur, &self.dossier)
+    }
+}
+
+/// Ce verrou reste-t-il pris pendant tout ce délai ?
+fn verrou_tenu<T>(verrou: &Mutex<T>, delai: Duration) -> bool {
+    let fin = Instant::now() + delai;
+    loop {
+        match verrou.try_lock() {
+            Err(TryLockError::WouldBlock) if Instant::now() < fin => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(TryLockError::WouldBlock) => return true,
+            // Libre, ou laissé par un fil qui a paniqué : plus personne ne travaille.
+            Ok(_) | Err(TryLockError::Poisoned(_)) => return false,
+        }
     }
 }
 
@@ -580,5 +601,22 @@ pub fn reprendre(moteurs: &Moteurs) {
 pub fn arreter(moteurs: &Moteurs) {
     if let Ok(mut orchestrateur) = moteurs.orchestrateur.lock() {
         orchestrateur.arreter();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_verrou_tenu_se_voit_et_un_verrou_pris_un_instant_ne_compte_pas() {
+        let verrou = Arc::new(Mutex::new(()));
+        assert!(!verrou_tenu(&verrou, Duration::ZERO));
+        let garde = verrou.lock().unwrap();
+        assert!(verrou_tenu(&verrou, Duration::from_millis(100)));
+        let copie = Arc::clone(&verrou);
+        let attente = std::thread::spawn(move || verrou_tenu(&copie, Duration::from_secs(20)));
+        drop(garde);
+        assert!(!attente.join().unwrap());
     }
 }
