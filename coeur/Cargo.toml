@@ -11,7 +11,7 @@ publish.workspace = true
 # Le socle partagé du dépôt modèle (décision 0007), épinglé par tag : `donnees`, `secrets` et `Erreur` en viennent déjà,
 # les autres modules du contrat les rejoignent un par un. Sans sa fonction `fenetre` : pas de Tauri dans le cœur.
 # `moteur` : le registre commun (qui utilise quel modèle), seulement lu et complété ; ni moteur partagé ni mise à jour.
-aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.7.0", features = ["moteur"] }
+aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.9.0", features = ["moteur"] }
 chrono ={ version = "0.4.45", default-features = false, features = ["clock", "std"] }
 # La clé de llama-server, tirée à chaque lancement (déjà dans l'arbre par Tauri : aucune crate de plus).
 getrandom = "0.4.3"

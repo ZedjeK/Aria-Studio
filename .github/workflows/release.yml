@@ -66,14 +66,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          # Une release ne restaure aucun cache : il pourrait avoir été empoisonné par une autre exécution.
+          package-manager-cache: false
 
       - name: Rust (la version de rust-toolchain.toml)
         run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          # Seule main enregistre le cache ; les PR et les tags le lisent sans pouvoir le remplacer.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Le tag est celui de la version
         if: github.event_name == 'push'
