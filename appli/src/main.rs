@@ -23,6 +23,7 @@ mod pont_v2;
 mod reglages_fins;
 mod scenario;
 mod securite;
+mod surveillance;
 mod telechargements;
 mod visibilite;
 mod vision;
@@ -189,6 +190,8 @@ fn lancer() -> Result<(), String> {
         mcp::relayer(&dossier);
         return Ok(());
     }
+    // À partir d'ici, une panique est notée au journal et dite, une fois le journal converti.
+    surveillance::noter_les_plantages(dossier.clone());
     // Lancé à l'ouverture de session : l'icône seule, la fenêtre reste rangée jusqu'à ce qu'on l'ouvre.
     let silencieux = identite::EN_FOND && demarrage::est_silencieux(&arguments);
     // `--quitter` : l'instance unique transmet la demande à l'appli ouverte ; sans elle, ce lancement s'arrête dans
@@ -384,6 +387,8 @@ fn lancer() -> Result<(), String> {
             plateau::source_casting_depuis_rush,
             plateau::lancer_casting,
             visibilite::fenetre_affichee,
+            surveillance::interface_montee,
+            surveillance::erreur_interface,
         ])
         .setup(move |app| {
             // Ce lancement est la seule instance : il n'y a rien à fermer.
@@ -506,7 +511,7 @@ fn demarrer_instance(app: &AppHandle, lancement: Lancement) -> Result<(), String
         // Studio ne déclare pas encore les restes de la v2 (`Appli::ancienne_version` du socle).
         ancienne: None,
         garder_a_l_effacement: desinstallation::GARDES,
-        // Studio monte sa propre fenêtre : la surveillance de la fenêtre vide du socle ne tourne pas chez lui.
+        // Studio monte sa propre fenêtre : sa surveillance (`surveillance.rs`) se sert de ces deux champs.
         interface_montee: AtomicBool::new(false),
         erreurs_interface: AtomicU32::new(0),
     });
@@ -548,6 +553,7 @@ pub fn ouvrir_principale(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         .background_color(Color(3, 8, 18, 255))
         .data_directory(cache_webview.clone())
         .build()?;
+    surveillance::surveiller(app);
     // Réduite ou rendue à sa taille, Windows envoie `Resized` : l'interface met son fond en pause ou le relance.
     let poignee = app.clone();
     fenetre.on_window_event(move |evenement| {

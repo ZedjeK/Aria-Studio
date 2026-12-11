@@ -8,9 +8,11 @@
   import {
     ecouter,
     enregistrerReglages,
+    erreurInterface,
     etatAssistant,
     etatRepriseV2,
     identite as lireIdentite,
+    interfaceMontee,
     lireMoteurs,
     lireReglages,
     lireVram,
@@ -33,6 +35,7 @@
   import { pageDuMenu, pastillesMoteurs, type Pastille } from './lib/menu';
   import { texteBandeau } from './lib/reprise';
   import type { VersPage } from './lib/rushes';
+  import { suivreErreurs } from './lib/surveillance';
   import Bandeau from './lib/composants/Bandeau.svelte';
   import BarreTitre from './lib/composants/BarreTitre.svelte';
   import Bouton from './lib/composants/Bouton.svelte';
@@ -164,6 +167,9 @@
   }
 
   onMount(() => {
+    // La fenêtre est là, et ses erreurs vont ensuite au journal. Une note ratée n'en fait pas une autre.
+    void interfaceMontee().catch(() => {});
+    const arretErreurs = suivreErreurs(window, (message) => void erreurInterface(message).catch(() => {}));
     void (async () => {
       try {
         [identite, reglages] = await Promise.all([lireIdentite(), lireReglages()]);
@@ -191,6 +197,7 @@
     });
     return () => {
       clearInterval(minuteurMoteurs);
+      arretErreurs();
       void arretAllerA.then((f) => f());
       void arretMiseAJour.then((f) => f());
     };

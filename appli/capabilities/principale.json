@@ -145,6 +145,8 @@
     "allow-source-casting-depuis-rush",
     "allow-lancer-casting",
     "allow-fenetre-affichee",
+    "allow-interface-montee",
+    "allow-erreur-interface",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",
