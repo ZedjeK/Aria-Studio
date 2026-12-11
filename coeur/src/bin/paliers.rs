@@ -9,7 +9,7 @@
 //! `--ecrire` se lance depuis la racine du dépôt : il réécrit `workflows/<id>/fiche.yaml` et `catalogue/llm.yaml`
 //! d'après `data\bancs\paliers\<dossier>\resultats.json` (le dernier banc si aucun dossier n'est donné).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use studio_coeur::comfy::{self, DOSSIER_TRAVAIL};
@@ -26,15 +26,7 @@ const PORT_LLAMA: u16 = 8095;
 fn emplacements() -> Result<Emplacements, String> {
     studio_coeur::identite::declarer_au_socle()?;
     let profil = Dossier::du_profil().map_err(|e| e.to_string())?;
-    let dossier_exe = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| profil.racine().to_path_buf());
-    Ok(Emplacements::decider(
-        &dossier_exe,
-        &profil,
-        studio_coeur::identite::est_essai(),
-    ))
+    Ok(Emplacements::decider(&profil))
 }
 
 /// Le ComfyUI d'Aria : celui de « J'ai déjà ComfyUI », sinon le portable des moteurs.

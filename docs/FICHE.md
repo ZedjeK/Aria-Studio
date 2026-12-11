@@ -12,13 +12,13 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 | Topics GitHub | `comfyui` `llama-cpp` `image-generation` `video-generation` `text-to-image` `local-ai` `offline` |
 | Capture du README | Pas encore faite (`docs/capture.png`) : à prendre avant la 3.0.0, la page Plateau avec des créations de démonstration, sans chemin ni nom de profil. |
 | Élément orange du logo | Le clap de cinéma (`docs/logo.svg`, source unique : son commentaire d'en-tête ; `docs/logo.png` et `interface/src/lib/logo.svg` en sont tirés). L'icône Windows `appli/icons/icon.ico` est encore celle de la famille : `tools/icone.ps1` n'a pas tourné (voir les écarts). |
-| Fond animé | Une grille de points que des gouttes, des cercles qui grandissent, allument au hasard en cyan, en bleu et en orange ; leur place, leur départ, leur taille et leur couleur sont tirés au hasard à chaque passage. Un passage dure 14 s (lente), 7 s (normale) ou 3,5 s (rapide) ; 2 à 5 gouttes par défaut, de 1 à 12 ; vitesse normale ; actif d'office. Zone des pages seulement, jamais sous le menu ; en pause quand la fenêtre est réduite ou rangée dans l'icône (signal de `appli/src/visibilite.rs`, que WebView2 ne donne pas à la page), 30 images par seconde au plus, coupé si Windows demande moins d'animations. Réglages : Paramètres → Fond animé, gardés dans `reglages.json`, section `fond` (`actif`, `vitesse`, `minimum`, `maximum`). C'est le motif propre à Studio, qui remplace celui par défaut du modèle (`interface/src/lib/composants/FondGouttes.svelte`, calcul dans `interface/src/lib/gouttes.ts`, règles communes dans `interface/src/lib/fond.ts`, réglages dans `coeur/src/reglages.rs`). |
+| Fond animé | Le motif par défaut du modèle : des points qui traversent la zone des pages, avec les règles et les réglages du socle (actif d'office, vitesse normale, 2 à 5 éléments par passage par défaut, de 1 à 12). Zone des pages seulement, jamais sous le menu ; en pause quand la fenêtre est réduite ou rangée dans l'icône (signal du socle, que WebView2 ne donne pas à la page), coupé si Windows demande moins d'animations. Réglages : Paramètres → Fond animé, gardés dans `reglages.json`, section `fond` (`actif`, `vitesse`, `minimum`, `maximum`). Studio n'a plus de motif à lui : la grille de points allumée par des gouttes des versions d'essai est retirée (voir les écarts). |
 | Stack | Rust 1.100.0, édition 2024 (`rust-toolchain.toml`, `Cargo.toml`) ; fenêtre Tauri 2.13 sur WebView2 ; interface Svelte 5.60, TypeScript 6, Vite 8 (`interface/package.json`) ; HTTPS par `ureq` avec les certificats de Windows (`appli/Cargo.toml`), WebSocket par `tungstenite` (`coeur/Cargo.toml`) ; YAML par `serde-saphyr`. Moteurs téléchargés : ComfyUI portable v0.42.1, llama.cpp b11734 et le fork PrismML (`catalogue/moteurs.yaml`). Un seul exe, rien à extraire au lancement (`build.ps1`). |
 | Droits administrateur | Non. Aucune élévation dans le code ni dans le build : `appli/build.rs` et `appli/Cargo.toml` ne demandent aucun niveau d'exécution (recherche de `requireAdministrator` sans résultat) ; le manifeste Windows que Tauri ajoute à l'exe n'a pas été relu : non vérifié. |
-| Démarrage automatique | Désactivé par défaut. « Démarrer avec Windows » (menu de l'icône, ou Paramètres → Démarrage) écrit la valeur « Aria Studio » sous la clé `Run` de l'utilisateur (`HKCU`), vers l'exe en cours, avec `--silencieux` : l'icône seule, sans fenêtre. L'état est relu dans le registre à chaque affichage, une désactivation faite dans Windows est respectée ; après une installation, la valeur vise l'exe installé. Ni tâche planifiée, ni service (`coeur/src/demarrage.rs`, `appli/src/demarrage_auto.rs`, `interface/src/MenuIcone.svelte`). |
-| Installation par l'exe | Oui. Lancé depuis un zip décompressé (avec son `fichiers.txt` à côté), l'exe propose « Installer » (et, dans une version d'essai seulement, « Lancer sans installer ») : installer copie ce que liste `fichiers.txt` (l'exe, `LICENCES-TIERS.txt`, `BUILDINFO.txt`) dans `%USERPROFILE%\.Aria-Studio\programme`, sans la marque « téléchargé depuis Internet », garde la version 3 d'avant dans `sauvegardes\versions\` (une v2 installée est gardée entière dans `programme.precedent\`), puis relance depuis là. Pas de proposition depuis `programme\`. Dans une version d'essai (`X.Y.Z-essai.N`) seulement, pas non plus de proposition avec `--portable`, avec un dossier `data\` à côté de l'exe, ni après « Ne plus me proposer » (`installation.proposee` dans `reglages.json`, réactivable dans Paramètres → Installation) ; une version publiée propose toujours, et fermer la fenêtre ferme l'appli (`identite::est_essai`). Lancé depuis l'aperçu du zip de l'Explorateur (l'exe seul, sans `fichiers.txt`) ou depuis un zip décompressé à moitié, il dit de décompresser d'abord et s'arrête, sans rien installer (`installation::lancement` du socle, `appli/src/erreur_fatale.rs`). Le raccourci du Bureau est une case décochée d'office (`coeur/src/installation.rs`, `appli/src/installation.rs`, `interface/src/Installation.svelte`). |
+| Démarrage automatique | Désactivé par défaut. « Démarrer avec Windows » (menu de l'icône, ou Paramètres → Démarrage) écrit la valeur « Aria Studio » sous la clé `Run` de l'utilisateur (`HKCU`), vers l'exe en cours, avec `--silencieux` : l'icône seule, sans fenêtre. L'état est relu dans le registre à chaque affichage, une désactivation faite dans Windows est respectée ; après une installation, la valeur vise l'exe installé. Ni tâche planifiée, ni service (module `demarrage_auto` du socle `aria-coeur`, menu de l'icône du socle). |
+| Installation par l'exe | Oui, celle du socle (décision 0008). Lancé depuis un zip décompressé (avec son `fichiers.txt` à côté), l'exe propose « Installer » : installer copie ce que liste `fichiers.txt` (l'exe, `LICENCES-TIERS.txt`, `BUILDINFO.txt`) dans `%USERPROFILE%\.Aria-Studio\programme`, sans la marque « téléchargé depuis Internet », garde la version d'avant dans `sauvegardes\versions\` (une v2 installée est gardée entière dans `programme.precedent\`), puis relance depuis là. Pas de proposition depuis `programme\` ; refuser la proposition ferme l'appli, sans rien installer. Lancé depuis l'aperçu du zip de l'Explorateur (l'exe seul, sans `fichiers.txt`) ou depuis un zip décompressé à moitié, il dit de décompresser d'abord et s'arrête (`aria_coeur::installation::lancement`, `aria_coeur::fenetre`). Le raccourci du Bureau est une case décochée d'office. Plus de « Lancer sans installer » ni de mode portable : voir les écarts. |
 | Port local | Aucun port pour l'interface : la fenêtre parle à l'exe par le canal interne de Tauri, pas par HTTP (`appli/tauri.conf.json` : la CSP est `default-src 'self' ipc:`, sans `connect-src`). ComfyUI sur `127.0.0.1:8195` et llama-server sur `127.0.0.1:8095` (`coeur/src/comfy.rs`, `coeur/src/llama.rs`), sans `--enable-cors-header`. Le canal du MCP écoute sur `127.0.0.1`, sur un port choisi par Windows à chaque lancement (`coeur/src/mcp.rs`). `docs/PORTS.md` du dépôt modèle liste 8095 et 8195 pour Aria Studio, qui concordent, mais aussi 8075, que la v3 n'écoute plus : à retirer là-bas. |
-| Données de l'utilisateur | `%USERPROFILE%\.Aria-Studio` : `reglages.json` (tous les réglages et choix, au format du socle : ceux de Studio sous la clé `appli` ; le `reglages.json` d'une v2 est converti une seule fois au lancement, après copie dans `sauvegardes\reglages-avant-socle-….json`), `journal.json` (les 500 dernières opérations, au format du socle ; le journal d'une v2 est converti une seule fois au lancement, après copie dans `sauvegardes\journal-avant-socle-….json`), `sauvegardes\` (une copie de `reglages.json` avant chaque changement, les 20 dernières ; `versions\` : la version d'avant du programme), `cache\` (ce qui se recalcule, le cache de WebView2, `cache\comfyui\`, `cache\session.json` du MCP, `cache\mise-a-jour\`), `secrets\`, `data\` (rushes, clips, séquences, voix, personnages, castings, journaux des moteurs), `modeles\`, `moteurs\`, `programme\`. Mode portable, dans une version d'essai seulement : si `data\` existe à côté de l'exe (et que l'exe n'est pas dans `.Aria-Studio`), tout vit à côté de l'exe et les moteurs vont dans `services\` (module `donnees` du socle `aria-coeur`, `coeur/src/emplacements.rs`). |
+| Données de l'utilisateur | `%USERPROFILE%\.Aria-Studio` : `reglages.json` (tous les réglages et choix, au format du socle : ceux de Studio sous la clé `appli` ; le `reglages.json` d'une v2 est converti une seule fois au lancement, après copie dans `sauvegardes\reglages-avant-socle-….json`), `journal.json` (les 500 dernières opérations, au format du socle ; le journal d'une v2 est converti une seule fois au lancement, après copie dans `sauvegardes\journal-avant-socle-….json`), `sauvegardes\` (une copie de `reglages.json` avant chaque changement, les 20 dernières ; `versions\` : la version d'avant du programme), `cache\` (ce qui se recalcule, le cache de WebView2, `cache\comfyui\`, `cache\session.json` du MCP, `cache\mise-a-jour\`), `secrets\`, `data\` (rushes, clips, séquences, voix, personnages, castings, journaux des moteurs), `modeles\`, `moteurs\`, `programme\`. (module `donnees` du socle `aria-coeur`, `coeur/src/emplacements.rs`). |
 | Données secrètes | Les clés Civitai et Hugging Face, saisies dans Réglages → Emplacements et clés. Chiffrées par DPAPI pour le compte de l'utilisateur (avec le nom de l'exe comme entropie), un fichier `.dpapi` par secret dans `secrets\` ; jamais en clair dans `reglages.json`, le journal ni les sauvegardes, jamais renvoyées à l'interface (qui ne reçoit que l'origine de la clé) ni au LLM (`aucun_secret_ne_part`). Les clés de la v2 (Gestionnaire d'identification Windows, cibles `Aria-Studio/civitai` et `Aria-Studio/huggingface`) sont recopiées dans `secrets\` au lancement, sans rien retirer du coffre Windows. Repli : variables `CIVITAI_TOKEN` et `HF_TOKEN`. La protection ne joue pas contre un programme lancé sous le même compte Windows (module `secrets` du socle `aria-coeur`, `coeur/src/cles.rs`, `coeur/src/expliquer.rs`). |
 | Écritures hors du dossier de données | Voir la liste ci-dessous. |
 | Connexions sortantes | Voir la liste ci-dessous. |
@@ -28,46 +28,49 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 ## Écritures hors du dossier de données
 
 - **Registre Windows** : la valeur « Aria Studio » de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, seulement si
-  « Démarrer avec Windows » est coché (décoché d'office) ; décocher la retire (`coeur/src/demarrage.rs`). « Désinstaller »
+  « Démarrer avec Windows » est coché (décoché d'office) ; décocher la retire (module `demarrage_auto` du socle). « Désinstaller »
   la retire aussi, avec sa trace `StartupApproved`, mais seulement si elle lance cette appli : l'entrée d'une v2
-  installée à côté reste (`appli/src/desinstallation.rs`).
+  installée à côté reste (module `desinstallation` du socle).
+- **Inscription des notifications** : `HKCU\Software\Classes\AppUserModelId\Aria.Studio` (le nom « Aria Studio » et
+  l'icône), écrite à la première notification, retirée par « Désinstaller » (`aria_coeur::fenetre::notifications`).
 - **Raccourci du Bureau** : « Aria Studio.lnk », seulement si la case est cochée à l'installation (décochée d'office).
   Bureau de l'utilisateur seulement, vers `programme\Aria-Studio.exe` ; un raccourci déjà là n'est mis à jour que si la case
-  « Mettre à jour le raccourci du Bureau » est cochée (`appli/src/installation.rs`).
+  « Mettre à jour le raccourci du Bureau » est cochée (module `installation` du socle).
 - **Désinstallation** (Paramètres → Désinstallation) : elle retire le démarrage, le raccourci du Bureau s'il pointe vers
   l'appli, puis `programme\` (tout de suite si l'exe en cours n'en vient pas, sinon par une copie de l'exe rangée dans
   `cache\desinstallation\`, lancée avec `--finir-desinstallation <pid>`, qui attend la fermeture de l'appli ; code de la
   copie : `aria_coeur::fenetre::desinstallation::finir`). Les données restent ; avec la case « Supprimer aussi mes
   données » (décochée d'office), la copie efface `%USERPROFILE%\.Aria-Studio` (moteurs compris s'ils y sont),
   seulement si le dossier porte bien ce nom dans le profil. Les modèles restent toujours : `modeles\`, et un dossier
-  choisi à côté ; s'ils sont mêlés au reste des données, l'effacement est refusé (`coeur/src/modeles_gardes.rs`). Le
+  choisi à côté ; s'ils sont mêlés au reste des données, l'effacement est refusé (`coeur/src/modeles_gardes.rs`,
+  `appli/src/gardes.rs`, par `Appli::garder_a_l_effacement` et `garder_selon` du socle). Le
   dossier des modèles choisi ailleurs n'est jamais touché. `programme.precedent\` (la v2 gardée) n'est jamais supprimé à
   part : le bilan le signale.
-- **Diagnostic** (Paramètres → Diagnostic) : un texte copié dans le presse-papiers, jamais envoyé. Il reprend le diagnostic
-  du socle sauf le contenu des réglages de Studio (mots du filtre de sécurité, phrases témoins, favoris, chemins),
-  réduits au nom de leurs sections (`coeur/src/diagnostic.rs`). Le journal y est tel quel, titres de séquences compris :
+- **Diagnostic** (Journal → Exporter le diagnostic) : un texte copié dans le presse-papiers, jamais envoyé. C'est celui du
+  socle ; Studio déclare ses réglages propres privés (`Appli::diagnostic_sans_reglages_propres`, `appli/src/main.rs`) :
+  le diagnostic n'en donne que les noms (mots du filtre de sécurité, phrases témoins, favoris, chemins), et remplace les
+  lignes du journal qui en citent les valeurs. Le reste du journal y est tel quel, titres de séquences compris :
   l'utilisateur le relit avant de le coller.
 - **Dossier des modèles** choisi par l'utilisateur (Réglages → Emplacements et clés, `emplacements.modeles`). Sa corbeille
   vit dedans, dans `.corbeille\` : un modèle supprimé y est renommé (`coeur/src/collection.rs`). La v3 crée dans ce dossier les dossiers de
-  famille qui manquent (`<nature>\<Famille>\modeles`, `loras`…, `coeur/src/modeles.rs`), y compris dans les modèles d'une
-  v2 reprise pour un essai ; rien d'autre n'y est écrit par la reprise (`coeur/src/reprise.rs`).
+  famille qui manquent (`<nature>\<Famille>\modeles`, `loras`…, `coeur/src/modeles.rs`).
 - **Mise à jour intégrée** : elle remplace l'exe et ses fichiers là où il tourne. Installée, c'est `programme\` ; lancée
-  depuis un zip décompressé ou en mode portable, c'est le dossier de l'exe, hors du dossier de données. La version
-  d'avant est gardée dans `sauvegardes\versions\` (`coeur/src/mises_a_jour.rs`, `appli/src/mise_a_jour.rs`). Elle est
-  refusée pendant un rendu, une écriture du LLM ou l'installation d'un moteur ; un téléchargement de modèle ne la retient
-  pas.
+  depuis un zip décompressé, c'est le dossier de l'exe, hors du dossier de données. La version d'avant est gardée dans
+  `sauvegardes\versions\` (module `mise_a_jour` du socle). Elle est refusée pendant un rendu, une écriture du LLM ou
+  l'installation d'un moteur ; un téléchargement de modèle ne la retient pas (`Appli::empecher_mise_a_jour`,
+  `appli/src/main.rs`).
 - **ComfyUI externe** (« J'ai déjà ComfyUI ») : Aria n'écrit rien dans son dossier. Elle le lance avec ses dossiers
   d'entrées, de sorties et de temporaires dans `cache\comfyui\` : les entrées et les temporaires y sont vidés avant chaque
   lancement, une sortie est effacée dès qu'Aria l'a récupérée (`coeur/src/comfy.rs`). ComfyUI peut encore écrire lui-même
   dans son dossier `user\`, et recréer `input\` s'il manque : non vérifié en détail.
 - **Les moteurs eux-mêmes** (ComfyUI, llama-server, leur Python) peuvent écrire dans `%TEMP%` ou un cache : non vérifié.
 - **Notifications Windows** (la fin d'une image, d'une retouche, d'un clip, d'une séquence ou d'un casting) : une
-  notification locale de Windows (WinRT), qui ne passe par aucun réseau ; Aria n'écrit rien pour elle. Elle emprunte
-  l'identité de PowerShell, que Windows connaît toujours : son en-tête porte ce nom, et Windows y range lui-même son
-  réglage de notification, ce qui n'est pas du fait d'Aria. Les deux choix (`notifications.active`, `notifications.son`)
-  vivent dans `reglages.json` (`appli/src/notifications.rs`).
+  notification locale de Windows (WinRT), qui ne passe par aucun réseau, sans son. Elle n'est pas montrée quand la fenêtre
+  d'Aria est devant. Le choix (`notifications`) vit dans `reglages.json` (Paramètres → Notifications) ; l'inscription
+  auprès de Windows est dans le registre (voir plus haut) (`aria_coeur::fenetre::notifications`,
+  `appli/src/notifications.rs`).
 - **L'Explorateur et le navigateur** sont lancés, sans rien écrire, pour ouvrir un dossier d'Aria ou la page d'une release
-  ou d'un modèle (`appli/src/lieux.rs`, `appli/src/mise_a_jour.rs`).
+  ou d'un modèle (`appli/src/lieux.rs`, mise à jour du socle).
 - **Le cache de WebView2** est dans `cache\` du dossier de données (test `le_cache_de_webview2_est_dans_le_dossier_de_donnees`
   du module `donnees` du socle `aria-coeur`) ; que WebView2 n'écrive rien d'autre ailleurs : non vérifié.
 
@@ -76,7 +79,7 @@ registre, seulement la valeur de démarrage ci-dessus.
 
 ## Connexions sortantes
 
-Toutes en HTTPS, avec les certificats et le proxy de Windows (`appli/src/mise_a_jour.rs`, `appli/src/telechargements.rs`,
+Toutes en HTTPS, avec les certificats et le proxy de Windows (`aria_coeur::http`, `appli/src/telechargements.rs`,
 `appli/src/moteurs.rs`), sous l'agent `Aria-Studio/<version>`. Les redirections de ces hôtes vers leurs serveurs de fichiers
 sont suivies, sans liste d'hôtes dans le code ; l'empreinte SHA-256 fait foi.
 
@@ -111,9 +114,11 @@ limités à lire, écrire un prompt et lancer un rendu : rien ne supprime, ne d�
 Ils sont décrits ici pour que personne ne les découvre par accident ; chacun est traité par une PR à part ou fera l'objet
 d'une dérogation écrite.
 
-- **Fond animé** : le motif est celui de Studio (une grille de points allumée par des gouttes), qui remplace le motif par
-  défaut du modèle : c'est une différence voulue, que le contrat prévoit (chaque appli dit ce qu'elle fait). Les quatre
-  réglages obligatoires existent. Le motif n'a pas encore été vu dans l'exe : seul le calcul est testé (`gouttes.test.ts`).
+- **Fond animé** : Studio n'a plus de motif propre. Le motif par défaut du modèle (des points qui traversent la zone)
+  remplace la grille de points allumée par des gouttes des versions d'essai : `MotifFond` du socle dessine un élément à
+  la fois, sur une traversée, et ne peut pas porter une grille ni l'orange. Retrouver le dessin demande un fond complet
+  dans `Fenetre`, donc une version du modèle. Le code des gouttes reste dans l'historique du dépôt (`FondGouttes.svelte`,
+  `gouttes.ts`, avant la bascule).
 - **Logo et icône** : `tools/icone.ps1` n'a pas tourné (il demande Microsoft Edge) : `appli/icons/icon.ico` est l'icône de
   la famille, pas celle d'Aria Studio avec son clap orange.
 - **Tout se restaure** : une copie de `reglages.json` est faite avant chaque changement, mais aucune page ne la restaure
@@ -139,33 +144,35 @@ d'une dérogation écrite.
 - **Fonctions jamais essayées en vrai** : celles qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
   choisir, expliquer), le menu de l'icône et le serveur MCP branché à Claude Code (`docs/migration/PARITE.md`).
 
-## Écarts au contrat v2.9.0 du modèle
+## Écarts au contrat v2.10.0 du modèle
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
 puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
 v2.7.0 (décision 0017, sans effet ici : Studio n'est jamais élevée), puis le 2026-12-11 à la montée vers la v2.9.0 (les
-commandes du socle sont préfixées `socle_` : aucune de Studio n'est masquée). Ils sont l'objet de la migration de la v3 vers le
-socle partagé.
+commandes du socle sont préfixées `socle_` : aucune de Studio n'est masquée), puis le 2026-12-11 à la bascule sur la
+fenêtre du socle (v2.10.0).
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.9.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`). Studio en prend `donnees`, `secrets`,
-  `journal`, `reglages` (son fichier, son format), `sauvegardes` (le module, que Studio n'utilise pas encore : voir
-  « Sauvegardes »), `Erreur`, la version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`,
-  `identite::est_essai_la`), le registre commun et la désinstallation. Les autres modules du contrat (installation, le
-  reste des mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli ; il
-  prend de l'archive `aria-interface-2.9.0.tgz` du modèle (`interface/package.json`) les composants qu'elle exporte
-  (`ASavoir`, `Bandeau`, `Bouton`, `CarteChoix`, `Dialogue`, `Jauge`, `Panneau`, `SousOnglets`). Le reste (menu
-  latéral, barre de titre, état en direct, fonds animés, dialogues, Journal, Paramètres) attend la bascule sur la
-  fenêtre du socle.
-- **Fenêtre de Studio, pas celle du socle** : Studio construit sa fenêtre lui-même (`tauri::Builder`,
-  `appli/src/main.rs`) au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.9.0 du modèle apportent par ce
-  chemin ne joue donc pas chez lui, sauf ce qu'il reprend à son compte : la surveillance de la fenêtre vide, les
-  erreurs de l'interface et la boîte d'un plantage (`appli/src/surveillance.rs`), les modèles gardés à l'effacement
-  (`GARDES` dans `appli/src/desinstallation.rs`), la mise à jour refusée pendant un rendu (`appli/src/mise_a_jour.rs`)
-  et `--quitter` (`appli/src/main.rs`). Manquent : `Appli::ancienne_version` (les restes de la v2 ne sont pas déclarés
-  : `ancienne` vaut `None`, donc rien ne propose de les ranger), le menu latéral, les pages larges et le motif du fond
-  de l'interface du socle.
-- **Clients HTTP** : `appli/src/mise_a_jour.rs`, `moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
+  du modèle, épinglé sur le tag `v2.10.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
+  `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
+  version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
+  commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
+  `aria-interface-2.10.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
+- **Fenêtre du socle** : `appli/src/main.rs` passe par `aria_coeur::fenetre::lancer` et `Appli`. Le socle fait le
+  lancement, l'instance unique, `--quitter`, l'installation, la fenêtre, l'icône de notification et son menu, les
+  mises à jour, le Journal, les Paramètres, la désinstallation, la surveillance de la fenêtre vide et la boîte d'un
+  plantage. Studio y ajoute : un greffon de démarrage (moteurs, Plateau, téléchargements, canal MCP, reprise des clés de
+  la v2 : `appli/src/lancement.rs`), les lignes de son menu d'icône (`appli/src/icone.rs`), ses modèles gardés à
+  l'effacement (`appli/src/gardes.rs`), ses réglages propres privés dans le diagnostic, et la mise à jour refusée pendant
+  un rendu. Le journal et `reglages.json` d'une v2 sont convertis avant tout ce que le socle écrit
+  (`convertir_les_anciens_formats`, `appli/src/main.rs`). Studio reste en dehors de `Appli` pour `--mcp` et pour la mise à
+  jour demandée par la v2 (`--mise-a-jour`), qui n'ouvrent aucune fenêtre.
+- **Ce qui change pour l'utilisateur** : le Journal et les Paramètres sont ceux du socle ; l'état de l'icône est celui du
+  socle (trois phrases, plus les lignes ComfyUI, LLM et VRAM de l'ancien menu) ; la pastille « VRAM » remplace
+  l'infobulle de la jauge ; le son des notifications, « Lancer sans installer », « Ne plus me proposer », le mode portable
+  (`data\` à côté de l'exe, `--portable`) et la reprise d'une v2 pour un essai portable sont retirés. Les restes de la v2
+  ne sont toujours pas déclarés (`Appli::ancienne_version`), donc rien ne propose de les ranger.
+- **Clients HTTP** : `appli/src/moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.
 - **Logo** (décision 0016) : `docs/logo.svg` est encore le dessin de Studio (le clap), pas le A commun du modèle ;
@@ -184,16 +191,12 @@ socle partagé.
   `sauvegardes\index.json` pour la restaurer d'un clic et ne supprime jamais rien. Ses copies ne sont donc pas
   restaurables par les pages du socle, et il en supprime au-delà de 20 (`coeur/src/reglages.rs`). Choisir de passer
   par celles du socle, et de renoncer à ce plafond, est à faire au remplacement de la fenêtre.
-- **Installation pour toutes** (décision 0008) : « Lancer sans installer », `--portable` et le mode portable (`data\` à
-  côté de l'exe) existent encore, mais **seulement dans une version d'essai** (`X.Y.Z-essai.N`) : ils isolent l'essai
-  d'une v2 installée (`docs/migration/ESSAI-V3.md`). Une version publiée les refuse : elle propose toujours de
-  s'installer, sans « Ne plus me proposer », et fermer la fenêtre ferme l'appli (`identite::est_essai`,
-  `coeur/src/installation.rs`, `coeur/src/emplacements.rs`, `appli/src/installation.rs`,
-  `interface/src/Installation.svelte`). La reprise automatique du `data\` d'une v2 portable vers l'installation, que
-  la décision 0008 prévoit, n'est pas faite : un utilisateur de la v2 en portable doit y copier son dossier `data\`.
+- **Installation pour toutes** (décision 0008) : faite, par celle du socle. Chaque exe propose de s'installer, refuser ferme
+  l'appli, et il n'existe ni « Lancer sans installer », ni `--portable`, ni mode portable (`data\` à côté de l'exe). La
+  reprise automatique du `data\` d'une v2 portable, que la décision 0008 prévoit, n'est pas faite : un utilisateur de la
+  v2 en portable doit y copier son dossier `data\` (`docs/migration/ESSAI-V3.md`).
 - **Modèles et moteurs partagés** (décision 0009), **en partie**. Fait : une nouvelle installation range ses modèles
-  dans le dossier commun `%USERPROFILE%\.Aria\modeles` (ou là où `ailleurs.txt` l'a déplacé), sauf en mode portable d'un
-  essai, qui n'écrit jamais chez les autres applis. Un dossier `.Aria-Studio\modeles` qui contient déjà des fichiers
+  dans le dossier commun `%USERPROFILE%\.Aria\modeles` (ou là où `ailleurs.txt` l'a déplacé). Un dossier `.Aria-Studio\modeles` qui contient déjà des fichiers
   (la v2 et les premières v3) reste le dossier des modèles : rien ne se déplace sans l'accord de l'utilisateur, et un
   retour à la v2 retrouve ses modèles. Le dossier choisi dans Réglages passe avant (`modeles_par_defaut`,
   `coeur/src/emplacements.rs`). **Pas fait** : la migration des modèles existants vers le dossier commun, les moteurs
@@ -209,7 +212,7 @@ socle partagé.
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.9.0 (`.\tools\verifier-socle.ps1 -Ref v2.9.0` ne
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.10.0 (`.\tools\verifier-socle.ps1 -Ref v2.10.0` ne
   signale que `docs/logo.svg`, voir « Logo »), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa

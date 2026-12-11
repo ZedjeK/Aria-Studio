@@ -11,7 +11,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 ### Ajouté
 
 - Le LLM en fait plus. Chaque prompt qu'il écrit est contrôlé (langue, longueur, texte que tu avais cité) et redemandé une fois s'il manque son but ; s'il tombe en panne, ton idée part telle quelle au lieu d'un échec. Au Scénario, il propose trois directions à partir d'une envie vague. Il vérifie une image d'après ce que tu avais demandé, propose un prompt corrigé et choisit les meilleures d'un lot (il lui faut un LLM qui voit). Un bouton « 🩺 Expliquer » dit la cause probable d'une erreur et quoi faire.
-- Une icône près de l'horloge plus complète : l'état de ComfyUI, du LLM et de la mémoire de la carte graphique, annuler la génération en cours ou libérer la carte sans ouvrir la fenêtre, aller à une page, démarrer avec Windows, quitter.
+- Une icône près de l'horloge plus complète : ce qu'Aria fait et ce qui tourne (ComfyUI, LLM), annuler la génération en cours ou libérer la carte sans ouvrir la fenêtre, aller à une page, démarrer avec Windows, quitter.
 - Windows te prévient quand une image, une retouche, un clip, une séquence ou un casting se termine, si la fenêtre d'Aria n'est pas devant toi (Paramètres → Notifications).
 - Relancer l'exe quand Aria tourne déjà ramène sa fenêtre, au lieu d'en ouvrir une seconde.
 - `Aria-Studio.exe --quitter` ferme Aria si elle est ouverte, par exemple depuis un script.
@@ -24,11 +24,11 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Dans Modèles : la corbeille prend tous les modèles, déposés à la main compris ; un bouton dit pourquoi un workflow n'est pas prêt ; les LLM spécialisés de Qwen-Image 2.1 sont présentés comme facultatifs.
 - Dans Réglages : « Chercher un réglage » et « Modifiés seulement », « Ouvrir dans Modèles » à côté du checkpoint par défaut. En haut à droite, les pastilles d'état de ComfyUI et du LLM montrent en fond la part de mémoire de la carte graphique utilisée.
 - Une v2 déjà installée se met à jour vers la 3 par son propre bouton « Installer » : elle est gardée entière dans `programme.precedent\`, et tu peux la relancer de là.
-- Pour un essai en mode portable sur un PC qui a une v2 installée, la 3 reprend d'elle-même ses modèles, son ComfyUI et ses llama-server, sans rien copier ni toucher.
 - `LICENCES-TIERS.txt` est complet : chaque composant embarqué et chaque modèle proposé, avec sa licence.
 
 ### Modifié
 
+- La fenêtre, le Journal, les Paramètres, l'icône, l'installation, les mises à jour et la désinstallation sont ceux du socle commun des applis Aria (v2.10.0) : Aria Studio s'y présente et s'y comporte comme les autres applis de la famille.
 - Aria Studio a sa propre fenêtre et son menu en trois familles (Création, Préparation, Appli) ; il n'y a plus de page web sur `127.0.0.1:8075`, plus de jeton à ouvrir et plus d'onglet qui se rouvre. Les pages Plateau, Retouche, Montage, Scénario, Modèles, Casting et Réglages sont refaites sur la même maquette ; le Journal et les Paramètres (démarrage, installation, mises à jour, notifications, fond animé) ont chacun leur page, à la place de Réglages → Application.
 - Tes clés Civitai et Hugging Face sont rangées dans `secrets\`, chiffrées par Windows pour ton compte, dans le dossier de données. Celles que la 2.4 avait mises dans le Gestionnaire d'identification de Windows y sont recopiées au lancement ; l'entrée d'origine reste en place.
 - Claude se branche avec une nouvelle commande, `Aria-Studio.exe --mcp` : refais le branchement depuis Réglages → Claude (MCP). L'outil `generer_image` n'a plus de paramètre `idee` (le prompt est noté comme idée), et `etat` dit quel moteur tient la carte graphique.

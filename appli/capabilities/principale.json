@@ -1,25 +1,10 @@
 {
   "identifier": "principale",
-  "description": "La fenêtre principale : les commandes de l'appli, une par une, l'écoute des événements de l'appli et les gestes de sa barre de titre (déplacer, réduire, agrandir, fermer).",
-  "windows": ["principale"],
+  "description": "La fenêtre principale : les commandes de l'appli, une par une. Celles du socle, l'écoute des événements et les gestes de la barre de titre sont autorisés par le socle au lancement.",
+  "windows": [
+    "principale"
+  ],
   "permissions": [
-    "allow-identite",
-    "allow-lire-reglages",
-    "allow-enregistrer-reglages",
-    "allow-mesurer-disque",
-    "allow-lire-journal",
-    "allow-quitter",
-    "allow-diagnostic",
-    "allow-infos-desinstallation",
-    "allow-desinstaller",
-    "allow-fermer-apres-desinstallation",
-    "allow-lire-demarrage-auto",
-    "allow-regler-demarrage-auto",
-    "allow-mise-a-jour-disponible",
-    "allow-chercher-mise-a-jour",
-    "allow-voir-notes",
-    "allow-installer-mise-a-jour",
-    "allow-essayer-notification",
     "allow-lire-moteurs",
     "allow-lire-vram",
     "allow-installer-moteur",
@@ -72,9 +57,6 @@
     "allow-definir-favori",
     "allow-definir-llm-workflow",
     "allow-etat-emplacements",
-    "allow-etat-reprise-v2",
-    "allow-reprise-v2-vue",
-    "allow-annuler-reprise-v2",
     "allow-ouvrir-dossier",
     "allow-parcourir-dossier",
     "allow-choisir-dossier-modeles",
@@ -143,16 +125,6 @@
     "allow-source-depuis-casting",
     "allow-importer-source-casting",
     "allow-source-casting-depuis-rush",
-    "allow-lancer-casting",
-    "allow-fenetre-affichee",
-    "allow-interface-montee",
-    "allow-erreur-interface",
-    "core:event:allow-listen",
-    "core:event:allow-unlisten",
-    "core:window:allow-start-dragging",
-    "core:window:allow-minimize",
-    "core:window:allow-toggle-maximize",
-    "core:window:allow-internal-toggle-maximize",
-    "core:window:allow-close"
+    "allow-lancer-casting"
   ]
 }

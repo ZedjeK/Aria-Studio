@@ -3,7 +3,8 @@
 La v3 (Rust et Tauri) n'est pas encore publiée. Ce guide décrit comment l'essayer sur un PC capable de faire tourner
 les moteurs, sans toucher à une v2 installée. Il y a trois essais, qui se font dans cet ordre :
 
-1. **L'essai portable** (sections 1 à 6) : tout se passe dans un dossier d'essai, et se retire en supprimant ce dossier.
+1. **L'essai dans un profil jetable** (sections 1 à 6) : l'exe tourne avec un profil à part, que `tools\essai-profil.ps1`
+   crée et supprime ; ton `.Aria-Studio` n'est pas touché.
 2. **L'installation par l'exe** (section 7) : l'exe se range dans `%USERPROFILE%\.Aria-Studio\programme`.
 3. **Le pont depuis la v2** (section 8) : une v2 installée se met à jour vers la v3 par son propre bouton, sans rien
    publier sur GitHub.
@@ -45,15 +46,20 @@ livre la version), `BUILDINFO.txt` et `LICENCES-TIERS.txt`.
 l'aperçu du zip dans l'Explorateur, l'exe démarre sans les fichiers livrés à côté de lui : il ne propose pas de
 s'installer, et une installation tentée sans `fichiers.txt` est refusée avec ce même conseil.
 
-Le dossier `data\` à côté de l'exe met la v3 en mode portable : réglages, journal, créations et moteurs (dans
-`services\`) restent dans ce dossier, et la v3 ne propose pas de s'installer.
+La v3 n'a plus de mode portable : l'essai passe par un profil jetable. `tools\essai-profil.ps1` (dans le dépôt : copie-le
+sur le PC d'essai) détourne `USERPROFILE` vers un dossier neuf de `.work\essai-profil\`, copie l'exe seul dedans (sans son
+`fichiers.txt`, il ne propose pas de s'installer) et le lance. Il y pose de fausses clés Civitai et Hugging Face d'abord :
+sans elles, l'appli recopierait tes vraies clés du Gestionnaire d'identification de Windows dans le profil d'essai. À la
+fin, il lit le journal, échoue si une clé a été reprise du coffre, et supprime le profil (sauf avec `-Garder`).
 
 ```powershell
 $essai = "$env:USERPROFILE\Desktop\Essai-Aria-v3"
 Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.1.zip" -DestinationPath $essai
-Set-Location "$essai\Aria-Studio-3.0.0-essai.1"
-New-Item -ItemType Directory -Path data | Out-Null
+.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.1\Aria-Studio.exe" -Secondes 0 -Garder
 ```
+
+`-Secondes 0` laisse l'appli ouverte jusqu'à ce que tu la fermes par « Quitter » ; un nombre de secondes la ferme seul
+au bout de ce temps.
 
 Vérifier l'empreinte du zip, avant de le décompresser :
 
@@ -66,46 +72,19 @@ confirmation au premier lancement (« Informations complémentaires », puis « 
 
 ## 3. Les modèles et les moteurs
 
-Deux façons de faire, selon ce que le PC a déjà.
+Deux façons de faire, selon ce que le PC a déjà. Le profil d'essai est neuf : la v3 ne reprend plus d'elle-même les
+dossiers d'une v2.
 
 ### Le PC a déjà la v2, avec ses modèles et ses moteurs
 
-C'est automatique. Au premier lancement de l'essai, la v3 cherche la v2 installée au chemin standard
-(`%USERPROFILE%\.Aria-Studio`) et pointe vers ses dossiers, sans rien copier ni déplacer :
+Pointe vers ses dossiers, sans rien copier, depuis l'appli : Réglages → Emplacements et clés, « Choisir » le dossier des
+modèles de la v2 (`%USERPROFILE%\.Aria-Studio\modeles`, ou celui qu'elle avait choisi), et « J'ai déjà ComfyUI » pour son
+ComfyUI (`moteurs\comfyui`), traité comme « ton ComfyUI » : lancé, jamais mis à jour. Ses llama-server (`moteurs\llama`,
+`moteurs\llama-prism`) ne se reprennent pas : installe-les depuis Réglages → Moteurs.
 
-- **ses modèles** : le dossier `modeles` de la v2 (ou celui qu'elle avait choisi ailleurs), qui contient `image\`,
-  `video\` et `llm\` ;
-- **son ComfyUI** (`moteurs\comfyui`, ou celui qu'elle avait choisi) : traité comme « ton ComfyUI », lancé mais
-  jamais mis à jour ;
-- **ses llama-server** (`moteurs\llama` et `moteurs\llama-prism`) : pris là où ils sont, jamais mis à jour.
-
-Un bandeau le dit au premier lancement, le Journal note les chemins repris, et Réglages → Emplacements et clés les
-montre dans le panneau « Repris de la version 2 », avec « Ne plus utiliser la version 2 » pour revenir aux dossiers de
-l'essai (au lancement suivant). La reprise ne se fait qu'une fois : un emplacement changé ensuite, ou une reprise
-annulée, n'est jamais réécrit.
-
-La v2 n'est que lue : rien n'est écrit dans ses réglages, son journal ni ses créations. Seule exception, comme
-avant : la v3 peut créer dans ses modèles un dossier de famille vide qui manque. Tes créations, rushes,
-personnages et voix de la v2 ne sont pas repris : l'essai part de zéro dans son propre `data\`.
-
-Si la v2 tourne au lancement de l'essai (ses ports sont pris), rien n'est repris : un bandeau demande de la fermer
-puis de relancer l'essai, et le panneau « Version 2 » de Réglages → Emplacements et clés le redit.
-
-**À la main**, si la v2 est ailleurs qu'au chemin standard : dans le dossier de l'exe, créer `reglages.json`
-(chemins complets) :
-
-```json
-{
-    "emplacements": {
-        "modeles": "C:\\Users\\<nom>\\.Aria-Studio\\modeles",
-        "comfyui": "C:\\Users\\<nom>\\.Aria-Studio\\moteurs\\comfyui",
-        "llama": "C:\\Users\\<nom>\\.Aria-Studio\\moteurs\\llama",
-        "llama-prism": "C:\\Users\\<nom>\\.Aria-Studio\\moteurs\\llama-prism"
-    }
-}
-```
-
-Un emplacement réglé à la main empêche la reprise automatique.
+La v2 n'est que lue : seule exception, la v3 peut créer dans ses modèles un dossier de famille vide qui manque. Tes
+créations, rushes, personnages et voix de la v2 ne sont pas repris : l'essai part de zéro. Ferme la v2 pendant l'essai :
+ses ports sont ceux de la v3.
 
 ### Le PC n'a pas la v2
 
@@ -114,7 +93,7 @@ Un emplacement réglé à la main empêche la reprise automatique.
   « Réinstaller » et « ↺ Revenir » gardent la version précédente.
 - Modèles : l'assistant de premier lancement propose les packs de la v2 (licences à accepter, place vérifiée), et
   Modèles (onglet « Workflows et LLM ») les télécharge aussi un par un. On peut encore les déposer à la main dans
-  `modeles\` à côté de l'exe, rangés comme en v2, ou copier ceux d'une autre machine.
+  le dossier des modèles du profil d'essai, rangés comme en v2, ou copier ceux d'une autre machine.
 
 ## 4. L'essai rapide
 
@@ -144,7 +123,8 @@ Cocher au fur et à mesure ; noter l'heure de ce qui ne va pas. Les pages sont r
 de gauche : Création (Scénario, Plateau, Retouche, Montage), Préparation (Modèles, Casting, Réglages) et Appli
 (Journal, Paramètres).
 
-1. **Lancement** : la fenêtre s'ouvre, sans proposition d'installation ; Journal → « Aria lancée … (portable) ».
+1. **Lancement** : la fenêtre s'ouvre, sans proposition d'installation (l'exe est seul dans le profil d'essai) ;
+   Journal → « lancement » avec le nom, la version et celle du socle.
 2. **Réglages → Moteurs** : la carte, son pilote et sa VRAM sont lus ; l'état de ComfyUI, de llama.cpp et de PrismML
    est juste (« ton ComfyUI » si `emplacements.comfyui` est donné). Les pastilles d'état en haut à droite se remplissent
    en orangé selon la VRAM utilisée.
@@ -180,11 +160,11 @@ de gauche : Création (Scénario, Plateau, Retouche, Montage), Préparation (Mod
 18. **Claude (MCP)** : Réglages → Claude (MCP), panneau « Brancher Claude Code » : copier la commande, brancher Claude,
     puis lui demander l'état d'Aria.
 19. **Notifications** : Paramètres → Notifications, « Essayer » ; puis lancer une image fenêtre réduite : Windows le
-    dit (l'en-tête porte « Windows PowerShell », c'est voulu).
-20. **Menu de l'icône** : clic droit sur l'icône de notification. Le menu montre « Ouvrir Aria Studio », le bloc
-    « État », « Agir sans ouvrir » (annuler la génération en cours, libérer la carte graphique), « Aller à »
-    (Plateau, Montage, Modèles, Réglages, Paramètres), « Démarrer avec Windows » et « Quitter Aria Studio ». Ce menu
-    n'a jamais été vu à l'écran : noter tout ce qui jure.
+    dit (l'en-tête porte « Aria Studio »).
+20. **Menu de l'icône** : clic droit sur l'icône de notification. C'est le menu du socle : le bloc « État », « Agir sans
+    ouvrir » (annuler la génération en cours, grisé tant que rien ne tourne ; libérer la carte graphique), « Aller à »
+    (Plateau, Montage, Modèles, Réglages), « Démarrer avec Windows » et « Quitter ». Ce menu n'a jamais été vu à
+    l'écran avec les lignes de Studio : noter tout ce qui jure.
 21. **Instance unique** : relancer l'exe quand l'appli tourne déjà (fenêtre ouverte, puis rangée dans l'icône) ramène la
     fenêtre existante et n'ouvre pas une seconde appli ; Claude (MCP) reste branché.
 
@@ -212,26 +192,26 @@ Elles n'existaient pas en v2 : ce sont elles qui ont le plus besoin d'un vrai LL
 ## 6. Le Journal, la corbeille et le retrait
 
 - **Si quelque chose ne va pas** : rapporter, pour chaque problème, l'étape du parcours, ce qui était attendu, ce qui
-  s'est passé, l'heure, et joindre depuis le dossier de l'exe : `journal.json` ; `data\logs\comfyui.log` et
-  `data\logs\llama.log` ; une capture de la fenêtre si l'interface est en cause. Ces fichiers ne contiennent ni clé ni
+  s'est passé, l'heure, et joindre depuis le dossier de données du profil d'essai (`.Aria-Studio\` dans le dossier que le script a affiché, gardé
+  avec `-Garder`) : `journal.json` ; `data\logs\comfyui.log` et `data\logs\llama.log` ; une capture de la fenêtre si l'interface est en cause. Ces fichiers ne contiennent ni clé ni
   mot de passe, mais ils peuvent contenir des prompts : les relire avant de les partager. La page Journal montre les
   mêmes opérations.
-- **Retirer l'essai** : fermer la v3 (« Quitter »), puis supprimer le dossier d'essai. Si `emplacements` pointait vers
+- **Retirer l'essai** : fermer la v3 (« Quitter ») ; le script supprime le profil d'essai, sauf avec `-Garder` (supprime
+  alors le dossier `.work\essai-profil\<date>` toi-même). Si `emplacements` pointait vers
   la v2 : dans ses modèles, seuls des dossiers de famille vides ont pu être ajoutés ; son ComfyUI a été lancé mais pas
   mis à jour (ComfyUI peut écrire ses propres fichiers de travail dans son dossier, comme avec la v2).
 
 ## 7. L'installation par l'exe
 
-À faire une fois l'essai portable passé, **sur un PC où la v2 n'est pas installée** d'abord, puis sur un PC qui l'a.
+À faire une fois l'essai en profil jetable passé, **sur un PC où la v2 n'est pas installée** d'abord, puis sur un PC qui l'a.
 C'est le seul essai qui touche à `%USERPROFILE%\.Aria-Studio`. Sauvegarder ce dossier (au moins `reglages.json`,
 `journal.json` et `data\`) avant la seconde passe.
 
-1. Décompresser d'abord le zip en entier (section 2), **sans** créer de dossier `data` : en mode portable, l'exe ne
-   propose rien.
-2. Lancer `Aria-Studio.exe`. Une fenêtre « Installer Aria Studio » s'ouvre avant celle de l'appli : « Dossier
-   d'installation » (`%USERPROFILE%\.Aria-Studio\programme`), la case « Créer un raccourci sur le Bureau » (décochée
-   d'office ; si un raccourci existe, la case devient « Mettre à jour le raccourci du Bureau »), la case « Ne plus me proposer
-   l'installation », puis « Lancer sans installer » ou « Installer ».
+1. Décompresser d'abord le zip en entier (section 2).
+2. Lancer `Aria-Studio.exe` depuis le dossier décompressé. Une fenêtre « Installer Aria Studio » s'ouvre avant celle de
+   l'appli : « Dossier d'installation » (`%USERPROFILE%\.Aria-Studio\programme`), la case « Créer un raccourci sur le
+   Bureau » (décochée d'office ; si un raccourci existe, la case devient « Mettre à jour le raccourci du Bureau »), puis
+   « Installer ». Refuser l'installation ferme l'appli.
 3. « Installer » : la fenêtre se ferme d'elle-même, et l'appli se relance depuis `programme\`. Relever : `programme\`
    contient `Aria-Studio.exe`, `fichiers.txt`, `BUILDINFO.txt` et `LICENCES-TIERS.txt` ; le Journal dit « Installation » ;
    le raccourci du Bureau, s'il a été demandé, ouvre bien `programme\Aria-Studio.exe`.
@@ -239,8 +219,6 @@ C'est le seul essai qui touche à `%USERPROFILE%\.Aria-Studio`. Sauvegarder ce d
    `programme.precedent\` (son Python, son interface : on peut la remettre), la v3 prend un `programme\` neuf, et la
    fenêtre demande de fermer la v2. Si le démarrage avec Windows était coché, l'entrée « Aria Studio » vise l'exe
    installé.
-5. Paramètres → Installation : « Proposer l'installation quand l'exe est lancé hors de son dossier » se réactive ici.
-   `--portable` sur la ligne de commande saute la proposition.
 
 Le raccourci du Bureau et ce vrai clic sont les deux points que les tests ne couvrent pas (voir PARITE.md, sections 2
 et 6) : les noter avec soin.

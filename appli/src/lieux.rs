@@ -10,10 +10,9 @@ use serde_json::Value;
 use studio_coeur::Dossier;
 use studio_coeur::cles::{self, EtatCle, Source};
 use studio_coeur::emplacements::{Emplacements, EtatEmplacements};
-use studio_coeur::reprise::{self, Bilan};
 use tauri::{AppHandle, Manager, State};
 
-use crate::{FENETRE, disque, mise_a_jour};
+use crate::{FENETRE, disque};
 
 /// Les dossiers, avec la place libre sur leur disque (en octets ; rien si le disque ne répond pas).
 #[derive(Debug, Clone, Serialize)]
@@ -22,21 +21,6 @@ pub struct EtatLieux {
     #[serde(flatten)]
     pub emplacements: EtatEmplacements,
     pub libres: BTreeMap<String, Option<u64>>,
-}
-
-/// La reprise d'une v2 pour cet essai : ce qui a été repris, ou une v2 trouvée mais lancée en même temps.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EtatReprise {
-    pub bilan: Option<Bilan>,
-    /// Une v2 est installée mais tournait au lancement : rien n'a été repris.
-    pub v2_lancee: bool,
-}
-
-/// Ce que le lancement a constaté de la v2 (une v2 lancée en même temps ne se voit qu'au lancement).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RepriseAuLancement {
-    pub v2_lancee: bool,
 }
 
 /// Le résultat d'un test de clé.
@@ -74,48 +58,6 @@ async fn hors_interface<T: Send + 'static>(
 pub async fn etat_emplacements(lieux: State<'_, Emplacements>) -> Result<EtatLieux, String> {
     let lieux = lieux.inner().clone();
     hors_interface(move || Ok(etat_lieux(&lieux))).await
-}
-
-/// La reprise d'une v2 faite pour cet essai portable, s'il y en a eu une.
-#[tauri::command]
-pub async fn etat_reprise_v2(
-    lieux: State<'_, Emplacements>,
-    lancement: State<'_, RepriseAuLancement>,
-) -> Result<EtatReprise, String> {
-    let dossier = lieux.dossier.clone();
-    let v2_lancee = lancement.v2_lancee;
-    hors_interface(move || {
-        Ok(EtatReprise {
-            bilan: reprise::bilan(&dossier),
-            v2_lancee,
-        })
-    })
-    .await
-}
-
-/// Le bandeau de la reprise a été vu : il ne revient plus.
-#[tauri::command]
-pub async fn reprise_v2_vue(lieux: State<'_, Emplacements>) -> Result<(), String> {
-    let dossier = lieux.dossier.clone();
-    hors_interface(move || reprise::marquer_annoncee(&dossier)).await
-}
-
-/// Ne plus utiliser les dossiers de la v2 : l'essai revient aux siens au prochain lancement.
-#[tauri::command]
-pub async fn annuler_reprise_v2(lieux: State<'_, Emplacements>) -> Result<Vec<String>, String> {
-    let dossier = lieux.dossier.clone();
-    hors_interface(move || {
-        let retires = reprise::annuler(&dossier)?;
-        studio_coeur::journal::noter(
-            &dossier,
-            "Dossiers de la version 2 laissés",
-            &retires.join(", "),
-            studio_coeur::journal::Resultat::Ok,
-            Some("l'essai reprend ses propres dossiers au prochain lancement"),
-        );
-        Ok(retires)
-    })
-    .await
 }
 
 /// Ouvre un dossier connu dans l'Explorateur de Windows.
@@ -284,7 +226,7 @@ pub async fn tester_cle(etat: State<'_, crate::Etat>, source_id: String) -> Resu
             Source::HuggingFace => ("https://huggingface.co/api/whoami-v2", "name"),
             Source::Civitai => ("https://civitai.com/api/v1/me", "username"),
         };
-        let appel = mise_a_jour::client(Duration::from_secs(20))
+        let appel = aria_coeur::http::client(Duration::from_secs(20))
             .get(adresse)
             .header("Authorization", &format!("Bearer {valeur}"))
             .call();

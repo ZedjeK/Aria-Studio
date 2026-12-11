@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use studio_coeur::pont_v2::{self, Demande, Systeme};
 use studio_coeur::{Dossier, comfy_serveur, identite, journal};
 
-use crate::erreur_fatale;
+use aria_coeur::fenetre::erreur_fatale;
 
 /// Le système réel : le temps, les processus de Windows, le verrou que la v2 tient pendant que son icône existe.
 struct Reel {
