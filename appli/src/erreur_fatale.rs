@@ -56,6 +56,36 @@ pub fn decompresser_d_abord() {
     eprintln!("{}", texte_decompresser());
 }
 
+/// Le texte de la boîte d'un plantage.
+fn texte_plantage(ligne: &str) -> String {
+    format!(
+        "{} s'est arrêtée sur une erreur interne.\n\n{ligne}\n\nLe Journal la garde : relance l'appli, puis « Copier le \
+         diagnostic » (Paramètres) pour la signaler.",
+        identite::NOM
+    )
+}
+
+/// Dit que l'appli s'arrête sur une erreur interne (une panique), avec la ligne notée au journal.
+#[cfg(windows)]
+pub fn plantage(ligne: &str) {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    use windows::core::HSTRING;
+
+    let titre = HSTRING::from(identite::NOM);
+    let texte = HSTRING::from(texte_plantage(ligne));
+    // SAFETY : comme pour `afficher`.
+    #[allow(unsafe_code)]
+    unsafe {
+        MessageBoxW(None, &texte, &titre, MB_OK | MB_ICONERROR);
+    }
+}
+
+/// Hors de Windows : sur la sortie d'erreur.
+#[cfg(not(windows))]
+pub fn plantage(ligne: &str) {
+    eprintln!("{}", texte_plantage(ligne));
+}
+
 /// Prévient d'un problème qui n'empêche pas de continuer (un raccourci non créé, par exemple).
 #[cfg(windows)]
 pub fn avertir(message: &str) {
@@ -80,6 +110,13 @@ pub fn avertir(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_texte_d_un_plantage_dit_la_ligne_et_quoi_faire() {
+        let texte = texte_plantage("index hors limites (src/x.rs:12)");
+        assert!(texte.contains("index hors limites (src/x.rs:12)"), "{texte}");
+        assert!(texte.contains("Copier le diagnostic"), "{texte}");
+    }
 
     #[test]
     fn le_texte_pour_decompresser_dit_quoi_faire() {

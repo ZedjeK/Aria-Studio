@@ -46,6 +46,12 @@ export interface Espace {
 
 export const identite = (): Promise<Identite> => invoke<Identite>('identite');
 
+/** La fenêtre principale est montée : sans ce signal, le cœur la tient pour vide au bout de 30 s. */
+export const interfaceMontee = (): Promise<void> => invoke<void>('interface_montee');
+
+/** Une erreur de l'interface, pour le journal. */
+export const erreurInterface = (message: string): Promise<void> => invoke<void>('erreur_interface', { message });
+
 export const lireReglages = (): Promise<Reglages> => invoke<Reglages>('lire_reglages');
 
 /** Renvoie les réglages vraiment enregistrés : les bornes peuvent avoir été ramenées. */

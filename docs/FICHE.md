@@ -154,14 +154,14 @@ socle partagé.
   le reste des mises à jour…) restent des copies locales, à remplacer un par un. `interface/` est le code de l'appli, pas
   l'archive `aria-interface-X.Y.Z.tgz` du modèle (`interface/package.json`) : la v2.7.0 de cette archive n'est donc pas
   installée.
-- **Fenêtre de Studio, pas celle du socle** : Studio construit sa fenêtre lui-même (`tauri::Builder`, `appli/src/main.rs`)
-  au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.7.0 du modèle apportent par ce chemin ne joue donc pas
-  chez lui : la surveillance de la fenêtre vide (`interface_montee`, l'état du socle la porte mais rien ne la lance), la
-  boîte qui dit un plantage, `Appli::ancienne_version` (les restes de la v2 ne sont pas déclarés : `ancienne` vaut
-  `None`, donc rien ne propose de les ranger), `Appli::garder_a_l_effacement` (Studio garde ses modèles par son propre
-  code, `GARDES` dans `appli/src/desinstallation.rs`), `Appli::empecher_mise_a_jour` (Studio refuse une mise à jour
-  pendant un rendu par son propre code, `appli/src/mise_a_jour.rs`), `--quitter` (repris dans `appli/src/main.rs`), le
-  menu latéral, les pages larges et le motif du fond de l'interface du socle.
+- **Fenêtre de Studio, pas celle du socle** : Studio construit sa fenêtre lui-même (`tauri::Builder`,
+  `appli/src/main.rs`) au lieu de passer par `Appli` du socle. Ce que les v2.4.0 à v2.7.0 du modèle apportent par ce
+  chemin ne joue donc pas chez lui, sauf ce qu'il reprend à son compte : la surveillance de la fenêtre vide, les
+  erreurs de l'interface et la boîte d'un plantage (`appli/src/surveillance.rs`), les modèles gardés à l'effacement
+  (`GARDES` dans `appli/src/desinstallation.rs`), la mise à jour refusée pendant un rendu (`appli/src/mise_a_jour.rs`)
+  et `--quitter` (`appli/src/main.rs`). Manquent : `Appli::ancienne_version` (les restes de la v2 ne sont pas déclarés
+  : `ancienne` vaut `None`, donc rien ne propose de les ranger), le menu latéral, les pages larges et le motif du fond
+  de l'interface du socle.
 - **Clients HTTP** : `appli/src/mise_a_jour.rs`, `moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.

@@ -150,6 +150,8 @@ fn main() {
         "source_casting_depuis_rush",
         "lancer_casting",
         "fenetre_affichee",
+        "interface_montee",
+        "erreur_interface",
     ]);
     let attributs = tauri_build::Attributes::new().app_manifest(commandes);
     if let Err(erreur) = tauri_build::try_build(attributs) {
