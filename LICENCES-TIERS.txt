@@ -162,7 +162,7 @@ Modèles et LLM proposés par Aria
 -------------------------------------
 
 === Partie générée par tools\licences-tierces.ps1 : ne pas la modifier à la main ===
-Cargo.lock (SHA-256, fins de ligne LF) : ed990494365aea828ed7af91aad24a090f9c4d9b3ed4c910ba05eaa35a0c4a68
+Cargo.lock (SHA-256, fins de ligne LF) : 069af66c028f7cdd1b22105a1fa5cd48dc81f038bcb7b10001ba69217ae4bb09
 
 Bibliothèque standard de Rust 1.100.0 (rust-toolchain.toml), compilée dans l'exe
   Source  : https://github.com/rust-lang/rust

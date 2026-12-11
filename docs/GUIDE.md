@@ -91,7 +91,9 @@ pas : choisis-en une autre.
 
 Une appli Aria tourne avec tes droits. Si une opération précise exige ceux d'administrateur (régler le pare-feu, par
 exemple), Windows te demande ton accord dans sa propre fenêtre, pour cette seule opération ; refuser ne casse rien,
-l'opération n'est simplement pas faite. Le Journal note chaque demande.
+l'opération n'est simplement pas faite. Le Journal note chaque demande. Une appli qui en a besoin en permanence (sa
+fiche le dit) demande ton accord à chaque lancement, et s'installe dans `Program Files` plutôt que dans ton dossier : un
+programme sans droits ne peut pas y remplacer son exe.
 
 ## Échanges entre applis
 

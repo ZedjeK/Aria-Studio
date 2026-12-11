@@ -2,7 +2,9 @@
 
 Ce dépôt suit le contrat des applis de la famille, [docs/CONTRAT.md](docs/CONTRAT.md) : il fait foi. Une modification
 qui change un comportement met à jour le contrat (dans le dépôt modèle), la fiche projet, le README (dont « Limites à
-connaître ») et le CHANGELOG dans la même pull request.
+connaître ») et le CHANGELOG dans la même pull request. Le README décrit la version publiée : ce qui n'est pas encore
+sorti va dans « Non publié » du CHANGELOG, et dans le README seulement sous la mention « À partir de la version qui
+suivra la X.Y.Z » (contrat, principe 4).
 
 ## Langue
 
