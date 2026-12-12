@@ -109,7 +109,9 @@ finally {
 $journal = Join-Path $donnees 'journal.json'
 $lignes = @()
 if (Test-Path -LiteralPath $journal -PathType Leaf) {
-    $lignes = @([IO.File]::ReadAllText($journal, [Text.Encoding]::UTF8) | ConvertFrom-Json)
+    # En 5.1, ConvertFrom-Json rend le tableau en un seul objet : on l'affecte, puis on le déroule.
+    $lu = [IO.File]::ReadAllText($journal, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $lignes = @($lu)
     Write-Host "Journal du profil d'essai ($($lignes.Count) lignes) :"
     foreach ($ligne in $lignes) { Write-Host ("  {0}  {1}  {2}" -f $ligne.date, $ligne.type, $ligne.bilan) }
 }
@@ -129,8 +131,21 @@ if ($Garder) {
 else {
     # Le profil est sous .work\essai-profil\ : on ne supprime que ce qu'on vient de créer.
     if ($profil.StartsWith($travail, [StringComparison]::OrdinalIgnoreCase)) {
-        Remove-Item -LiteralPath $profil -Recurse -Force
-        Write-Host "Profil d'essai supprimé."
+        # WebView2 garde ses fichiers ouverts quelques secondes après la fermeture de l'appli : on réessaie.
+        $supprime = $false
+        foreach ($essai in 1..30) {
+            try {
+                Remove-Item -LiteralPath $profil -Recurse -Force
+                $supprime = $true
+                break
+            }
+            catch {
+                Write-Verbose "Essai $essai : $($_.Exception.Message)"
+                Start-Sleep -Seconds 1
+            }
+        }
+        if ($supprime) { Write-Host "Profil d'essai supprimé." }
+        else { Write-Warning "Profil d'essai encore verrouillé, supprime-le à la main : $profil" }
     }
 }
 if ($null -ne $echec) { throw $echec }
