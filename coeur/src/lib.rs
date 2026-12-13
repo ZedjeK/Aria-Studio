@@ -69,7 +69,6 @@ pub mod workflows;
 
 // Du socle partagé du dépôt modèle (`aria-coeur`) : le dossier de données, les secrets et les erreurs du cœur.
 pub use aria_coeur::{Dossier, Erreur, donnees, sauvegardes, secrets};
-pub use reglages::{Reglages, ReglagesFond, Vitesse};
 
 use std::path::PathBuf;
 

@@ -1,6 +1,6 @@
 //! Les notifications de fin de rendu : ce que dit Windows quand une image, une retouche, un clip, une séquence ou un
 //! casting se termine. Ici, seulement les mots ; la notification Windows elle-même est dans la crate `aria-appli`.
-//! Le réglage (`notifications.active` et `notifications.son`, comme en v2) est dans [`crate::reglages`].
+//! Le réglage (`notifications` de `reglages.json`) est celui du socle, et la notification est sans son.
 
 use crate::identite;
 use crate::plateau::{Commande, EtatCommande};
