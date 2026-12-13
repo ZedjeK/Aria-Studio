@@ -96,10 +96,11 @@ sont suivies, sans liste d'hôtes dans le code ; l'empreinte SHA-256 fait foi.
 `civitai.red` n'est jamais appelé par Aria : seule la page d'un modèle à contenu adulte est ouverte dans le navigateur
 (`coeur/src/decouvrir.rs`, `page_civitai`) ; un lien `civitai.red` collé est lu par l'API de `civitai.com`.
 
-Aucune télémétrie, rien n'est envoyé à l'auteur. Ce qui n'est pas vérifié : les appels éventuels de ComfyUI et de
-llama-server eux-mêmes ; ceux de WebView2 (le moteur web de Microsoft) vers Microsoft ; la façon dont `ureq` suit une
-redirection vers un autre hôte au-delà de ce que dit le commentaire de `appli/src/telechargements.rs` (la clé n'est pas
-renvoyée).
+Aucune télémétrie, rien n'est envoyé à l'auteur. Dans la fenêtre, SmartScreen (socle) et le correcteur orthographique
+du navigateur (`interface/index.html`) sont coupés depuis la v2.11.0. Ce qui n'est pas vérifié : les appels éventuels de
+ComfyUI et de llama-server eux-mêmes ; les autres appels de WebView2 (le moteur web de Microsoft) vers Microsoft ; la
+façon dont `ureq` suit une redirection vers un autre hôte au-delà de ce que dit le commentaire de
+`appli/src/telechargements.rs` (la clé n'est pas renvoyée).
 
 **Serveur MCP pour Claude** (`Aria-Studio.exe --mcp`, à déclarer soi-même dans Claude, commande dans Réglages → Claude
 (MCP)) : pas une connexion d'Aria. Claude lance l'exe et lui parle sur l'entrée et la sortie standard ; le relais lit le port
@@ -144,20 +145,20 @@ d'une dérogation écrite.
 - **Fonctions jamais essayées en vrai** : celles qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
   choisir, expliquer), le menu de l'icône et le serveur MCP branché à Claude Code (`docs/migration/PARITE.md`).
 
-## Écarts au contrat v2.10.0 du modèle
+## Écarts au contrat v2.11.0 du modèle
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
 puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
 v2.7.0 (décision 0017, sans effet ici : Studio n'est jamais élevée), puis le 2026-12-11 à la montée vers la v2.9.0 (les
 commandes du socle sont préfixées `socle_` : aucune de Studio n'est masquée), puis le 2026-12-11 à la bascule sur la
-fenêtre du socle (v2.10.0).
+fenêtre du socle (v2.10.0), et le 2026-12-13 à la montée vers la v2.11.0.
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.10.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
+  du modèle, épinglé sur le tag `v2.11.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
   `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
   version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
   commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
-  `aria-interface-2.10.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
+  `aria-interface-2.11.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
 - **Fenêtre du socle** : `appli/src/main.rs` passe par `aria_coeur::fenetre::lancer` et `Appli`. Le socle fait le
   lancement, l'instance unique, `--quitter`, l'installation, la fenêtre, l'icône de notification et son menu, les
   mises à jour, le Journal, les Paramètres, la désinstallation, la surveillance de la fenêtre vide et la boîte d'un
@@ -212,8 +213,10 @@ fenêtre du socle (v2.10.0).
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.10.0 (`.\tools\verifier-socle.ps1 -Ref v2.10.0` ne
-  signale que `docs/logo.svg`, voir « Logo »), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.11.0 (`.\tools\verifier-socle.ps1 -Ref v2.11.0` ne
+  signale que `docs/logo.svg`, voir « Logo », et `tools/essai-profil.ps1`, dont la copie du modèle a perdu la
+  suppression réessayée du profil et la lecture du journal sous Windows PowerShell 5.1 : les deux corrections sont
+  gardées ici en attendant qu'il les reprenne), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa
   partie générée. Toute mise à jour de `Cargo.lock`, même celle d'une dépendance qui n'est pas dans l'exe, demande donc

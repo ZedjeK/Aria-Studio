@@ -48,23 +48,24 @@ s'installer, et une installation tentée sans `fichiers.txt` est refusée avec c
 
 La v3 n'a plus de mode portable : l'essai passe par un profil jetable. `tools\essai-profil.ps1` (dans le dépôt : copie-le
 sur le PC d'essai) détourne `USERPROFILE` vers un dossier neuf de `.work\essai-profil\`, copie l'exe seul dedans (sans son
-`fichiers.txt`, il ne propose pas de s'installer) et le lance. Il y pose de fausses clés Civitai et Hugging Face d'abord :
-sans elles, l'appli recopierait tes vraies clés du Gestionnaire d'identification de Windows dans le profil d'essai. À la
-fin, il lit le journal, échoue si une clé a été reprise du coffre, et supprime le profil (sauf avec `-Garder`).
+`fichiers.txt`, il ne propose pas de s'installer) et le lance. `-Secrets civitai, huggingface` lui fait poser d'abord de
+fausses clés : sans elles, l'appli recopierait tes vraies clés du Gestionnaire d'identification de Windows dans le profil
+d'essai. À la fin, il lit le journal, échoue si une clé a été reprise du coffre, et supprime le profil (sauf avec
+`-Garder`).
 
 ```powershell
 $essai = "$env:USERPROFILE\Desktop\Essai-Aria-v3"
-Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.1.zip" -DestinationPath $essai
-.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.1\Aria-Studio.exe" -Secondes 0 -Garder
+Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.2.zip" -DestinationPath $essai
+.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.2\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
 ```
 
 `-Secondes 0` laisse l'appli ouverte jusqu'à ce que tu la fermes par « Quitter » ; un nombre de secondes la ferme seul
-au bout de ce temps.
+au bout de ce temps. Le script refuse de se lancer si un `Aria-Studio` tourne déjà : quitte-le d'abord.
 
 Vérifier l'empreinte du zip, avant de le décompresser :
 
 ```powershell
-(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.1.zip" -Algorithm SHA256).Hash
+(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.2.zip" -Algorithm SHA256).Hash
 ```
 
 Elle doit être celle de la ligne du fichier `.sha256`. L'exe n'est pas signé : Windows SmartScreen peut demander une
@@ -234,7 +235,7 @@ installe. Le déroulé complet est dans [ESSAI-PONT.md](ESSAI-PONT.md) ; en rés
    témoin `app\__init__.py` à la version que la v2 attend (elle refuse un numéro d'essai) :
 
 ```powershell
-.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.1.zip" -AmorcerCache
+.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.2.zip" -AmorcerCache
 ```
 
 3. Dans une autre fenêtre PowerShell, lancer la v2 avec `ARIA_TESTS_ISOLES=1` et
