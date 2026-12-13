@@ -62,10 +62,11 @@ pub fn greffon() -> TauriPlugin<Wry> {
 }
 
 /// Le démarrage de l'instance : reprise des clés de la v2, moteurs, Plateau, téléchargements, canal MCP et icône.
-/// Une fermeture demandée par `--quitter` ne démarre rien : il n'y a rien à fermer.
+/// Une fermeture demandée par `--quitter` ne démarre rien : il n'y a rien à fermer. Le socle pose aussi ce greffon
+/// pendant la proposition d'installation : rien ne démarre tant qu'elle n'est pas acceptée.
 fn demarrer(app: &AppHandle) -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if quitter_demande(&arguments) {
+    if quitter_demande(&arguments) || crate::attend_l_installation() {
         return Ok(());
     }
     let profil = Dossier::du_profil().map_err(|e| e.to_string())?;
