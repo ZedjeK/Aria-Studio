@@ -51,6 +51,10 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 
 ### Sécurité
 
+- La fenêtre ne passe plus ses pages par SmartScreen et le correcteur orthographique du navigateur est coupé : deux
+  choses qui pouvaient contacter Microsoft. Les champs de texte ne soulignent donc plus les fautes.
+- L'exe charge depuis `System32` les bibliothèques de Windows dont il dépend : un fichier posé à côté de lui ne prend
+  pas leur place au lancement.
 - La bibliothèque de lecture du JSON passe en 1.0.157, qui corrige un avis de sécurité RustSec.
 
 ### Retiré

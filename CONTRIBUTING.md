@@ -27,6 +27,10 @@ rustup toolchain install
 
 ## Dépanner l'exe
 
+**Lancer l'exe sans toucher à ton profil.** `.\tools\essai-profil.ps1 -Exe <exe> -Secrets <noms>` le lance dans un
+profil jetable, avec de fausses clés à la place de celles du coffre de Windows. Une appli sans secret passe
+`-Secrets @()`.
+
 **L'appli se ferme sans rien dire.** L'exe est compilé avec `panic = "abort"`. Depuis le socle v2.5.0, une panique
 laisse une ligne « plantage » au journal (message et endroit du code) et une boîte de Windows. Pour une version plus
 ancienne, ou pour la trace complète, lance l'exe en gardant sa sortie d'erreur :
