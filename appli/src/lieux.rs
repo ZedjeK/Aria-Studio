@@ -3,6 +3,7 @@
 //! (enregistrées chiffrées, testées auprès de leur source ; jamais renvoyées à l'interface).
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -10,6 +11,7 @@ use serde_json::Value;
 use studio_coeur::Dossier;
 use studio_coeur::cles::{self, EtatCle, Source};
 use studio_coeur::emplacements::{Emplacements, EtatEmplacements};
+use studio_coeur::telechargement::premier_existant;
 use tauri::{AppHandle, Manager, State};
 
 use crate::{FENETRE, disque};
@@ -35,14 +37,15 @@ fn etat_lieux(lieux: &Emplacements) -> EtatLieux {
     let libres = emplacements
         .dossiers
         .iter()
-        .map(|d| {
-            let libre = disque::espace(std::path::Path::new(&d.chemin))
-                .ok()
-                .map(|e| e.libre);
-            (d.cle.clone(), libre)
-        })
+        .map(|d| (d.cle.clone(), libre_sur(Path::new(&d.chemin))))
         .collect();
     EtatLieux { emplacements, libres }
+}
+
+/// La place libre sur le disque d'un dossier. Un dossier pas encore créé (les modèles d'un premier lancement) se mesure
+/// sur son premier parent qui existe.
+fn libre_sur(dossier: &Path) -> Option<u64> {
+    disque::espace(&premier_existant(dossier)).ok().map(|e| e.libre)
 }
 
 async fn hors_interface<T: Send + 'static>(
@@ -261,4 +264,19 @@ pub async fn tester_cle(etat: State<'_, crate::Etat>, source_id: String) -> Resu
         })
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_dossier_pas_encore_cree_donne_la_place_de_son_disque() {
+        let temp = tempfile::tempdir().unwrap();
+        let absent = temp.path().join(".Aria").join("modeles");
+        assert!(
+            libre_sur(&absent).is_some(),
+            "la place du premier parent qui existe"
+        );
+    }
 }
