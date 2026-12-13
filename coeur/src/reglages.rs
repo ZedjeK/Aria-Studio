@@ -1,21 +1,16 @@
-//! Les réglages de l'appli, dans `reglages.json`. Jamais de secret ici : ils vont dans `secrets\`.
+//! Les réglages de Studio, dans `reglages.json`. Jamais de secret ici : ils vont dans `secrets\`.
 //!
 //! Le fichier et son format sont ceux du socle (`aria-coeur`, décision 0007) : un numéro de format, les réglages
-//! communs à toutes les applis (`fond`, `chercherMisesAJour`, `assistantVu`, `notifications`, `raccourcis`), et sous la
-//! clé `appli` ceux de Studio, une section par sujet (`emplacements`, `llm`, `loras`, `workflows`, `installation`…).
-//!
-//! [`Reglages`] reste la vue que le cœur et l'interface s'échangent, avec ses noms de champs :
-//!
-//! - `fond`, `chercherMisesAJour` et `notifications.active` sont ceux du socle ;
-//! - `installation.proposee` et `notifications.son` sont des réglages de Studio, sous `appli` ;
-//! - [`section`] et [`modifier_section`] lisent et écrivent les autres sections, sous `appli`.
+//! communs à toutes les applis (`fond`, `chercherMisesAJour`, `assistantVu`, `notifications`, `raccourcis`), que le
+//! socle lit et écrit lui-même, et sous la clé `appli` ceux de Studio, une section par sujet (`emplacements`, `llm`,
+//! `loras`, `workflows`…). [`section`] les lit, [`modifier_section`] les écrit. Une clé qu'une version d'avant y a
+//! laissée et que plus rien ne lit y reste telle quelle.
 //!
 //! Avant ce format, le fichier avait celui de la version 2, une section par sujet au premier niveau : le socle ne le
 //! lit pas, et il en perdrait les sections à sa première écriture. [`convertir_l_ancien_format`] le convertit donc une
 //! seule fois, après avoir copié l'original dans `sauvegardes\reglages-avant-socle-AAAAMMJJ-HHMMSS.json`. **Lire ne
-//! convertit jamais, et n'écrit jamais** : [`section`] et [`Reglages::charger`] lisent aussi bien l'ancien format que le
-//! nouveau, parce que l'essai de la v3 lit sans y toucher les réglages d'une v2 installée. Écrire (par
-//! [`Reglages::enregistrer`] ou [`modifier_section`]) convertit d'abord.
+//! convertit jamais, et n'écrit jamais** : [`section`] lit aussi bien l'ancien format que le nouveau, parce que l'essai
+//! de la v3 lit sans y toucher les réglages d'une v2 installée. Écrire (par [`modifier_section`]) convertit d'abord.
 //!
 //! Avant chaque écriture qui change quelque chose, le fichier est copié dans
 //! `sauvegardes\reglages-AAAAMMJJ-HHMMSS-micro.json`, et seules les [`SAUVEGARDES_GARDEES`] dernières copies restent
@@ -26,16 +21,13 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Local, TimeDelta};
-use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::copie::copier_sans_ecraser;
 use crate::journal::{self, Resultat};
 use crate::{Dossier, Erreur, donnees};
 
-pub use aria_coeur::{ReglagesFond, Vitesse};
-
-/// Les réglages du socle, dont cette vue est faite.
+/// Les réglages du socle : le fichier tel qu'il le lit et l'écrit.
 type ReglagesSocle = aria_coeur::Reglages;
 
 /// Un objet JSON : le fichier lui-même, une section.
@@ -44,10 +36,6 @@ type Objet = Map<String, Value>;
 /// Combien de sauvegardes de `reglages.json` restent dans `sauvegardes\` (comme en v2).
 pub const SAUVEGARDES_GARDEES: usize = 20;
 
-const SECTION_INSTALLATION: &str = "installation";
-const CLE_PROPOSEE: &str = "proposee";
-const SECTION_NOTIFICATIONS: &str = "notifications";
-const CLE_SON: &str = "son";
 const PREFIXE_SAUVEGARDE: &str = "reglages-";
 const PREFIXE_AVANT_SOCLE: &str = "reglages-avant-socle-";
 
@@ -62,143 +50,9 @@ const CLES_DU_SOCLE: [&str; 7] = [
     "appli",
 ];
 
-/// Les notifications Windows de fin de rendu : `notifications.active` (celle du socle) et `notifications.son`
-/// (sous `appli`), comme en v2, qui les a cochées toutes les deux par défaut.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ReglagesNotifications {
-    /// Prévenir quand une image, une retouche, un clip, une séquence ou un casting se termine.
-    pub active: bool,
-    /// Avec le son de Windows ; décoché, la notification est silencieuse.
-    pub son: bool,
-}
-
-impl Default for ReglagesNotifications {
-    fn default() -> Self {
-        Self {
-            active: true,
-            son: true,
-        }
-    }
-}
-
-/// Les réglages que cette version sait gérer. Ce type est aussi celui qu'échangent le cœur et l'interface : ses
-/// noms de champs sont ceux de l'interface, pas ceux du fichier (voir le haut du module).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Reglages {
-    /// Fond animé ; absent du fichier, c'est celui par défaut.
-    pub fond: ReglagesFond,
-
-    /// Proposer de s'installer quand l'exe est lancé hors de `programme\` (zip décompressé). Décoché par « Ne plus
-    /// me proposer » ; se recoche dans les réglages. Dans le fichier : `appli.installation.proposee`.
-    #[serde(rename = "proposerInstallation")]
-    pub proposer_installation: bool,
-
-    /// Chercher une nouvelle version au lancement : une requête vers l'API GitHub. Décoché : plus aucune connexion
-    /// pour ça. Dans le fichier : `chercherMisesAJour`.
-    #[serde(rename = "chercherMisesAJour")]
-    pub chercher_mises_a_jour: bool,
-
-    /// Notifications Windows de fin de rendu ; absentes du fichier, ce sont celles par défaut.
-    pub notifications: ReglagesNotifications,
-}
-
-impl Default for Reglages {
-    fn default() -> Self {
-        Self {
-            fond: ReglagesFond::default(),
-            proposer_installation: true,
-            chercher_mises_a_jour: true,
-            notifications: ReglagesNotifications::default(),
-        }
-    }
-}
-
-impl Reglages {
-    /// Valeurs ramenées dans leurs bornes.
-    #[must_use]
-    pub fn assaini(self) -> Self {
-        Self {
-            fond: self.fond.assaini(),
-            ..self
-        }
-    }
-
-    /// Réglages lus dans le texte d'un `reglages.json`, de l'ancien format ou du nouveau ; ceux par défaut s'il est
-    /// illisible.
-    pub fn depuis_json(texte: &str) -> Self {
-        match serde_json::from_str::<Value>(texte) {
-            Ok(Value::Object(objet)) => Self::depuis_objet(&objet),
-            _ => Self::default(),
-        }
-    }
-
-    /// Réglages lus dans le fichier : un champ absent ou d'un mauvais type prend sa valeur par défaut. Lit l'ancien
-    /// format comme le nouveau, sans rien écrire.
-    fn depuis_objet(objet: &Objet) -> Self {
-        let valeur = if est_au_format_du_socle(objet) {
-            Value::Object(objet.clone())
-        } else {
-            Value::Object(vers_le_format_du_socle(objet).0)
-        };
-        Self::depuis_socle(&ReglagesSocle::depuis_valeur(&valeur).reglages)
-    }
-
-    fn depuis_socle(socle: &ReglagesSocle) -> Self {
-        let defaut = Self::default();
-        Self {
-            fond: socle.fond,
-            proposer_installation: booleen(&socle.appli, SECTION_INSTALLATION, CLE_PROPOSEE)
-                .unwrap_or(defaut.proposer_installation),
-            chercher_mises_a_jour: socle.chercher_mises_a_jour,
-            notifications: ReglagesNotifications {
-                active: socle.notifications,
-                son: booleen(&socle.appli, SECTION_NOTIFICATIONS, CLE_SON)
-                    .unwrap_or(defaut.notifications.son),
-            },
-        }
-        .assaini()
-    }
-
-    /// Verse ces réglages, assainis, dans ceux du socle, sans toucher au reste de `appli`.
-    fn verser_dans(&self, socle: &mut ReglagesSocle) {
-        let propre = self.clone().assaini();
-        socle.fond = propre.fond;
-        socle.chercher_mises_a_jour = propre.chercher_mises_a_jour;
-        socle.notifications = propre.notifications.active;
-        poser(
-            &mut socle.appli,
-            SECTION_INSTALLATION,
-            CLE_PROPOSEE,
-            propre.proposer_installation,
-        );
-        poser(
-            &mut socle.appli,
-            SECTION_NOTIFICATIONS,
-            CLE_SON,
-            propre.notifications.son,
-        );
-    }
-
-    /// Réglages enregistrés ; ceux par défaut si le fichier est absent ou illisible. Ne modifie rien.
-    pub fn charger(dossier: &Dossier) -> Self {
-        lire_objet(&dossier.reglages()).map_or_else(Self::default, |objet| Self::depuis_objet(&objet))
-    }
-
-    /// Enregistre les réglages, assainis, en gardant tout le reste du fichier. Rien n'est écrit si rien ne change ;
-    /// sinon l'ancien fichier est sauvegardé d'abord, et le nouveau n'est jamais laissé à moitié écrit.
-    ///
-    /// # Errors
-    /// [`Erreur::Fichier`] si la lecture, la sauvegarde ou l'écriture échoue ; l'ancien fichier reste alors intact.
-    pub fn enregistrer(&self, dossier: &Dossier) -> Result<(), Erreur> {
-        ecrire(dossier, |socle| self.verser_dans(socle))
-    }
-}
-
-/// Modifie les réglages du socle, avec les garanties de [`Reglages::enregistrer`] : un fichier de l'ancien format est
-/// converti d'abord, rien n'est écrit si rien ne change, sinon une sauvegarde est faite, puis le socle écrit sans
-/// jamais laisser un fichier à moitié écrit, et note ce qui a changé au journal.
+/// Modifie les réglages du socle : un fichier de l'ancien format est converti d'abord, rien n'est écrit si rien ne
+/// change, sinon une sauvegarde est faite, puis le socle écrit sans jamais laisser un fichier à moitié écrit, et note ce
+/// qui a changé au journal.
 fn ecrire(dossier: &Dossier, modification: impl FnOnce(&mut ReglagesSocle)) -> Result<(), Erreur> {
     let chemin = dossier.reglages();
     convertir_l_ancien_format(dossier);
@@ -218,9 +72,9 @@ fn ecrire(dossier: &Dossier, modification: impl FnOnce(&mut ReglagesSocle)) -> R
     socle.enregistrer(dossier)
 }
 
-/// Modifie une section de `reglages.json` que [`Reglages`] ne gère pas (`workflows`…), rangée sous `appli`, avec les
-/// mêmes garanties que [`Reglages::enregistrer`]. Une section qui n'est pas un objet repart vide ; une section vidée
-/// est retirée.
+/// Modifie une section de Studio dans `reglages.json` (`workflows`…), rangée sous `appli`. Un fichier de l'ancien
+/// format est converti d'abord ; rien n'est écrit si rien ne change, sinon l'ancien fichier est sauvegardé. Une section
+/// qui n'est pas un objet repart vide ; une section vidée est retirée.
 ///
 /// # Errors
 /// [`Erreur::Fichier`] si la lecture, la sauvegarde ou l'écriture échoue ; l'ancien fichier reste alors intact.
@@ -241,9 +95,9 @@ pub fn modifier_section(
     })
 }
 
-/// Une section de `reglages.json`, telle qu'elle est dans le fichier : pour les réglages que [`Reglages`] ne gère
-/// pas (emplacements, favoris…). Lit l'ancien format comme le nouveau, sans rien écrire. Rien si le fichier est
-/// absent ou illisible, ou si la section n'est pas un objet.
+/// Une section de Studio dans `reglages.json` (emplacements, favoris…), telle qu'elle est dans le fichier. Lit l'ancien
+/// format comme le nouveau, sans rien écrire. Rien si le fichier est absent ou illisible, ou si la section n'est pas un
+/// objet.
 pub fn section(dossier: &Dossier, nom: &str) -> Option<Objet> {
     let objet = lire_objet(&dossier.reglages())?;
     let ou_est_elle = if est_au_format_du_socle(&objet) {
@@ -406,25 +260,6 @@ fn lire_objet(chemin: &Path) -> Option<Objet> {
     }
 }
 
-/// Un booléen rangé dans une section ; rien s'il manque ou n'est pas un booléen.
-fn booleen(appli: &Objet, section: &str, cle: &str) -> Option<bool> {
-    appli.get(section)?.get(cle)?.as_bool()
-}
-
-/// Pose un booléen dans une section de `appli`, en gardant ses autres clés. Une section qui n'est pas un objet est
-/// remplacée.
-fn poser(appli: &mut Objet, section: &str, cle: &str, valeur: bool) {
-    let entree = appli
-        .entry(section)
-        .or_insert_with(|| Value::Object(Objet::new()));
-    if !entree.is_object() {
-        *entree = Value::Object(Objet::new());
-    }
-    if let Value::Object(objet) = entree {
-        objet.insert(cle.to_owned(), Value::Bool(valeur));
-    }
-}
-
 /// Copie `reglages.json` dans `sauvegardes\reglages-AAAAMMJJ-HHMMSS-micro.json`, puis ne garde que les
 /// [`SAUVEGARDES_GARDEES`] dernières copies.
 fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Result<PathBuf, Erreur> {
@@ -534,90 +369,35 @@ mod tests {
         noms
     }
 
-    #[test]
-    fn un_fichier_absent_donne_les_reglages_par_defaut() {
-        let temp = tempfile::tempdir().unwrap();
-        assert_eq!(Reglages::charger(&Dossier::a(temp.path())), Reglages::default());
+    /// Écrit une section de Studio : la seule écriture que le module offre.
+    fn ecrire_les_etapes(dossier: &Dossier, etapes: u32) {
+        modifier_section(dossier, "workflows", |s| {
+            s.insert("krea2_turbo".to_owned(), serde_json::json!({"etapes": etapes}));
+        })
+        .unwrap();
     }
 
     #[test]
-    fn un_fichier_illisible_donne_les_reglages_par_defaut() {
-        assert_eq!(Reglages::depuis_json("{ pas du json"), Reglages::default());
-        assert_eq!(Reglages::depuis_json("[]"), Reglages::default());
-        let (_temp, dossier) = dossier_avec("{ pas du json");
-        assert_eq!(Reglages::charger(&dossier), Reglages::default());
-    }
-
-    #[test]
-    fn enregistrer_puis_charger_rend_les_memes_reglages() {
+    fn un_fichier_illisible_ou_absent_ne_donne_aucune_section() {
         let temp = tempfile::tempdir().unwrap();
-        let dossier = Dossier::a(temp.path());
-        let reglages = Reglages {
-            fond: ReglagesFond {
-                actif: false,
-                vitesse: Vitesse::Rapide,
-                minimum: 3,
-                maximum: 9,
-            },
-            proposer_installation: false,
-            chercher_mises_a_jour: false,
-            notifications: ReglagesNotifications {
-                active: false,
-                son: false,
-            },
-        };
-        reglages.enregistrer(&dossier).unwrap();
-        assert_eq!(Reglages::charger(&dossier), reglages);
+        assert!(section(&Dossier::a(temp.path()), "workflows").is_none());
+        for texte in ["{ pas du json", "[]"] {
+            let (_temp, dossier) = dossier_avec(texte);
+            assert!(section(&dossier, "workflows").is_none(), "{texte}");
+        }
     }
 
     #[test]
     fn le_fichier_ecrit_est_au_format_du_socle() {
         let temp = tempfile::tempdir().unwrap();
         let dossier = Dossier::a(temp.path());
-        Reglages::default().enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 8);
         let v = fichier(&dossier);
         assert_eq!(v["format"], Value::from(aria_coeur::reglages::FORMAT));
-        assert_eq!(v["chercherMisesAJour"], Value::Bool(true));
-        assert_eq!(v["notifications"], Value::Bool(true));
-        assert_eq!(v["fond"]["vitesse"], Value::from("normale"));
-        assert_eq!(v["appli"][SECTION_INSTALLATION][CLE_PROPOSEE], Value::Bool(true));
-        assert_eq!(v["appli"][SECTION_NOTIFICATIONS][CLE_SON], Value::Bool(true));
-        assert!(
-            v.get("installation").is_none(),
-            "plus de section au premier niveau"
-        );
-        assert!(v.get("mises_a_jour").is_none());
+        assert_eq!(v["appli"]["workflows"]["krea2_turbo"]["etapes"], Value::from(8));
+        assert!(v.get("workflows").is_none(), "plus de section au premier niveau");
         // Et le socle le relit tel quel, sans rien y perdre.
         assert!(ReglagesSocle::lire(&dossier).intacte);
-    }
-
-    #[test]
-    fn les_reglages_de_la_v2_sont_lus_sans_rien_ecrire() {
-        let (_temp, dossier) = dossier_avec(FICHIER_V2);
-        let r = Reglages::charger(&dossier);
-        assert!(!r.proposer_installation);
-        assert!(!r.chercher_mises_a_jour);
-        // La v2 a écrit `"notifications": {"active": true, "son": false}`.
-        assert_eq!(
-            r.notifications,
-            ReglagesNotifications {
-                active: true,
-                son: false,
-            }
-        );
-        assert_eq!(
-            r.fond,
-            ReglagesFond {
-                actif: true,
-                vitesse: Vitesse::Rapide,
-                minimum: 3,
-                maximum: 9,
-            }
-        );
-        // Lire n'écrit jamais : une v2 installée lue par l'essai reste telle quelle.
-        assert_eq!(fs::read_to_string(dossier.reglages()).unwrap(), FICHIER_V2);
-        assert!(sauvegardes(&dossier).is_empty());
-        assert!(journal::lire(&dossier).is_empty());
     }
 
     #[test]
@@ -628,7 +408,10 @@ mod tests {
             Value::from("D:\\IA\\modèles")
         );
         assert!(section(&dossier, "absente").is_none());
+        // Lire n'écrit jamais : une v2 installée lue par l'essai reste telle quelle.
         assert_eq!(fs::read_to_string(dossier.reglages()).unwrap(), FICHIER_V2);
+        assert!(sauvegardes(&dossier).is_empty());
+        assert!(journal::lire(&dossier).is_empty());
 
         convertir_a(&dossier, date()).unwrap();
         assert_eq!(
@@ -713,15 +496,23 @@ mod tests {
     }
 
     #[test]
-    fn le_fichier_converti_se_relit_intact_et_donne_les_memes_reglages() {
+    fn le_socle_relit_le_fichier_converti_avec_les_reglages_de_la_v2() {
         let (_temp, dossier) = dossier_avec(FICHIER_V2);
-        let avant = Reglages::charger(&dossier);
         convertir_a(&dossier, date()).unwrap();
-        assert!(
-            ReglagesSocle::lire(&dossier).intacte,
-            "le socle ne perd rien en le relisant"
+        let lecture = ReglagesSocle::lire(&dossier);
+        assert!(lecture.intacte, "le socle ne perd rien en le relisant");
+        let reglages = lecture.reglages;
+        assert_eq!(
+            reglages.fond,
+            aria_coeur::ReglagesFond {
+                actif: true,
+                vitesse: aria_coeur::Vitesse::Rapide,
+                minimum: 3,
+                maximum: 9,
+            }
         );
-        assert_eq!(Reglages::charger(&dossier), avant);
+        assert!(!reglages.chercher_mises_a_jour);
+        assert!(reglages.notifications);
     }
 
     #[test]
@@ -795,43 +586,35 @@ mod tests {
     }
 
     #[test]
-    fn enregistrer_convertit_d_abord_puis_garde_toutes_les_sections() {
+    fn ecrire_convertit_d_abord_puis_garde_toutes_les_sections() {
         let (_temp, dossier) = dossier_avec(FICHIER_V2);
         let avant: Value = serde_json::from_str(FICHIER_V2).unwrap();
-        let reglages = Reglages {
-            proposer_installation: true,
-            chercher_mises_a_jour: true,
-            ..Reglages::charger(&dossier)
-        };
-        reglages.enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 12);
         let apres = fichier(&dossier);
         for section in [
             "migration",
             "emplacements",
             "favoris",
             "assistant",
+            "installation",
             "loras",
             "llm",
-            "workflows",
             "securite",
         ] {
             assert_eq!(apres["appli"][section], avant[section], "section {section}");
         }
-        assert_eq!(apres["appli"]["installation"]["proposee"], Value::Bool(true));
-        assert_eq!(apres["appli"]["installation"]["autre"], Value::from(1));
-        assert_eq!(apres["chercherMisesAJour"], Value::Bool(true));
+        assert_eq!(
+            apres["appli"]["workflows"]["krea2_turbo"]["etapes"],
+            Value::from(12)
+        );
+        assert_eq!(apres["chercherMisesAJour"], Value::Bool(false));
         assert_eq!(apres["fond"], avant["fond"]);
-        assert_eq!(Reglages::charger(&dossier), reglages);
     }
 
     #[test]
     fn une_sauvegarde_est_faite_avant_d_ecrire() {
         let (_temp, dossier) = dossier_avec(FICHIER_V2);
-        let reglages = Reglages {
-            chercher_mises_a_jour: true,
-            ..Reglages::charger(&dossier)
-        };
-        reglages.enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 12);
         let noms = sauvegardes(&dossier);
         // L'original de la v2 (conversion), puis le fichier converti (sauvegarde courante).
         assert_eq!(noms.len(), 2, "{noms:?}");
@@ -844,8 +627,8 @@ mod tests {
             serde_json::from_str(&fs::read_to_string(dossier.sauvegardes().join(courante)).unwrap()).unwrap();
         assert!(est_au_format_du_socle(copie.as_object().unwrap()));
         assert_eq!(
-            copie["chercherMisesAJour"],
-            Value::Bool(false),
+            copie["appli"]["workflows"]["krea2_turbo"]["etapes"],
+            Value::from(8),
             "l'état d'avant le changement"
         );
     }
@@ -854,15 +637,11 @@ mod tests {
     fn rien_n_est_ecrit_si_rien_ne_change() {
         let temp = tempfile::tempdir().unwrap();
         let dossier = Dossier::a(temp.path());
-        let reglages = Reglages {
-            chercher_mises_a_jour: false,
-            ..Reglages::default()
-        };
-        reglages.enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 8);
         let ecrit = fs::read_to_string(dossier.reglages()).unwrap();
         let avant = sauvegardes(&dossier).len();
         let ops = journal::lire(&dossier).len();
-        reglages.enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 8);
         assert_eq!(fs::read_to_string(dossier.reglages()).unwrap(), ecrit);
         assert_eq!(sauvegardes(&dossier).len(), avant, "pas de sauvegarde de plus");
         assert_eq!(journal::lire(&dossier).len(), ops, "rien de noté de plus");
@@ -873,26 +652,18 @@ mod tests {
         let (_temp, dossier) = dossier_avec(FICHIER_V2);
         convertir_a(&dossier, date()).unwrap();
         let notes = journal::lire(&dossier).len();
-        let reglages = Reglages {
-            chercher_mises_a_jour: true,
-            ..Reglages::charger(&dossier)
-        };
-        reglages.enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 12);
         let ops = journal::lire(&dossier);
         assert_eq!(ops.len(), notes + 1);
         let derniere = ops.last().unwrap();
         assert_eq!(derniere.genre, "réglages");
-        assert!(
-            derniere.bilan.contains("chercherMisesAJour"),
-            "{}",
-            derniere.bilan
-        );
+        assert!(derniere.bilan.contains("appli"), "{}", derniere.bilan);
     }
 
     #[test]
     fn un_fichier_illisible_est_copie_avant_d_etre_reecrit() {
         let (_temp, dossier) = dossier_avec("{ pas du json");
-        Reglages::default().enregistrer(&dossier).unwrap();
+        ecrire_les_etapes(&dossier, 8);
         let noms = sauvegardes(&dossier);
         assert!(!noms.is_empty(), "une copie est gardée : {noms:?}");
         assert!(
@@ -901,8 +672,7 @@ mod tests {
             ),
             "{noms:?}"
         );
-        assert_eq!(Reglages::charger(&dossier), Reglages::default());
-        assert!(fichier(&dossier).is_object());
+        assert!(section(&dossier, "workflows").is_some());
     }
 
     #[test]
@@ -939,70 +709,6 @@ mod tests {
         assert!(!est_sauvegarde("reglages-20261122-141005.json"));
         assert!(!est_sauvegarde("2026-11-22_14-10-05_reglages.json"));
         assert!(!est_sauvegarde("reglages-2026112a-141005-123456.json"));
-    }
-
-    #[test]
-    fn les_bornes_du_fond_sont_ramenees_et_remises_dans_l_ordre() {
-        let r = Reglages::depuis_json(r#"{ "fond": { "minimum": 40, "maximum": -3 } }"#);
-        assert_eq!((r.fond.minimum, r.fond.maximum), (1, 12));
-        let r = Reglages::depuis_json(r#"{ "fond": { "minimum": 8, "maximum": 4 } }"#);
-        assert_eq!((r.fond.minimum, r.fond.maximum), (4, 8));
-    }
-
-    #[test]
-    fn une_vitesse_inconnue_donne_normale() {
-        for valeur in ["\"turbo\"", "12", "null", "\" RAPIDE \""] {
-            let texte = String::from(r#"{ "fond": { "vitesse": "#) + valeur + " } }";
-            let r = Reglages::depuis_json(&texte);
-            let attendue = if valeur.contains("RAPIDE") {
-                Vitesse::Rapide
-            } else {
-                Vitesse::Normale
-            };
-            assert_eq!(r.fond.vitesse, attendue, "{valeur}");
-        }
-    }
-
-    #[test]
-    fn un_champ_manquant_ou_d_un_mauvais_type_prend_sa_valeur_par_defaut() {
-        let r = Reglages::depuis_json(r#"{ "mises_a_jour": { "active": false } }"#);
-        assert!(!r.chercher_mises_a_jour);
-        assert!(r.proposer_installation);
-        assert_eq!(r.fond, ReglagesFond::default());
-        let r = Reglages::depuis_json(r#"{ "installation": { "proposee": "non" }, "mises_a_jour": 3 }"#);
-        assert!(r.proposer_installation);
-        assert!(r.chercher_mises_a_jour);
-    }
-
-    #[test]
-    fn les_notifications_gardent_les_cles_de_la_v2_et_les_autres() {
-        // Sans section : cochées toutes les deux, comme en v2 ; une clé absente ou d'un mauvais type aussi.
-        assert_eq!(
-            Reglages::depuis_json("{}").notifications,
-            ReglagesNotifications::default()
-        );
-        let r = Reglages::depuis_json(r#"{ "notifications": { "active": false, "son": "oui" } }"#);
-        assert_eq!(
-            r.notifications,
-            ReglagesNotifications {
-                active: false,
-                son: true,
-            }
-        );
-        // Une clé d'une autre version reste dans la section quand on change le son.
-        let (_temp, dossier) = dossier_avec(r#"{"notifications": {"son": true, "autre": 3}}"#);
-        let reglages = Reglages {
-            notifications: ReglagesNotifications {
-                active: true,
-                son: false,
-            },
-            ..Reglages::charger(&dossier)
-        };
-        reglages.enregistrer(&dossier).unwrap();
-        let ecrit = fichier(&dossier);
-        assert_eq!(ecrit["notifications"], Value::Bool(true));
-        assert_eq!(ecrit["appli"]["notifications"]["son"], Value::Bool(false));
-        assert_eq!(ecrit["appli"]["notifications"]["autre"], Value::from(3));
     }
 
     #[test]
