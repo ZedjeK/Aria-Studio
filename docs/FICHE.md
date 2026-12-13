@@ -142,8 +142,10 @@ d'une dérogation écrite.
   vérification des droits du dossier n'est pas faite, et le contrat ne l'exige pas : l'appli n'est jamais élevée.
 - **Pont de mise à jour depuis la v2** : jamais essayé sur une vraie v2 installée (`tools/essai-pont-v2.ps1` et
   `docs/migration/ESSAI-PONT.md` sont prêts, pas rejoués).
-- **Fonctions jamais essayées en vrai** : celles qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
-  choisir, expliquer), le menu de l'icône et le serveur MCP branché à Claude Code (`docs/migration/PARITE.md`).
+- **Essai réel** du 2026-12-13 sur `3.0.0-essai.3` (RTX 4080 SUPER, moteurs et modèles d'une v2) : image, retouche avec
+  consigne traduite, clip, écriture et vérification par le LLM. **Jamais essayés en vrai** : contrôle qualité, directions,
+  choisir, expliquer, les séquences, les voix, un casting, le menu de l'icône et le serveur MCP branché à Claude Code
+  (`docs/migration/PARITE.md`).
 
 ## Écarts au contrat v2.11.0 du modèle
 
