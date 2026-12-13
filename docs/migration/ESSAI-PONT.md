@@ -73,9 +73,25 @@ disparaît (environ 12 s), puis la v3 s'ouvre depuis `programme\`.
 
 ## 6. Retour à la v2
 
-Fermer la v3 (⏻ Quitter), puis lancer `programme.precedent\Aria-Studio.exe` : la v2 repart avec ses données. Pour
-revenir à l'état d'avant l'essai, remettre `programme.precedent\` à la place de `programme\` (renommer l'un, puis
-l'autre) et restaurer `cache\mise_a_jour.json.avant-essai`.
+**Lancer la v2 ne suffit pas** : la v3 a converti `reglages.json` et `journal.json` à son format, et la v2 n'y verrait
+plus ses réglages. Ferme la v3 (⏻ Quitter), puis remets le programme de la v2 et les copies faites avant la conversion :
+
+```powershell
+$maison = "$env:USERPROFILE\.Aria-Studio"
+Rename-Item "$maison\programme" programme.v3
+Rename-Item "$maison\programme.precedent" programme
+foreach ($nom in 'reglages', 'journal') {
+    $copie = Get-ChildItem "$maison\sauvegardes\$nom-avant-socle-*.json" | Sort-Object Name | Select-Object -Last 1
+    if ($copie) {
+        Copy-Item "$maison\$nom.json" "$maison\sauvegardes\$nom-remplace-par-le-retour.json" -Force
+        Copy-Item -LiteralPath $copie.FullName -Destination "$maison\$nom.json" -Force
+    }
+}
+```
+
+Lance ensuite `programme\Aria-Studio.exe`. Ce que tu as réglé dans la v3 ne passe pas dans la v2 ; les fichiers remplacés
+restent dans `sauvegardes\`, et `programme.v3\` peut être supprimé. Après l'essai du pont, restaurer aussi
+`cache\mise_a_jour.json.avant-essai`.
 
 ## 7. Cas d'échec à essayer ensuite
 
