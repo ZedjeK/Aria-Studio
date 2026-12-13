@@ -55,8 +55,8 @@ d'essai. À la fin, il lit le journal, échoue si une clé a été reprise du co
 
 ```powershell
 $essai = "$env:USERPROFILE\Desktop\Essai-Aria-v3"
-Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.4.zip" -DestinationPath $essai
-.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.4\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
+Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.5.zip" -DestinationPath $essai
+.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.5\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
 ```
 
 `-Secondes 0` laisse l'appli ouverte jusqu'à ce que tu la fermes par « Quitter » ; un nombre de secondes la ferme seul
@@ -65,7 +65,7 @@ au bout de ce temps. Le script refuse de se lancer si un `Aria-Studio` tourne d�
 Vérifier l'empreinte du zip, avant de le décompresser :
 
 ```powershell
-(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.4.zip" -Algorithm SHA256).Hash
+(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.5.zip" -Algorithm SHA256).Hash
 ```
 
 Elle doit être celle de la ligne du fichier `.sha256`. L'exe n'est pas signé : Windows SmartScreen peut demander une
@@ -206,20 +206,22 @@ Elles n'existaient pas en v2 : ce sont elles qui ont le plus besoin d'un vrai LL
 
 À faire une fois l'essai en profil jetable passé, **sur un PC où la v2 n'est pas installée** d'abord, puis sur un PC qui l'a.
 C'est le seul essai qui touche à `%USERPROFILE%\.Aria-Studio`. Sauvegarder ce dossier (au moins `reglages.json`,
-`journal.json` et `data\`) avant la seconde passe.
+`journal.json` et `data\`) avant la seconde passe. **Jamais avec les essais 2 à 4** sur un PC qui a la v2 : ils
+convertissaient `reglages.json` dès l'ouverture, même quand on annulait.
 
 1. Décompresser d'abord le zip en entier (section 2).
 2. Lancer `Aria-Studio.exe` depuis le dossier décompressé. Une fenêtre « Installer Aria Studio » s'ouvre avant celle de
    l'appli : « Dossier d'installation » (`%USERPROFILE%\.Aria-Studio\programme`), la case « Créer un raccourci sur le
    Bureau » (décochée d'office ; si un raccourci existe, la case devient « Mettre à jour le raccourci du Bureau »), puis
-   « Installer ». Refuser l'installation ferme l'appli.
+   « Installer ». Refuser l'installation ferme l'appli, et `reglages.json` d'une v2 reste tel quel.
 3. « Installer » : la fenêtre se ferme d'elle-même, et l'appli se relance depuis `programme\`. Relever : `programme\`
    contient `Aria-Studio.exe`, `fichiers.txt`, `BUILDINFO.txt` et `LICENCES-TIERS.txt` ; le Journal dit « Installation » ;
    le raccourci du Bureau, s'il a été demandé, ouvre bien `programme\Aria-Studio.exe`.
-4. Une seconde passe avec une **v2 installée** (`programme\` sans `fichiers.txt`) : la v2 est gardée entière dans
+4. Une seconde passe avec une **v2 installée** (`programme\` sans `fichiers.txt`). Fermer d'abord la v2 et les logiciels
+   qui utilisent son connecteur MCP (Claude) : leurs `python.exe` tournent dans `programme\`. La v2 est gardée entière dans
    `programme.precedent\` (son Python, son interface : on peut la remettre), la v3 prend un `programme\` neuf, et la
    fenêtre demande de fermer la v2. Si le démarrage avec Windows était coché, l'entrée « Aria Studio » vise l'exe
-   installé.
+   installé. Le connecteur MCP de la v2 ne marche plus : le rebrancher depuis Réglages → Claude (MCP).
 
 Le raccourci du Bureau et ce vrai clic sont les deux points que les tests ne couvrent pas (voir PARITE.md, sections 2
 et 6) : les noter avec soin.
@@ -235,7 +237,7 @@ installe. Le déroulé complet est dans [ESSAI-PONT.md](ESSAI-PONT.md) ; en rés
    témoin `app\__init__.py` à la version que la v2 attend (elle refuse un numéro d'essai) :
 
 ```powershell
-.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.4.zip" -AmorcerCache
+.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.5.zip" -AmorcerCache
 ```
 
 3. Dans une autre fenêtre PowerShell, lancer la v2 avec `ARIA_TESTS_ISOLES=1` et
