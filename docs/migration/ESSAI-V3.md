@@ -219,7 +219,7 @@ convertissaient `reglages.json` dès l'ouverture, même quand on annulait.
    le raccourci du Bureau, s'il a été demandé, ouvre bien `programme\Aria-Studio.exe`.
 4. Une seconde passe avec une **v2 installée** (`programme\` sans `fichiers.txt`). Fermer d'abord la v2 et les logiciels
    qui utilisent son connecteur MCP (Claude) : leurs `python.exe` tournent dans `programme\`. La v2 est gardée entière dans
-   `programme.precedent\` (son Python, son interface : on peut la remettre), la v3 prend un `programme\` neuf, et la
+   `programme.precedent\` (son Python, son interface ; pour y revenir : [ESSAI-PONT.md](ESSAI-PONT.md), section 6), la v3 prend un `programme\` neuf, et la
    fenêtre demande de fermer la v2. Si le démarrage avec Windows était coché, l'entrée « Aria Studio » vise l'exe
    installé. Le connecteur MCP de la v2 ne marche plus : le rebrancher depuis Réglages → Claude (MCP).
 
@@ -245,7 +245,8 @@ installe. Le déroulé complet est dans [ESSAI-PONT.md](ESSAI-PONT.md) ; en rés
 4. Attendu : la v2 se ferme, son icône disparaît (environ 12 s), la v3 s'ouvre depuis `programme\` ; `programme.precedent\`
    contient la v2 entière ; ni `python\` ni `app\` dans `programme\`. Le Journal dira « Mise à jour non installée » :
    l'exe garde sa version d'essai alors que la v2 attendait `3.0.0` (écart propre à l'essai).
-5. Retour à la v2 : fermer la v3, lancer `programme.precedent\Aria-Studio.exe`.
+5. Retour à la v2 : suivre la section 6 d'[ESSAI-PONT.md](ESSAI-PONT.md). Lancer la v2 ne suffit pas, ses réglages
+   ont été convertis.
 
 Le script n'écrit qu'en local (`.work\essai-pont` du dépôt, et `cache\mise_a_jour.json` de la v2, dont l'ancien fichier est
 gardé en `.avant-essai`).
