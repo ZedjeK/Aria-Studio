@@ -212,3 +212,16 @@
     }}
   />
 {/if}
+
+<style>
+  /* Le thème du socle habille `input` et `select`, pas `textarea` : sans cette règle, une zone de texte sans style à
+     elle reste grise, au milieu du thème. Le style d'une page garde la priorité. */
+  :global(textarea) {
+    font: inherit;
+    color: var(--texte);
+    background: var(--fond);
+    border: 1px solid var(--ligne);
+    padding: 8px;
+    resize: vertical;
+  }
+</style>

@@ -17,7 +17,8 @@
 
   let { max, selection = $bindable(), signaler, apresChoix, version = 0 }: Props = $props();
 
-  let rushes = $state<Creation[]>([]);
+  /** `null` tant que la première lecture n'a pas répondu : « aucun rush » ne se dit qu'une fois qu'on le sait. */
+  let rushes = $state<Creation[] | null>(null);
   let vignettes = $state<Record<string, string>>({});
 
   function basculer(id: string) {
@@ -55,7 +56,10 @@
           }
         }
       } catch (e) {
-        if (!annule) signaler(messageErreur(e), true);
+        if (!annule) {
+          rushes ??= [];
+          signaler(messageErreur(e), true);
+        }
       }
     })();
     return () => {
@@ -65,7 +69,9 @@
   });
 </script>
 
-{#if rushes.length === 0}
+{#if rushes === null}
+  <p class="discret">Lecture…</p>
+{:else if rushes.length === 0}
   <p class="discret">Aucun rush pour l'instant : crée d'abord une image, ou prends-en une sur ton disque avec le bouton orange.</p>
 {:else}
   <div class="choix">
