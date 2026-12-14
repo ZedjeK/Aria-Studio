@@ -7,6 +7,10 @@ publication, ou se dit dans les notes de la version.
 Fais-la de préférence sur un Windows neuf, sans outils de développement : Windows Sandbox (Windows Pro) ou une machine
 virtuelle.
 
+Dans Windows Sandbox, le contrôle intelligent des applications (Smart App Control) peut être actif même si ton poste
+l'a coupé, et bloque alors un exe non signé : le script d'essai le coupe, dans le bac seulement. Une recette jouée ainsi
+ne prouve rien pour un PC où il est actif.
+
 ## Avant le tag
 
 Un tag `vX.Y.Z` ne se déplace plus : une remarque qui arrive après lui coûte un numéro de version.

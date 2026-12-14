@@ -96,10 +96,6 @@
     width: 7em;
   }
 
-  select {
-    max-width: 100%;
-  }
-
   .aide {
     margin: 0;
     color: var(--texte-2);

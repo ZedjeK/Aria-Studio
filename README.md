@@ -111,7 +111,8 @@ la carte graphique à la fois, et un moteur attend que les autres applis la rend
      du zip reste tel quel : tu peux le supprimer ensuite ;
    - **Ne pas installer** : fermer la fenêtre ferme Aria, sans rien copier.
 3. L'exe n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur
-   *Informations complémentaires*, puis sur *Exécuter quand même*.
+   *Informations complémentaires*, puis sur *Exécuter quand même*. Si le Contrôle intelligent des applications est
+   actif, Windows refuse l'exe sans proposer ce bouton (voir « Limites à connaître »).
 4. Au premier lancement, l'**assistant** te guide :
    1. **Ta machine** : carte graphique, pilote, mémoire ;
    2. **Moteurs** : ComfyUI et llama.cpp, dans les versions testées avec Aria, téléchargés depuis leur release GitHub
@@ -257,7 +258,9 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par accident :
 
 - **L'exe n'est pas signé.** La signature de code n'est pas gratuite : Windows SmartScreen affiche un avertissement au
-  premier lancement, et rien ne prouve à Windows qui a fabriqué l'exe.
+  premier lancement, et rien ne prouve à Windows qui a fabriqué l'exe. Sur un PC où le Contrôle intelligent des
+  applications est actif, Windows refuse un exe non signé, sans exception possible pour une seule appli : tant qu'Aria
+  n'est pas signée, elle ne peut pas s'y lancer.
 - **Tes clés d'accès ne sont pas protégées d'un programme de ton compte.** Le chiffrement DPAPI les protège contre
   quelqu'un qui copierait tes fichiers (une autre session Windows, un disque emporté). Il ne les protège pas d'un
   programme lancé sous ton compte Windows : celui-là peut déchiffrer `secrets\` comme Aria le fait.
