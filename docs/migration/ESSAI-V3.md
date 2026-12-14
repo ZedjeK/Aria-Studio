@@ -71,6 +71,20 @@ Vérifier l'empreinte du zip, avant de le décompresser :
 Elle doit être celle de la ligne du fichier `.sha256`. L'exe n'est pas signé : Windows SmartScreen peut demander une
 confirmation au premier lancement (« Informations complémentaires », puis « Exécuter quand même »).
 
+Le **Contrôle intelligent des applications** de Windows 11 est une autre protection, plus stricte. Activé, il peut
+refuser l'exe (« Une stratégie de contrôle d'application a bloqué ce fichier ») sans rien proposer pour passer outre, et
+[Microsoft ne prévoit aucune exception pour une seule
+appli](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions).
+Regarde son état avant l'essai (`On` : activé ; `Off` : désactivé) :
+
+```powershell
+(Get-MpComputerStatus).SmartAppControlState
+```
+
+S'il est activé, prends de préférence un autre PC. Le désactiver (Sécurité Windows) retire cette protection pour toutes
+les applis du PC : c'est ton choix. Selon la même page, les mises à jour récentes de Windows permettent de le réactiver
+sans réinstaller, sauf dans certains cas.
+
 ## 3. Les modèles et les moteurs
 
 Deux façons de faire, selon ce que le PC a déjà. Le profil d'essai est neuf : la v3 ne reprend plus d'elle-même les
