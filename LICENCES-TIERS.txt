@@ -162,7 +162,7 @@ Modèles et LLM proposés par Aria
 -------------------------------------
 
 === Partie générée par tools\licences-tierces.ps1 : ne pas la modifier à la main ===
-Cargo.lock (SHA-256, fins de ligne LF) : 897d4091b3a025a9fba7c05cd27d961fc89027e4a1eb1e9a60a3c35b993db84d
+Cargo.lock (SHA-256, fins de ligne LF) : f65c041a6ba639edf8014b8cbc6d7e020fa4fdc720b151ba0006acfd4e5f1985
 
 Bibliothèque standard de Rust 1.100.0 (rust-toolchain.toml), compilée dans l'exe
   Source  : https://github.com/rust-lang/rust
@@ -195,7 +195,7 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   chrono 0.4.45 : MIT OR Apache-2.0 : https://github.com/chronotope/chrono
   const-oid 0.10.3 : Apache-2.0 OR MIT : https://github.com/RustCrypto/formats
   constant_time_eq 0.6.1 : CC0-1.0 OR MIT-0 OR Apache-2.0 : https://codeberg.org/cesarb/constant_time_eq
-  cookie 0.18.2 : MIT OR Apache-2.0 : https://github.com/SergioBenitez/cookie-rs
+  cookie 0.18.3 : MIT OR Apache-2.0 : https://github.com/SergioBenitez/cookie-rs
   core_detect 1.0.0 : MIT/Apache-2.0 : https://github.com/thomcc/core_detect
   cpufeatures 0.3.1 : MIT OR Apache-2.0 : https://github.com/RustCrypto/utils
   crc32fast 1.5.5 : MIT OR Apache-2.0 : https://github.com/srijs/rust-crc32fast
@@ -2649,7 +2649,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour cookie 0.18.2 : LICENSE-APACHE
+Pour cookie 0.18.3 : LICENSE-APACHE
 
                               Apache License
                         Version 2.0, January 2004
@@ -2855,7 +2855,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-Pour cookie 0.18.2 : LICENSE-MIT
+Pour cookie 0.18.3 : LICENSE-MIT
 
 Copyright (c) 2017 Sergio Benitez
 Copyright (c) 2014 Alex Crichton
