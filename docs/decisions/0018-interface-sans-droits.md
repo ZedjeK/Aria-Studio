@@ -2,7 +2,8 @@
 
 Date : 2026-12-13. Acceptée. Revoit la partie « toute l'appli tourne élevée » de
 [0017](0017-appli-elevee-dossier-reserve.md) ; le reste de 0017 (installation dans `%ProgramFiles%`, tâche de
-démarrage, contrôle des droits du dossier) tient.
+démarrage, contrôle des droits du dossier) tient. [0019](0019-lectures-hors-du-journal.md) précise ce qui va au
+journal.
 
 ## Contexte
 
