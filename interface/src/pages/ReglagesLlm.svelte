@@ -130,7 +130,7 @@
 {/if}
 
 {#if etat && etat.llm.length === 0}
-  <p class="discret">Aucun LLM dans modelesllm. Les LLM téléchargés par la version 2 sont repris.</p>
+  <p class="discret">Aucun LLM dans modeles\llm. Les LLM téléchargés par la version 2 sont repris.</p>
 {:else if etat && llm}
   {#if etat.noteDefaut}<p class="discret">{etat.noteDefaut}</p>{/if}
 
