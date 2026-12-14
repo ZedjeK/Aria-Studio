@@ -357,9 +357,9 @@
 {:else if options.workflows.length === 0}
   <Panneau titre="Aucun modèle d'image prêt">
     <p>
-      Il manque des fichiers à {options.incomplets.join(', ') || 'tous les workflows'}. Le téléchargement des modèles
-      arrive dans une prochaine version : en attendant, ceux déjà téléchargés par la version 2 sont repris, et un
-      fichier déposé à la main dans le dossier des modèles compte dès que tu reviens sur cette page.
+      Il manque des fichiers à {options.incomplets.join(', ') || 'tous les workflows'}. Télécharge-les dans Modèles →
+      Workflows et LLM. Un fichier déposé à la main dans le dossier des modèles compte aussi, dès que tu reviens sur
+      cette page.
     </p>
   </Panneau>
 {:else}
