@@ -802,11 +802,11 @@ pub fn valider(contexte: &Contexte, demande: &Demande) -> Result<Validee, String
             ));
         }
         None if prets.is_empty() => {
+            // Celui qui est sur le disque : le checkpoint d'origine de la fiche peut être absent.
             let checkpoint = wf
-                .regle(&contexte.modeles, reglages.as_ref())
-                .get("modele")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
+                .presents(&contexte.modeles)
+                .into_iter()
+                .next()
                 .unwrap_or_default();
             return Err(format!(
                 "Checkpoint à valider : {checkpoint}. Ses steps ne sont pas connus : valide-les avant de t'en servir"
@@ -2094,6 +2094,25 @@ mod tests {
         // Les workflows vidéo ne sont pas proposés ; Qwen-Image est incomplet ici.
         assert!(o.workflows.iter().all(|w| w.id != "minimax_h3_t2v"));
         assert_eq!(o.incomplets, vec!["Qwen-Image 2.1".to_owned()]);
+    }
+
+    #[test]
+    fn le_checkpoint_a_valider_nomme_est_celui_du_disque() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, WORKFLOW_DEFAUT);
+        let wf = workflows::obtenir(WORKFLOW_DEFAUT).unwrap();
+        let famille = wf.dossier_modeles();
+        let origine = wf.modele_origine().unwrap();
+        let poids = |nom: &str| crate::modeles::destination(&ctx.modeles, &famille, nom).unwrap();
+        fs::remove_file(poids(&origine)).unwrap();
+        fs::write(poids("maison.safetensors"), b"poids").unwrap();
+        let mut d = demande("a fox");
+        d.workflow = Some(WORKFLOW_DEFAUT.to_owned());
+        let erreur = valider(&ctx, &d).unwrap_err();
+        assert!(
+            erreur.starts_with("Checkpoint à valider : maison.safetensors. "),
+            "{erreur}"
+        );
     }
 
     #[test]
