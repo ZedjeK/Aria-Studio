@@ -145,21 +145,23 @@ if ($Garder) {
 else {
     # Le profil est sous .work\essai-profil\ : on ne supprime que ce qu'on vient de créer.
     if ($profil.StartsWith($travail, [StringComparison]::OrdinalIgnoreCase)) {
-        # WebView2 garde ses fichiers ouverts quelques secondes après la fermeture de l'appli : on réessaie.
-        $supprime = $false
-        foreach ($essai in 1..30) {
+        # WebView2 tient encore ses fichiers quelques secondes après la fermeture : on réessaie. Un profil resté
+        # là ne doit pas cacher le résultat de l'essai, d'où un avertissement et pas une erreur.
+        $essaisRestants = 30
+        while (Test-Path -LiteralPath $profil) {
             try {
                 Remove-Item -LiteralPath $profil -Recurse -Force
-                $supprime = $true
-                break
             }
             catch {
-                Write-Verbose "Essai $essai : $($_.Exception.Message)"
+                $essaisRestants--
+                if ($essaisRestants -le 0) {
+                    Write-Warning "Profil d'essai non supprimé ($($_.Exception.Message)). Supprime-le à la main : $profil"
+                    break
+                }
                 Start-Sleep -Seconds 1
             }
         }
-        if ($supprime) { Write-Host "Profil d'essai supprimé." }
-        else { Write-Warning "Profil d'essai encore verrouillé, supprime-le à la main : $profil" }
+        if (-not (Test-Path -LiteralPath $profil)) { Write-Host "Profil d'essai supprimé." }
     }
 }
 if ($null -ne $echec) { throw $echec }

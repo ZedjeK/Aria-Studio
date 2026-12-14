@@ -5,7 +5,6 @@
 
 use std::sync::Arc;
 
-use aria_coeur::demarrage::quitter_demande;
 use studio_coeur::emplacements::Emplacements;
 use studio_coeur::{Dossier, identite, journal};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -62,13 +61,9 @@ pub fn greffon() -> TauriPlugin<Wry> {
 }
 
 /// Le démarrage de l'instance : reprise des clés de la v2, moteurs, Plateau, téléchargements, canal MCP et icône.
-/// Une fermeture demandée par `--quitter` ne démarre rien : il n'y a rien à fermer. Le socle pose aussi ce greffon
-/// pendant la proposition d'installation : rien ne démarre tant qu'elle n'est pas acceptée.
+/// Le socle ne pose ce greffon qu'à un lancement qui ouvre l'appli : ni pendant la proposition d'installation, ni pour
+/// `--quitter`.
 fn demarrer(app: &AppHandle) -> Result<(), String> {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if quitter_demande(&arguments) || crate::attend_l_installation() {
-        return Ok(());
-    }
     let profil = Dossier::du_profil().map_err(|e| e.to_string())?;
     // Les dossiers de Studio sont ceux du profil (ou ceux que l'utilisateur a choisis).
     let emplacements = Emplacements::decider(&profil);

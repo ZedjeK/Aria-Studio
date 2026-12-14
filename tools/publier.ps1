@@ -5,7 +5,8 @@ Les deux gestes d'une release qui restent à la personne qui la sort : poser le 
 .DESCRIPTION
 Fichier du socle commun : le même dans toutes les applis et dans le dépôt modèle.
 
-Deux appels séparés, chacun confirmé avant d'écrire quoi que ce soit :
+Deux appels séparés, chacun confirmé avant d'écrire quoi que ce soit : il faut taper le numéro de version, et la touche
+Entrée seule annule.
 
     .\tools\publier.ps1 -Version 1.4.0              contrôles, tag annoté, suivi du run, brouillon affiché
     .\tools\publier.ps1 -Version 1.4.0 -Publier     contrôle du brouillon et de ses fichiers, publication, relecture
@@ -29,7 +30,7 @@ Dans le dépôt modèle, la version est celle du socle (socle/coeur/Cargo.toml) 
 .\tools\publier.ps1 -Version 1.4.0 -WhatIf
 #>
 #Requires -Version 5.1
-[CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+[CmdletBinding(SupportsShouldProcess)]
 param(
     # La version à sortir, sans le « v » : X.Y.Z, ou X.Y.Z-essai.N pour une version d'essai.
     [Parameter(Mandatory)]
@@ -135,8 +136,19 @@ function Afficher-AvantLeTag {
     Write-Host ''
 }
 
+# Une touche Entrée ne publie rien : la confirmation est le numéro de version, tapé en entier. -Oui et -Confirm:$false
+# passent la question (la préférence vaut alors « None »).
+function Confirmer-Version([string]$geste) {
+    if ($ConfirmPreference -eq 'None') { return $true }
+    try { $saisie = Read-Host "$geste. Tape $Version pour confirmer (Entrée seule annule)" }
+    catch { throw 'La question ne peut pas se poser ici : relance avec -Oui.' }
+    if ("$saisie".Trim() -ceq $Version) { return $true }
+    Write-Host 'Annulé : rien n''a été écrit.'
+    return $false
+}
+
 function Poser-Tag {
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess)]
     param([string]$depot, [int]$attente)
     Write-Host "Contrôles avant le tag $tag"
     $branche = (Lancer gh @('api', "repos/$depot", '--jq', '.default_branch'))[0]
@@ -159,6 +171,7 @@ function Poser-Tag {
     Afficher-AvantLeTag
 
     if (-not $PSCmdlet.ShouldProcess("$depot, commit $sha", "Poser et pousser le tag $tag")) { return }
+    if (-not (Confirmer-Version "Poser et pousser le tag $tag sur $sha de $depot")) { return }
 
     $null = Lancer git @('tag', '-a', $tag, '-m', "Version $Version", $sha)
     $null = Lancer git @('push', 'origin', "refs/tags/$tag")
@@ -193,7 +206,7 @@ function Poser-Tag {
 }
 
 function Publier-Release {
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess)]
     param([string]$depot, [bool]$forcerPreversion)
     Write-Host "Contrôles avant la publication de $tag"
     $release = Lire-Release $depot
@@ -219,6 +232,7 @@ function Publier-Release {
     $preversion = $essai -or $forcerPreversion
     $action = if ($preversion) { 'Publier en préversion (aucun utilisateur prévenu)' } else { 'Publier : les utilisateurs seront prévenus' }
     if (-not $PSCmdlet.ShouldProcess("$depot, release $tag", $action)) { return }
+    if (-not (Confirmer-Version "$action ($depot, release $tag)")) { return }
 
     $options = @('release', 'edit', $tag, '--repo', $depot, '--draft=false')
     if ($preversion) { $options += '--prerelease' }

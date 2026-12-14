@@ -81,9 +81,10 @@ fn lancement_sans_fenetre() -> Option<i32> {
 
 /// Le journal et `reglages.json` de la v2 se convertissent avant tout ce que le socle écrit : il remplacerait le
 /// journal de la v2 par le sien à sa première ligne, et perdrait les sections de Studio de `reglages.json` à sa
-/// première écriture. Tant que l'installation n'est pas acceptée, seul le journal est converti (le socle y écrit quoi
-/// qu'il arrive, et la v2 le relit) : `reglages.json` reste celui de la v2, qui n'y verrait plus ses sections. Le socle déclare l'identité dans `fenetre::lancer`, une seule fois : ici, le dossier de données
-/// se calcule sans la lui demander (`identite::DOSSIER_DONNEES`, le même nom que celui qu'elle en tire).
+/// première écriture. Tant que l'installation n'est pas acceptée, seul le journal est converti (le socle y note
+/// l'installation dès l'accord, et la v2 le relit) : `reglages.json` reste celui de la v2, qui n'y verrait plus ses
+/// sections. Le socle déclare l'identité dans `fenetre::lancer`, une seule fois : ici, le dossier de données se calcule
+/// sans la lui demander (`identite::DOSSIER_DONNEES`, le même nom que celui qu'elle en tire).
 fn convertir_les_anciens_formats() {
     let Some(dossier) = dossier_du_profil() else {
         return;
@@ -104,8 +105,8 @@ fn convertir(dossier: &Dossier, avant_installation: bool) {
 }
 
 /// Ce lancement s'arrêtera-t-il sans ouvrir l'appli : installation proposée, ou zip à décompresser d'abord ? Tant que
-/// l'utilisateur n'a pas accepté, Studio ne convertit pas ses réglages, ne reprend aucune clé et ne démarre rien.
-pub(crate) fn attend_l_installation() -> bool {
+/// l'utilisateur n'a pas accepté, Studio ne convertit pas ses réglages.
+fn attend_l_installation() -> bool {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match (dossier_du_profil(), std::env::current_exe()) {
         (Some(dossier), Ok(exe)) => attend_ici(&exe, &dossier, &std::env::temp_dir(), &arguments),
@@ -324,7 +325,7 @@ mod tests {
         let (_temp, dossier) = profil_v2();
         convertir(&dossier, true);
         assert_eq!(fs::read_to_string(dossier.reglages()).unwrap(), REGLAGES_V2);
-        // Le socle écrit au journal avant de proposer l'installation : il est converti pour ne rien perdre.
+        // Le socle note l'installation au journal dès l'accord : il est converti avant, pour ne rien perdre.
         assert!(
             fs::read_to_string(dossier.journal())
                 .unwrap()
