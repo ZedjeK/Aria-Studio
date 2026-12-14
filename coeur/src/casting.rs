@@ -621,6 +621,45 @@ fn sortie(fichiers: Vec<(String, Vec<u8>)>) -> Option<(String, Vec<u8>)> {
     premiere
 }
 
+/// Un casting qui échoue avant sa première génération n'a rien à comparer : il ne reste pas à l'historique. N'efface
+/// que son fichier et des dossiers vides, jamais une image ; un échec laisse l'entrée, et l'erreur du casting se dit
+/// quand même.
+fn retirer_s_il_est_vide(data: &Path, id: &str) {
+    // `charger` refuse un identifiant douteux.
+    let Ok(r) = charger(data, id) else { return };
+    if total(&r) > 0 {
+        return;
+    }
+    let d = dossier_bancs(data).join(id);
+    if let Ok(lecture) = fs::read_dir(&d) {
+        for entree in lecture.filter_map(Result::ok) {
+            let _ = fs::remove_dir(entree.path()); // ne retire qu'un dossier vide
+        }
+    }
+    if fs::remove_file(d.join("resultats.json")).is_ok() {
+        let _ = fs::remove_dir(&d);
+    }
+}
+
+/// Exécute la commande d'un casting ([`derouler`]) ; s'il échoue sans rien avoir produit, son entrée est retirée.
+///
+/// # Errors
+/// Celles de [`derouler`].
+pub fn executer(
+    contexte: &Contexte,
+    generateur: &mut impl Generateur,
+    suivi: &Suivi<'_>,
+    c: &Commande,
+) -> Result<(), String> {
+    let fin = derouler(contexte, generateur, suivi, c);
+    if fin.is_err()
+        && let Some(id) = c.banc.as_deref()
+    {
+        retirer_s_il_est_vide(&contexte.data, id);
+    }
+    fin
+}
+
 /// Exécute un casting de génération : chaque modèle part d'une VRAM vide (sa première génération est « à froid »),
 /// tous les prompts avec toutes les seeds, mesures de durée et de pic de VRAM, puis la libération mesurée.
 ///
@@ -628,7 +667,7 @@ fn sortie(fichiers: Vec<(String, Vec<u8>)>) -> Option<(String, Vec<u8>)> {
 /// VRAM déjà occupée, filtre AS-18, workflow inconnu, ComfyUI qui échoue ou ne rend rien, annulation, ou fichiers
 /// qui ne s'écrivent pas. Les générations faites restent dans les résultats.
 #[allow(clippy::too_many_lines)] // le banc de la v2, gardé d'un tenant pour se relire à côté de lui
-pub fn executer(
+fn derouler(
     contexte: &Contexte,
     generateur: &mut impl Generateur,
     suivi: &Suivi<'_>,
@@ -1609,6 +1648,41 @@ mod tests {
         );
     }
 
+    /// Lance un casting texte vers image dont le faux générateur tombe en panne à la génération `panne`.
+    fn casting_en_panne(ctx: &Contexte, panne: usize) -> Commande {
+        texte_vers_image_complet(ctx);
+        let c = commande(ctx, "texte_vers_image", &[], "c1".to_owned()).unwrap();
+        let partage = plateau::Partage::default();
+        partage.ajouter(c.clone());
+        let suivi = Suivi::de(&partage, "c1");
+        let mut faux = Faux {
+            graphes: 0,
+            liberations: 0,
+            ecrits: 0,
+            panne: Some(panne),
+        };
+        assert!(executer(ctx, &mut faux, &suivi, &c).is_err());
+        c
+    }
+
+    #[test]
+    fn un_casting_qui_echoue_avant_sa_premiere_image_ne_reste_pas_a_l_historique() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let c = casting_en_panne(&ctx, 1);
+        assert!(liste(&ctx.data).is_empty(), "rien n'a été produit : rien à noter");
+        assert!(!dossier_bancs(&ctx.data).join(c.banc.unwrap()).exists());
+    }
+
+    #[test]
+    fn un_casting_interrompu_garde_les_images_deja_faites() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let c = casting_en_panne(&ctx, 2);
+        assert_eq!(liste(&ctx.data)[0]["total"], json!(1));
+        assert!(dossier_bancs(&ctx.data).join(c.banc.unwrap()).is_dir());
+    }
+
     #[test]
     fn image_de_depart_figee() {
         let temp = tempfile::tempdir().unwrap();
@@ -1638,6 +1712,8 @@ mod tests {
         graphes: usize,
         liberations: usize,
         ecrits: usize,
+        /// Échoue à partir de cette génération (comptée de 1) ; `None` : jamais.
+        panne: Option<usize>,
     }
 
     impl Generateur for Faux {
@@ -1668,6 +1744,9 @@ mod tests {
             _annule: &AtomicBool,
         ) -> Result<Vec<crate::comfy_serveur::Fichier>, String> {
             self.graphes += 1;
+            if self.panne.is_some_and(|p| self.graphes >= p) {
+                return Err("ComfyUI ne répond plus".to_owned());
+            }
             Ok(vec![("aria_banc_00001_.png".to_owned(), b"png".to_vec())])
         }
 
@@ -1731,6 +1810,7 @@ mod tests {
             graphes: 0,
             liberations: 0,
             ecrits: 0,
+            panne: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.graphes, total);
@@ -1789,6 +1869,7 @@ mod tests {
             graphes: 0,
             liberations: 0,
             ecrits: 0,
+            panne: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.ecrits, CANDIDATS_LLM.len() * idees);
