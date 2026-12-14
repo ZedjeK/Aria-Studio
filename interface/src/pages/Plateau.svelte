@@ -489,6 +489,7 @@
       </CarteChoix>
       <CarteChoix groupe="references" valeur="variation" titre="🎨 Redessiner une image" bind:choisie={carte} onchange={() => changerDepart('variation')}>
         Une image sert de base, tu règles la liberté.
+        Pour changer une pose ou une tenue sans changer de personne, prends « Mélanger des images ».
       </CarteChoix>
     </div>
     {#if modeReference}
