@@ -83,8 +83,8 @@ dependencies = [
 
 [[package]]
 name = "aria-coeur"
-version = "2.13.0"
-source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.13.0#8211a528b68eb1bbbb2ac09b63962002e11fbf61"
+version = "2.13.1"
+source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.13.1#d0b106f73b1e7a7b07b9de23af00a55d925da21f"
 dependencies = [
  "serde",
  "serde_json",
