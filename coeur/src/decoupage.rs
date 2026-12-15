@@ -96,6 +96,16 @@ overall_soundscape: one paragraph of 1 to 4 sentences: ambient sounds, sounds of
 non_diegetic_music: the background score only if the user asks for it (1 to 3 sentences: instruments, tempo, rhythm, dynamics, no mood words); otherwise N/A.
 The word limit counts the three fields together."#;
 
+/// Le format en trois champs de H3 pour le découpage d'une séquence : la réponse garde ses blocs SHOT / FR / EN, et les
+/// trois champs sont le contenu de chaque EN. [`FORMAT_CHAMPS`] sert ailleurs (conversation, clip), sans blocs : avec
+/// lui, un LLM lit le format de H3 comme un remplacement des blocs, et `lire_blocs` ne trouve aucun plan (0 réponse lue
+/// sur 8 avec Ternary-Bonsai-2-27B ; 8 sur 8 avec ce texte).
+pub const FORMAT_CHAMPS_PLANS: &str = r#"Output format of the target model: it replaces the plain-prose layout of rule 1 inside each EN, and the sounds move to overall_soundscape; every other rule stays. The answer keeps its blocks exactly as above (SHOT n, FR:, EN:), one per shot of the list, and each EN is these three fields, one per paragraph, in this order, with these exact labels. Every shot of the list is a separate clip: an EN holds a single [Shot 1], never the following shots of the story.
+integrated_multimodal_description: [Shot 1] then the whole picture-and-action brief with the dialogue, as described above, but without the sounds: they go in overall_soundscape. No timestamp.
+overall_soundscape: one paragraph of 1 to 4 sentences: ambient sounds, sounds of the actions, non-verbal human sounds. Never put dialogue or music in it. Write N/A only if the user asks for silence.
+non_diegetic_music: the background score only if the user asks for it (1 to 3 sentences: instruments, tempo, rhythm, dynamics, no mood words); otherwise N/A.
+The word limit counts the three fields together."#;
+
 /// Une traduction de la contrainte : le texte de l'utilisateur et son anglais.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Traduction {
@@ -882,7 +892,7 @@ pub fn consigne(
     }
     if champs {
         texte.push_str("\n\n");
-        texte.push_str(FORMAT_CHAMPS);
+        texte.push_str(FORMAT_CHAMPS_PLANS);
     }
     let texte = texte
         .replace("{mots_max}", &mots_max.to_string())
@@ -1512,6 +1522,35 @@ mod tests {
         assert!(d.contains("arrival: A street at night"));
         assert!(d.contains("Write ONLY shot 3"));
         assert!(d.contains("Shot 2 as already written: He answers."));
+    }
+
+    #[test]
+    fn le_format_de_h3_garde_les_blocs_de_la_reponse() {
+        let c = consigne(None, 110, &[], true, false, None);
+        let blocs = c.find("SHOT 1").expect("les blocs de la réponse");
+        let champs = c
+            .find("integrated_multimodal_description:")
+            .expect("les champs de H3");
+        assert!(blocs < champs, "les blocs sont donnés avant les champs");
+        assert!(c.contains("The answer keeps its blocks exactly as above (SHOT n, FR:, EN:)"));
+        assert!(c.contains("an EN holds a single [Shot 1]"));
+        // Les autres emplois du format (conversation, clip) n'ont pas de blocs à garder.
+        assert!(!FORMAT_CHAMPS.contains("SHOT n"));
+        // Une réponse qui met les trois champs dans chaque EN se lit.
+        let reponse = "SHOT 1\nFR: Le renard marche.\nEN: integrated_multimodal_description: [Shot 1] A fox walks.\n\n\
+overall_soundscape: Snow crunches.\n\nnon_diegetic_music: N/A\n\nSHOT 2\nFR: Il s'arrête.\nEN: integrated_multimodal_description: \
+[Shot 1] The fox stops.\n\noverall_soundscape: Wind.\n\nnon_diegetic_music: N/A";
+        let blocs = lire_blocs(reponse, &[1, 2], true).expect("deux plans");
+        assert_eq!(blocs.len(), 2);
+        assert!(blocs[0].1.contains("overall_soundscape: Snow crunches."));
+        assert_eq!(blocs[1].0, "Il s'arrête.");
+        // Les trois champs sans les blocs : refusés, avec le message d'avant.
+        let sans = "integrated_multimodal_description: [Shot 1] A fox walks.\n\noverall_soundscape: Snow.\n\nnon_diegetic_music: N/A";
+        assert!(
+            lire_blocs(sans, &[1, 2, 3], true)
+                .unwrap_err()
+                .contains("0 plan(s) au lieu de 3")
+        );
     }
 
     #[test]
