@@ -107,7 +107,8 @@ La version vit à un seul endroit, lu par `.\tools\version.ps1`, et le tag `vX.Y
 
 `.\tools\publier.ps1 -Version X.Y.Z -Publier` contrôle le brouillon avant de publier : empreintes, attestation, contenu
 du zip et manifeste de l'exe ; avec `-Secrets`, il lance aussi l'exe dans un profil jetable. Ajoute `-WhatIf` pour les
-contrôles seuls.
+contrôles seuls. Une appli qui livre exprès un fichier hors de `fichiers.txt` (ou dans un sous-dossier) le déclare dans
+`tools\zip-en-plus.txt`, un chemin par ligne depuis le dossier du zip : le contrôle l'accepte, sans l'extraire.
 
 Essai à blanc, sans tag : `gh workflow run Release --ref main` construit le zip et liste ce qui manque encore.
 
