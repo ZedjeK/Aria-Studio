@@ -382,11 +382,11 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
 Paquets npm compilés dans l'interface (5), d'après interface\package-lock.json. Vérification :
 npm ci contrôle l'empreinte (integrity) de chacun, inscrite dans package-lock.json.
 
-  @fontsource/ibm-plex-mono 5.3.0 : OFL-1.1 : https://github.com/fontsource/font-files
-  @fontsource/space-grotesk 5.3.0 : OFL-1.1 : https://github.com/fontsource/font-files
+  @fontsource/ibm-plex-mono 5.3.2 : OFL-1.1 : https://github.com/fontsource/font-files
+  @fontsource/space-grotesk 5.3.1 : OFL-1.1 : https://github.com/fontsource/font-files
   @tauri-apps/api 2.13.0 : Apache-2.0 OR MIT : https://github.com/tauri-apps/tauri
   clsx 2.1.1 : MIT : https://github.com/lukeed/clsx
-  svelte 5.60.1 : MIT : https://github.com/sveltejs/svelte
+  svelte 5.60.2 : MIT : https://github.com/sveltejs/svelte
 
 Textes des licences (173, sans doublon), tels que les paquets les livrent
 
@@ -10533,7 +10533,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-Pour @fontsource/ibm-plex-mono 5.3.0 : LICENSE
+Pour @fontsource/ibm-plex-mono 5.3.2 : LICENSE
 
 Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ThinItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ExtraLight.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ExtraLightItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Light.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-LightItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Regular.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Italic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Medium.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-MediumItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-SemiBold.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-SemiBoldItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Bold.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-BoldItalic.ttf: Copyright 2017 IBM Corp. All rights reserved.
 
@@ -10630,7 +10630,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour @fontsource/space-grotesk 5.3.0 : LICENSE
+Pour @fontsource/space-grotesk 5.3.1 : LICENSE
 
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 
@@ -10920,7 +10920,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour svelte 5.60.1 : LICENSE.md
+Pour svelte 5.60.2 : LICENSE.md
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
