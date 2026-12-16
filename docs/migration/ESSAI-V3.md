@@ -54,8 +54,8 @@ d'essai. À la fin, il lit le journal, échoue si une clé a été reprise du co
 
 ```powershell
 $essai = "$env:USERPROFILE\Desktop\Essai-Aria-v3"
-Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.8.zip" -DestinationPath $essai
-.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.8\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
+Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.9.zip" -DestinationPath $essai
+.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.9\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
 ```
 
 `-Secondes 0` laisse l'appli ouverte jusqu'à ce que tu la fermes par « Quitter » ; un nombre de secondes la ferme seul
@@ -64,7 +64,7 @@ au bout de ce temps. Le script refuse de se lancer si un `Aria-Studio` tourne d�
 Vérifier l'empreinte du zip, avant de le décompresser :
 
 ```powershell
-(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.8.zip" -Algorithm SHA256).Hash
+(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.9.zip" -Algorithm SHA256).Hash
 ```
 
 Elle doit être celle de la ligne du fichier `.sha256`. L'exe n'est pas signé : Windows SmartScreen peut demander une
@@ -250,7 +250,7 @@ installe. Le déroulé complet est dans [ESSAI-PONT.md](ESSAI-PONT.md) ; en rés
    témoin `app\__init__.py` à la version que la v2 attend (elle refuse un numéro d'essai) :
 
 ```powershell
-.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.8.zip" -AmorcerCache
+.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.9.zip" -AmorcerCache
 ```
 
 3. Dans une autre fenêtre PowerShell, lancer la v2 avec `ARIA_TESTS_ISOLES=1` et
