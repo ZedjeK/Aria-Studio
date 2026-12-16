@@ -43,6 +43,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 
 - Casting LLM : « Sans LLM (témoin) » ne peut plus être choisi comme LLM par défaut. Il n'en est pas un, et le choisir faisait retomber Aria sur un autre LLM sans le dire.
 - Scénario, conversation : un refus du LLM est dit comme tel, et sa réponse s'affiche.
+- Casting : il ne refuse plus de partir à cause de la mémoire de la carte que les moteurs d'Aria tiennent eux-mêmes, et la carte est rendue aussi après une annulation ou une panne.
 - Casting : la préparation ne montre plus le texte d'une erreur technique.
 - Relancer l'exe n'ouvre plus un nouvel onglet : il ramène la fenêtre.
 - Le fond animé s'arrête quand la fenêtre est réduite ou rangée dans l'icône près de l'horloge, et reprend quand elle revient ; affiché, il dessine 30 images par seconde au plus.

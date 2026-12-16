@@ -673,7 +673,8 @@ fn retirer_s_il_est_vide(data: &Path, id: &str) {
     }
 }
 
-/// Exécute la commande d'un casting ([`derouler`]) ; s'il échoue sans rien avoir produit, son entrée est retirée.
+/// Exécute la commande d'un casting ([`derouler`]). S'il s'arrête avant la fin (annulation, panne, refus), la carte est
+/// rendue comme après un casting fini, et une entrée restée sans rien est retirée.
 ///
 /// # Errors
 /// Celles de [`derouler`].
@@ -684,10 +685,12 @@ pub fn executer(
     c: &Commande,
 ) -> Result<(), String> {
     let fin = derouler(contexte, generateur, suivi, c);
-    if fin.is_err()
-        && let Some(id) = c.banc.as_deref()
-    {
-        retirer_s_il_est_vide(&contexte.data, id);
+    if fin.is_err() {
+        // L'erreur à dire reste celle du casting : un moteur en panne peut aussi refuser de rendre la carte.
+        let _ = generateur.liberer();
+        if let Some(id) = c.banc.as_deref() {
+            retirer_s_il_est_vide(&contexte.data, id);
+        }
     }
     fin
 }
@@ -712,7 +715,9 @@ fn derouler(
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
-    // Refuse de partir si d'autres applis occupent déjà la VRAM (sans NVML, rien ne se mesure).
+    // Refuse de partir si d'autres applis occupent déjà la VRAM (sans NVML, rien ne se mesure). Les moteurs de l'appli
+    // rendent d'abord la leur : elle ne compte pas.
+    generateur.liberer()?;
     let base = generateur.vram_utilisee();
     if let Some(b) = base
         && go(b) > VRAM_MAX_OCCUPEE_GO
@@ -1693,6 +1698,8 @@ mod tests {
             ecrits: 0,
             panne: Some(panne),
             vram: None,
+            a_soi: 0,
+            annulation: None,
         };
         assert!(executer(ctx, &mut faux, &suivi, &c).is_err());
         c
@@ -1747,13 +1754,17 @@ mod tests {
         ecrits: usize,
         /// Échoue à partir de cette génération (comptée de 1) ; `None` : jamais.
         panne: Option<usize>,
-        /// La VRAM occupée que la fausse carte annonce, en octets.
+        /// La VRAM que d'autres applis occupent sur la fausse carte, en octets.
         vram: Option<u64>,
+        /// La VRAM que tiennent les moteurs de l'appli : ils la prennent en travaillant, une libération la rend.
+        a_soi: u64,
+        /// ✕ Annuler demandé pendant cette génération (comptée de 1) ; `None` : jamais.
+        annulation: Option<usize>,
     }
 
     impl Generateur for Faux {
         fn vram_utilisee(&self) -> Option<u64> {
-            self.vram
+            self.vram.map(|v| v + self.a_soi)
         }
 
         fn ecrire(
@@ -1762,6 +1773,7 @@ mod tests {
             demande: &crate::llama::Demande,
         ) -> Result<crate::llama::Reponse, String> {
             self.ecrits += 1;
+            self.a_soi = 12 << 30;
             assert_eq!(demande.seed, Some(SEED_LLM));
             Ok(crate::llama::Reponse {
                 texte: "**A red fox** sitting in fresh snow".to_owned(),
@@ -1780,9 +1792,13 @@ mod tests {
             &mut self,
             _api: &Value,
             _progression: &mut dyn FnMut(u64, u64),
-            _annule: &AtomicBool,
+            annule: &AtomicBool,
         ) -> Result<Vec<crate::comfy_serveur::Fichier>, String> {
             self.graphes += 1;
+            self.a_soi = 12 << 30;
+            if self.annulation == Some(self.graphes) {
+                annule.store(true, Ordering::Relaxed);
+            }
             if self.panne.is_some_and(|p| self.graphes >= p) {
                 return Err("ComfyUI ne répond plus".to_owned());
             }
@@ -1791,6 +1807,7 @@ mod tests {
 
         fn liberer(&mut self) -> Result<(), String> {
             self.liberations += 1;
+            self.a_soi = 0;
             Ok(())
         }
     }
@@ -1898,11 +1915,67 @@ mod tests {
             ecrits: 0,
             panne: None,
             vram: Some(10 << 30),
+            a_soi: 0,
+            annulation: None,
         };
         let refus = executer(&ctx, &mut faux, &suivi, &c).unwrap_err();
         assert_eq!(refus, "VRAM déjà occupée : 10 Go");
         assert_eq!(faux.graphes, 0);
         assert!(liste(&ctx.data).is_empty(), "rien n'a été produit : rien à noter");
+    }
+
+    /// Un casting texte vers image joué sur la fausse carte : sa fin, et la carte telle qu'il la laisse.
+    fn casting_sur(faux: &mut Faux) -> Result<(), String> {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        texte_vers_image_complet(&ctx);
+        let c = commande(&ctx, "texte_vers_image", &[], "c1".to_owned()).unwrap();
+        let partage = plateau::Partage::default();
+        partage.ajouter(c.clone());
+        let suivi = Suivi::de(&partage, "c1");
+        executer(&ctx, faux, &suivi, &c)
+    }
+
+    fn faux_au_repos() -> Faux {
+        Faux {
+            graphes: 0,
+            liberations: 0,
+            ecrits: 0,
+            panne: None,
+            vram: Some(1 << 30),
+            a_soi: 0,
+            annulation: None,
+        }
+    }
+
+    #[test]
+    fn la_carte_tenue_par_les_moteurs_de_l_appli_ne_bloque_pas_le_casting() {
+        let mut faux = Faux {
+            a_soi: 12 << 30,
+            ..faux_au_repos()
+        };
+        casting_sur(&mut faux).unwrap();
+        assert!(faux.graphes > 0);
+    }
+
+    #[test]
+    fn un_casting_annule_rend_la_carte() {
+        let mut faux = Faux {
+            annulation: Some(1),
+            ..faux_au_repos()
+        };
+        assert_eq!(casting_sur(&mut faux).unwrap_err(), comfy_serveur::ANNULEE);
+        assert_eq!(faux.a_soi, 0);
+    }
+
+    #[test]
+    fn un_casting_en_echec_rend_la_carte() {
+        let mut faux = Faux {
+            panne: Some(2),
+            ..faux_au_repos()
+        };
+        assert_eq!(casting_sur(&mut faux).unwrap_err(), "ComfyUI ne répond plus");
+        assert_eq!(faux.a_soi, 0);
     }
 
     #[test]
@@ -1931,10 +2004,13 @@ mod tests {
             ecrits: 0,
             panne: None,
             vram: None,
+            a_soi: 0,
+            annulation: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.graphes, total);
-        assert_eq!(faux.liberations, 2 * ids.len()); // avant chaque modèle, et sa libération mesurée
+        // Avant la garde, puis avant chaque modèle et pour sa libération mesurée.
+        assert_eq!(faux.liberations, 1 + 2 * ids.len());
         assert_eq!(partage.commande("c1").unwrap().fait as usize, total);
         let r = charger(&ctx.data, &banc).unwrap();
         for id in &ids {
@@ -1988,6 +2064,8 @@ mod tests {
             ecrits: 0,
             panne: None,
             vram: None,
+            a_soi: 0,
+            annulation: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.ecrits, CANDIDATS_LLM.len() * idees);
