@@ -372,6 +372,12 @@ pub trait Generateur: Send + 'static {
     fn liberer(&mut self) -> Result<(), String> {
         Ok(())
     }
+
+    /// La VRAM occupée de la première carte, en octets ; rien sans carte mesurable. Un test la remplace : son résultat
+    /// ne dépend alors pas de ce qui tourne sur la machine.
+    fn vram_utilisee(&self) -> Option<u64> {
+        crate::carte::vram_utilisee()
+    }
 }
 
 /// ComfyUI, démarré au besoin par l'orchestrateur. L'orchestrateur reste pris pendant la génération : un autre
