@@ -162,7 +162,7 @@ Modèles et LLM proposés par Aria
 -------------------------------------
 
 === Partie générée par tools\licences-tierces.ps1 : ne pas la modifier à la main ===
-Cargo.lock (SHA-256, fins de ligne LF) : 53b3d6e29b5ed4d1cee93c68633c28e4fbdff2d70ed58c6ef7e97f736723286d
+Cargo.lock (SHA-256, fins de ligne LF) : 57fb8069f06eca3af48b5c3afe11e0e4a00f4fd0c932cc79c3780e04fc8a3d69
 
 Bibliothèque standard de Rust 1.100.0 (rust-toolchain.toml), compilée dans l'exe
   Source  : https://github.com/rust-lang/rust
@@ -337,8 +337,8 @@ l'empreinte SHA-256 de chacune, inscrite dans Cargo.lock, avant de la compiler (
   unicode-normalization 0.1.26 : (MIT OR Apache-2.0) AND Unicode-3.0 : https://github.com/unicode-rs/unicode-normalization
   unicode-segmentation 1.13.3 : MIT OR Apache-2.0 : https://github.com/unicode-rs/unicode-segmentation
   unicode-width 0.2.3 : MIT OR Apache-2.0 : https://github.com/unicode-rs/unicode-width
-  ureq 3.5.2 : MIT OR Apache-2.0 : https://github.com/algesten/ureq
-  ureq-proto 0.7.1 : MIT OR Apache-2.0 : https://github.com/algesten/ureq-proto
+  ureq 3.6.0 : MIT OR Apache-2.0 : https://github.com/algesten/ureq
+  ureq-proto 0.7.2 : MIT OR Apache-2.0 : https://github.com/algesten/ureq-proto
   url 2.5.9 : MIT OR Apache-2.0 : https://github.com/servo/rust-url
   urlpattern 0.6.0 : MIT : https://github.com/denoland/rust-urlpattern
   utf8-zero 0.8.1 : MIT OR Apache-2.0 : https://github.com/algesten/utf8-zero
@@ -4384,8 +4384,8 @@ Pour serialize-to-javascript 0.1.2 : LICENSE-APACHE
 Pour siphasher 1.0.4 : LICENSE-APACHE
 Pour static_assertions 1.1.0 : LICENSE-APACHE
 Pour tinyvec 1.13.3 : LICENSE-APACHE.md
-Pour ureq 3.5.2 : LICENSE-APACHE
-Pour ureq-proto 0.7.1 : LICENSE-APACHE.txt
+Pour ureq 3.6.0 : LICENSE-APACHE
+Pour ureq-proto 0.7.2 : LICENSE-APACHE.txt
 Pour utf8_iter 1.1.0 : LICENSE-APACHE
 Pour utf_types 1.0.0 : LICENSE-APACHE
 Pour zeroize 1.9.2 : LICENSE-APACHE
@@ -9509,7 +9509,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-Pour ureq 3.5.2 : LICENSE-MIT
+Pour ureq 3.6.0 : LICENSE-MIT
 
 MIT License
 
@@ -9534,7 +9534,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Pour ureq-proto 0.7.1 : LICENSE-MIT.txt
+Pour ureq-proto 0.7.2 : LICENSE-MIT.txt
 
 Copyright 2022 Martin Algesten
 
