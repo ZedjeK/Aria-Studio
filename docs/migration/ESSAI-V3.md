@@ -21,8 +21,7 @@ Ce qui n'a jamais tourné en vrai (un vrai LLM, un vrai ComfyUI, une vraie carte
   téléchargée depuis la page de ses [releases](https://github.com/ZedjeK/Aria-Studio_refonte/releases), sur le PC de
   l'essai. Ses versions sont numérotées `3.0.0-essai.1`, `3.0.0-essai.2`, et ainsi de suite : le zip s'appelle
   `Aria-Studio-3.0.0-essai.N.zip`, avec son `Aria-Studio-3.0.0-essai.N.zip.sha256`. Ce sont des préversions : jamais
-  proposées en mise à jour, et le vrai `v3.0.0` reste pour la sortie dans `ZedjeK/Aria-Studio`. Aucune n'était publiée
-  quand ce guide a été relu (le 2026-11-26).
+  proposées en mise à jour, et le vrai `v3.0.0` reste pour la sortie dans `ZedjeK/Aria-Studio`.
 
   Sans release d'essai à jour, l'essai à blanc du workflow Release produit le même zip en artefact, gardé 7 jours :
 
@@ -55,8 +54,8 @@ d'essai. À la fin, il lit le journal, échoue si une clé a été reprise du co
 
 ```powershell
 $essai = "$env:USERPROFILE\Desktop\Essai-Aria-v3"
-Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.2.zip" -DestinationPath $essai
-.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.2\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
+Expand-Archive -Path "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.8.zip" -DestinationPath $essai
+.\tools\essai-profil.ps1 -Exe "$essai\Aria-Studio-3.0.0-essai.8\Aria-Studio.exe" -Secrets civitai, huggingface -Secondes 0 -Garder
 ```
 
 `-Secondes 0` laisse l'appli ouverte jusqu'à ce que tu la fermes par « Quitter » ; un nombre de secondes la ferme seul
@@ -65,11 +64,25 @@ au bout de ce temps. Le script refuse de se lancer si un `Aria-Studio` tourne d�
 Vérifier l'empreinte du zip, avant de le décompresser :
 
 ```powershell
-(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.2.zip" -Algorithm SHA256).Hash
+(Get-FileHash "$env:USERPROFILE\Downloads\Aria-Studio-3.0.0-essai.8.zip" -Algorithm SHA256).Hash
 ```
 
 Elle doit être celle de la ligne du fichier `.sha256`. L'exe n'est pas signé : Windows SmartScreen peut demander une
 confirmation au premier lancement (« Informations complémentaires », puis « Exécuter quand même »).
+
+Le **Contrôle intelligent des applications** de Windows 11 est une autre protection, plus stricte. Activé, il peut
+refuser l'exe (« Une stratégie de contrôle d'application a bloqué ce fichier ») sans rien proposer pour passer outre, et
+[Microsoft ne prévoit aucune exception pour une seule
+appli](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions).
+Regarde son état avant l'essai (`On` : activé ; `Off` : désactivé) :
+
+```powershell
+(Get-MpComputerStatus).SmartAppControlState
+```
+
+S'il est activé, prends de préférence un autre PC. Le désactiver (Sécurité Windows) retire cette protection pour toutes
+les applis du PC : c'est ton choix. Selon la même page, les mises à jour récentes de Windows permettent de le réactiver
+sans réinstaller, sauf dans certains cas.
 
 ## 3. Les modèles et les moteurs
 
@@ -206,20 +219,22 @@ Elles n'existaient pas en v2 : ce sont elles qui ont le plus besoin d'un vrai LL
 
 À faire une fois l'essai en profil jetable passé, **sur un PC où la v2 n'est pas installée** d'abord, puis sur un PC qui l'a.
 C'est le seul essai qui touche à `%USERPROFILE%\.Aria-Studio`. Sauvegarder ce dossier (au moins `reglages.json`,
-`journal.json` et `data\`) avant la seconde passe.
+`journal.json` et `data\`) avant la seconde passe. **Jamais avec les essais 2 à 4** sur un PC qui a la v2 : ils
+convertissaient `reglages.json` dès l'ouverture, même quand on annulait.
 
 1. Décompresser d'abord le zip en entier (section 2).
 2. Lancer `Aria-Studio.exe` depuis le dossier décompressé. Une fenêtre « Installer Aria Studio » s'ouvre avant celle de
    l'appli : « Dossier d'installation » (`%USERPROFILE%\.Aria-Studio\programme`), la case « Créer un raccourci sur le
    Bureau » (décochée d'office ; si un raccourci existe, la case devient « Mettre à jour le raccourci du Bureau »), puis
-   « Installer ». Refuser l'installation ferme l'appli.
+   « Installer ». Refuser l'installation ferme l'appli, et `reglages.json` d'une v2 reste tel quel.
 3. « Installer » : la fenêtre se ferme d'elle-même, et l'appli se relance depuis `programme\`. Relever : `programme\`
    contient `Aria-Studio.exe`, `fichiers.txt`, `BUILDINFO.txt` et `LICENCES-TIERS.txt` ; le Journal dit « Installation » ;
    le raccourci du Bureau, s'il a été demandé, ouvre bien `programme\Aria-Studio.exe`.
-4. Une seconde passe avec une **v2 installée** (`programme\` sans `fichiers.txt`) : la v2 est gardée entière dans
-   `programme.precedent\` (son Python, son interface : on peut la remettre), la v3 prend un `programme\` neuf, et la
+4. Une seconde passe avec une **v2 installée** (`programme\` sans `fichiers.txt`). Fermer d'abord la v2 et les logiciels
+   qui utilisent son connecteur MCP (Claude) : leurs `python.exe` tournent dans `programme\`. La v2 est gardée entière dans
+   `programme.precedent\` (son Python, son interface ; pour y revenir : [ESSAI-PONT.md](ESSAI-PONT.md), section 6), la v3 prend un `programme\` neuf, et la
    fenêtre demande de fermer la v2. Si le démarrage avec Windows était coché, l'entrée « Aria Studio » vise l'exe
-   installé.
+   installé. Le connecteur MCP de la v2 ne marche plus : le rebrancher depuis Réglages → Claude (MCP).
 
 Le raccourci du Bureau et ce vrai clic sont les deux points que les tests ne couvrent pas (voir PARITE.md, sections 2
 et 6) : les noter avec soin.
@@ -235,7 +250,7 @@ installe. Le déroulé complet est dans [ESSAI-PONT.md](ESSAI-PONT.md) ; en rés
    témoin `app\__init__.py` à la version que la v2 attend (elle refuse un numéro d'essai) :
 
 ```powershell
-.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.2.zip" -AmorcerCache
+.\tools\essai-pont-v2.ps1 -Zip "$env:USERPROFILE\Desktop\essai-v3\Aria-Studio-3.0.0-essai.8.zip" -AmorcerCache
 ```
 
 3. Dans une autre fenêtre PowerShell, lancer la v2 avec `ARIA_TESTS_ISOLES=1` et
@@ -243,7 +258,8 @@ installe. Le déroulé complet est dans [ESSAI-PONT.md](ESSAI-PONT.md) ; en rés
 4. Attendu : la v2 se ferme, son icône disparaît (environ 12 s), la v3 s'ouvre depuis `programme\` ; `programme.precedent\`
    contient la v2 entière ; ni `python\` ni `app\` dans `programme\`. Le Journal dira « Mise à jour non installée » :
    l'exe garde sa version d'essai alors que la v2 attendait `3.0.0` (écart propre à l'essai).
-5. Retour à la v2 : fermer la v3, lancer `programme.precedent\Aria-Studio.exe`.
+5. Retour à la v2 : suivre la section 6 d'[ESSAI-PONT.md](ESSAI-PONT.md). Lancer la v2 ne suffit pas, ses réglages
+   ont été convertis.
 
 Le script n'écrit qu'en local (`.work\essai-pont` du dépôt, et `cache\mise_a_jour.json` de la v2, dont l'ancien fichier est
 gardé en `.avant-essai`).

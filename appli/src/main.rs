@@ -24,11 +24,13 @@ mod securite;
 mod telechargements;
 mod vision;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use aria_coeur::demarrage::{est_silencieux, quitter_demande};
 use aria_coeur::fenetre::erreur_fatale;
 use aria_coeur::fenetre::{self, Appli};
+use aria_coeur::installation::{self, Place};
 use studio_coeur::plateau::Plateau;
 use studio_coeur::{Dossier, identite, journal};
 use tauri::{AppHandle, Manager};
@@ -79,8 +81,10 @@ fn lancement_sans_fenetre() -> Option<i32> {
 
 /// Le journal et `reglages.json` de la v2 se convertissent avant tout ce que le socle écrit : il remplacerait le
 /// journal de la v2 par le sien à sa première ligne, et perdrait les sections de Studio de `reglages.json` à sa
-/// première écriture. Le socle déclare l'identité dans `fenetre::lancer`, une seule fois : ici, le dossier de données
-/// se calcule sans la lui demander (`identite::DOSSIER_DONNEES`, le même nom que celui qu'elle en tire).
+/// première écriture. Tant que l'installation n'est pas acceptée, seul le journal est converti (le socle y note
+/// l'installation dès l'accord, et la v2 le relit) : `reglages.json` reste celui de la v2, qui n'y verrait plus ses
+/// sections. Le socle déclare l'identité dans `fenetre::lancer`, une seule fois : ici, le dossier de données se calcule
+/// sans la lui demander (`identite::DOSSIER_DONNEES`, le même nom que celui qu'elle en tire).
 fn convertir_les_anciens_formats() {
     let Some(dossier) = dossier_du_profil() else {
         return;
@@ -89,8 +93,43 @@ fn convertir_les_anciens_formats() {
     if !dossier.racine().is_dir() {
         return;
     }
-    journal::convertir_l_ancien_format(&dossier);
-    studio_coeur::reglages::convertir_l_ancien_format(&dossier);
+    convertir(&dossier, attend_l_installation());
+}
+
+/// La conversion elle-même.
+fn convertir(dossier: &Dossier, avant_installation: bool) {
+    journal::convertir_l_ancien_format(dossier);
+    if !avant_installation {
+        studio_coeur::reglages::convertir_l_ancien_format(dossier);
+    }
+}
+
+/// Ce lancement s'arrêtera-t-il sans ouvrir l'appli : installation proposée, ou zip à décompresser d'abord ? Tant que
+/// l'utilisateur n'a pas accepté, Studio ne convertit pas ses réglages.
+fn attend_l_installation() -> bool {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match (dossier_du_profil(), std::env::current_exe()) {
+        (Some(dossier), Ok(exe)) => attend_ici(&exe, &dossier, &std::env::temp_dir(), &arguments),
+        _ => false,
+    }
+}
+
+/// Les conditions du socle (`installation::lancement`), relues sans son identité : ici, elle n'est pas encore
+/// déclarée, et le socle ne saurait pas reconnaître l'exe dans `fichiers.txt`. Attend : un exe hors de `programme\`
+/// livré avec `fichiers.txt` (zip décompressé, même à moitié), ou lancé depuis le dossier temporaire (aperçu du zip).
+/// Un exe seul ailleurs (compilé à la main, essai en profil jetable) s'ouvre sur place.
+fn attend_ici(exe: &Path, dossier: &Dossier, temporaire: &Path, arguments: &[String]) -> bool {
+    let Some(dossier_exe) = exe.parent() else {
+        return false;
+    };
+    if installation::place_de(exe, &dossier.programme()) == Place::Installee {
+        return false;
+    }
+    // Au démarrage de Windows, le socle ouvre l'appli sans rien proposer.
+    if identite::SOCLE.en_fond && est_silencieux(arguments) && !quitter_demande(arguments) {
+        return false;
+    }
+    dossier_exe.join(installation::LISTE).is_file() || dossier_exe.starts_with(temporaire)
 }
 
 /// `<profil>\.Aria-Studio`, sans passer par l'identité retenue par le socle.
@@ -263,6 +302,82 @@ fn appli() -> Appli {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::fs;
+
+    use super::*;
+
+    const REGLAGES_V2: &str =
+        r#"{"emplacements": {"modeles": "D:\\IA"}, "securite": {"sensibles": ["mot"]}}"#;
+    const JOURNAL_V2: &str =
+        r#"[{"date": "2026-11-01T10:00:00", "action": "Image créée", "objet": "a", "resultat": "ok"}]"#;
+
+    fn profil_v2() -> (tempfile::TempDir, Dossier) {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path().join(identite::DOSSIER_DONNEES));
+        fs::create_dir_all(dossier.racine()).unwrap();
+        fs::write(dossier.reglages(), REGLAGES_V2).unwrap();
+        fs::write(dossier.journal(), JOURNAL_V2).unwrap();
+        (temp, dossier)
+    }
+
+    #[test]
+    fn avant_l_installation_les_reglages_de_la_v2_ne_bougent_pas() {
+        let (_temp, dossier) = profil_v2();
+        convertir(&dossier, true);
+        assert_eq!(fs::read_to_string(dossier.reglages()).unwrap(), REGLAGES_V2);
+        // Le socle note l'installation au journal dès l'accord : il est converti avant, pour ne rien perdre.
+        assert!(
+            fs::read_to_string(dossier.journal())
+                .unwrap()
+                .contains("\"bilan\"")
+        );
+    }
+
+    #[test]
+    fn une_fois_installee_les_reglages_sont_convertis() {
+        let (_temp, dossier) = profil_v2();
+        convertir(&dossier, false);
+        assert!(
+            fs::read_to_string(dossier.reglages())
+                .unwrap()
+                .contains("\"format\"")
+        );
+    }
+
+    #[test]
+    fn seul_un_lancement_qui_attend_l_installation_ne_touche_a_rien() {
+        let (temp, dossier) = profil_v2();
+        let ailleurs = temp.path().join("ailleurs");
+        let zip = temp.path().join("zip");
+        let seul = temp.path().join("seul");
+        for d in [&zip, &seul, &dossier.programme()] {
+            fs::create_dir_all(d).unwrap();
+            fs::write(d.join("Aria-Studio.exe"), b"exe").unwrap();
+        }
+        fs::write(zip.join("fichiers.txt"), "Aria-Studio.exe\n").unwrap();
+        let attend = |d: &Path, arguments: &[&str]| {
+            let arguments: Vec<String> = arguments.iter().map(|a| (*a).to_owned()).collect();
+            attend_ici(&d.join("Aria-Studio.exe"), &dossier, &ailleurs, &arguments)
+        };
+        assert!(attend(&zip, &[]), "zip décompressé : l'installation est proposée");
+        assert!(
+            attend(&zip, &["--quitter"]),
+            "une demande de fermeture ne change rien"
+        );
+        assert!(
+            !attend(&zip, &["--silencieux"]),
+            "au démarrage de Windows, l'appli s'ouvre sans proposer"
+        );
+        assert!(!attend(&dossier.programme(), &[]), "installée");
+        assert!(
+            !attend(&seul, &[]),
+            "exe seul, sans fichiers.txt : l'essai en profil jetable"
+        );
+        let apercu = ailleurs.join("Temp1_Aria-Studio.zip");
+        fs::create_dir_all(&apercu).unwrap();
+        fs::write(apercu.join("Aria-Studio.exe"), b"exe").unwrap();
+        assert!(attend(&apercu, &[]), "lancé depuis l'aperçu du zip");
+    }
 
     /// Les noms entre guillemets d'une liste, entre `debut` et la première `fin` qui suit.
     fn entre_guillemets(source: &str, debut: &str, fin: &str) -> BTreeSet<String> {

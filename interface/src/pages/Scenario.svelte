@@ -685,6 +685,7 @@
         bind:choisie={() => departCarte, (v) => changerDepartImage(versDepart(v))}
       >
         Une image sert de base.
+        Pour changer une pose ou une tenue sans changer de personne, prends « Mélanger des images ».
       </CarteChoix>
     </div>
     {#if departImage}

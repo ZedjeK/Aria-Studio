@@ -66,7 +66,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "aria-appli"
-version = "3.0.0-essai.2"
+version = "3.0.0-essai.8"
 dependencies = [
  "aria-coeur",
  "rfd",
@@ -83,8 +83,8 @@ dependencies = [
 
 [[package]]
 name = "aria-coeur"
-version = "2.11.0"
-source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.11.0#62c6f9df1f2fa773c70035b4ee29baa3fd7ef9ed"
+version = "2.13.2"
+source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.13.2#42556e0ceeb48b24d4547d8238c4e9d6ae3b9b5d"
 dependencies = [
  "serde",
  "serde_json",
@@ -583,9 +583,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.2"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "time",
  "version_check",
@@ -3677,7 +3677,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "studio-coeur"
-version = "3.0.0-essai.2"
+version = "3.0.0-essai.8"
 dependencies = [
  "aria-coeur",
  "chrono",

@@ -456,7 +456,7 @@
               {/each}
             </select>
           </label>
-          <label>
+          <label class="pleine">
             <span class="etiquette">Checkpoint</span>
             <select bind:value={modele} disabled={!workflow || workflow.modeles.length === 0}>
               {#each workflow?.modeles ?? [] as fichier (fichier)}
@@ -648,6 +648,17 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* Une liste prend la largeur de son plus long choix : sans borne, un nom de LLM élargit toute la page. */
+  .ligne select {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Un nom de checkpoint a besoin de toute la colonne. */
+  .grille .pleine {
+    grid-column: 1 / -1;
   }
 
   .pastilles {

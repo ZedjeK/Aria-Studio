@@ -227,7 +227,31 @@ fn pas_complets(noms: &[String]) -> String {
     format!("{sujet} : télécharge ce qui manque dans Modèles")
 }
 
-fn blocage_candidats(candidats: &[Workflow], modeles: &Path, choisis: bool) -> Option<String> {
+/// Des checkpoints sont là mais aucun n'est prêt : le lancement retomberait sur celui d'origine et échouerait en route.
+fn blocage_checkpoints(contexte: &Contexte, candidats: &[Workflow]) -> Option<String> {
+    let reglages = reglages::section(&contexte.dossier, "workflows");
+    let a_valider: Vec<String> = candidats
+        .iter()
+        .filter(|wf| {
+            let reglage = reglages
+                .as_ref()
+                .and_then(|s| s.get(&wf.id))
+                .and_then(Value::as_object);
+            !wf.presents(&contexte.modeles).is_empty() && wf.variantes(&contexte.modeles, reglage).is_empty()
+        })
+        .map(nom_workflow)
+        .collect();
+    let possessif = if a_valider.len() > 1 { "leurs" } else { "ses" };
+    (!a_valider.is_empty()).then(|| {
+        format!(
+            "Checkpoint à valider pour {} : {possessif} steps ne sont pas connus ; valide-les dans Modèles → Ma \
+             collection",
+            a_valider.join(", ")
+        )
+    })
+}
+
+fn blocage_candidats(contexte: &Contexte, candidats: &[Workflow], choisis: bool) -> Option<String> {
     if candidats.len() < 2 {
         let message = match (choisis, candidats.len()) {
             (true, _) => "Il faut au moins deux modèles à comparer",
@@ -238,10 +262,13 @@ fn blocage_candidats(candidats: &[Workflow], modeles: &Path, choisis: bool) -> O
     }
     let incomplets: Vec<String> = candidats
         .iter()
-        .filter(|wf| !wf.manquants(modeles).is_empty())
+        .filter(|wf| !wf.manquants(&contexte.modeles).is_empty())
         .map(nom_workflow)
         .collect();
-    (!incomplets.is_empty()).then(|| pas_complets(&incomplets))
+    if !incomplets.is_empty() {
+        return Some(pas_complets(&incomplets));
+    }
+    blocage_checkpoints(contexte, candidats)
 }
 
 fn noms_sources(tache: &str, essais: &[Essai]) -> Vec<String> {
@@ -351,7 +378,9 @@ pub fn preparation_de(contexte: &Contexte, tache: &str) -> Result<Preparation, S
         p.blocage = if candidats.len() < 2 {
             Some("Il faut au moins deux candidats à comparer".to_owned())
         } else {
-            (manquants > 0).then(|| pas_complets(&[nom_workflow(&rendu)]))
+            (manquants > 0)
+                .then(|| pas_complets(&[nom_workflow(&rendu)]))
+                .or_else(|| blocage_checkpoints(contexte, std::slice::from_ref(&rendu)))
         };
         p.candidats = candidats
             .iter()
@@ -378,7 +407,7 @@ pub fn preparation_de(contexte: &Contexte, tache: &str) -> Result<Preparation, S
             nom,
         })
         .collect();
-    p.blocage = blocage_candidats(&candidats, &contexte.modeles, false)
+    p.blocage = blocage_candidats(contexte, &candidats, false)
         .or_else(|| blocage_sources(&contexte.data, tache, &essais));
     p.candidats = candidats
         .iter()
@@ -492,6 +521,9 @@ pub fn commande(
         if !rendu.manquants(&contexte.modeles).is_empty() {
             return Err(pas_complets(&[nom_workflow(&rendu)]));
         }
+        if let Some(blocage) = blocage_checkpoints(contexte, std::slice::from_ref(&rendu)) {
+            return Err(blocage);
+        }
         for c in &candidats {
             let fichier = if c == TEMOIN { Value::Null } else { json!(c) };
             ws.insert(
@@ -502,7 +534,7 @@ pub fn commande(
         (vec![SEED_LLM], 2 * candidats.len() * essais.len(), Some(rendu.id)) // réécriture puis rendu
     } else {
         let candidats = candidats(tache, ids);
-        if let Some(blocage) = blocage_candidats(&candidats, &contexte.modeles, !ids.is_empty()) {
+        if let Some(blocage) = blocage_candidats(contexte, &candidats, !ids.is_empty()) {
             return Err(blocage);
         }
         if let Some(blocage) = blocage_sources(&contexte.data, tache, &essais) {
@@ -621,6 +653,45 @@ fn sortie(fichiers: Vec<(String, Vec<u8>)>) -> Option<(String, Vec<u8>)> {
     premiere
 }
 
+/// Un casting qui échoue avant sa première génération n'a rien à comparer : il ne reste pas à l'historique. N'efface
+/// que son fichier et des dossiers vides, jamais une image ; un échec laisse l'entrée, et l'erreur du casting se dit
+/// quand même.
+fn retirer_s_il_est_vide(data: &Path, id: &str) {
+    // `charger` refuse un identifiant douteux.
+    let Ok(r) = charger(data, id) else { return };
+    if total(&r) > 0 {
+        return;
+    }
+    let d = dossier_bancs(data).join(id);
+    if let Ok(lecture) = fs::read_dir(&d) {
+        for entree in lecture.filter_map(Result::ok) {
+            let _ = fs::remove_dir(entree.path()); // ne retire qu'un dossier vide
+        }
+    }
+    if fs::remove_file(d.join("resultats.json")).is_ok() {
+        let _ = fs::remove_dir(&d);
+    }
+}
+
+/// Exécute la commande d'un casting ([`derouler`]) ; s'il échoue sans rien avoir produit, son entrée est retirée.
+///
+/// # Errors
+/// Celles de [`derouler`].
+pub fn executer(
+    contexte: &Contexte,
+    generateur: &mut impl Generateur,
+    suivi: &Suivi<'_>,
+    c: &Commande,
+) -> Result<(), String> {
+    let fin = derouler(contexte, generateur, suivi, c);
+    if fin.is_err()
+        && let Some(id) = c.banc.as_deref()
+    {
+        retirer_s_il_est_vide(&contexte.data, id);
+    }
+    fin
+}
+
 /// Exécute un casting de génération : chaque modèle part d'une VRAM vide (sa première génération est « à froid »),
 /// tous les prompts avec toutes les seeds, mesures de durée et de pic de VRAM, puis la libération mesurée.
 ///
@@ -628,7 +699,7 @@ fn sortie(fichiers: Vec<(String, Vec<u8>)>) -> Option<(String, Vec<u8>)> {
 /// VRAM déjà occupée, filtre AS-18, workflow inconnu, ComfyUI qui échoue ou ne rend rien, annulation, ou fichiers
 /// qui ne s'écrivent pas. Les générations faites restent dans les résultats.
 #[allow(clippy::too_many_lines)] // le banc de la v2, gardé d'un tenant pour se relire à côté de lui
-pub fn executer(
+fn derouler(
     contexte: &Contexte,
     generateur: &mut impl Generateur,
     suivi: &Suivi<'_>,
@@ -1609,6 +1680,41 @@ mod tests {
         );
     }
 
+    /// Lance un casting texte vers image dont le faux générateur tombe en panne à la génération `panne`.
+    fn casting_en_panne(ctx: &Contexte, panne: usize) -> Commande {
+        texte_vers_image_complet(ctx);
+        let c = commande(ctx, "texte_vers_image", &[], "c1".to_owned()).unwrap();
+        let partage = plateau::Partage::default();
+        partage.ajouter(c.clone());
+        let suivi = Suivi::de(&partage, "c1");
+        let mut faux = Faux {
+            graphes: 0,
+            liberations: 0,
+            ecrits: 0,
+            panne: Some(panne),
+        };
+        assert!(executer(ctx, &mut faux, &suivi, &c).is_err());
+        c
+    }
+
+    #[test]
+    fn un_casting_qui_echoue_avant_sa_premiere_image_ne_reste_pas_a_l_historique() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let c = casting_en_panne(&ctx, 1);
+        assert!(liste(&ctx.data).is_empty(), "rien n'a été produit : rien à noter");
+        assert!(!dossier_bancs(&ctx.data).join(c.banc.unwrap()).exists());
+    }
+
+    #[test]
+    fn un_casting_interrompu_garde_les_images_deja_faites() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let c = casting_en_panne(&ctx, 2);
+        assert_eq!(liste(&ctx.data)[0]["total"], json!(1));
+        assert!(dossier_bancs(&ctx.data).join(c.banc.unwrap()).is_dir());
+    }
+
     #[test]
     fn image_de_depart_figee() {
         let temp = tempfile::tempdir().unwrap();
@@ -1638,6 +1744,8 @@ mod tests {
         graphes: usize,
         liberations: usize,
         ecrits: usize,
+        /// Échoue à partir de cette génération (comptée de 1) ; `None` : jamais.
+        panne: Option<usize>,
     }
 
     impl Generateur for Faux {
@@ -1668,6 +1776,9 @@ mod tests {
             _annule: &AtomicBool,
         ) -> Result<Vec<crate::comfy_serveur::Fichier>, String> {
             self.graphes += 1;
+            if self.panne.is_some_and(|p| self.graphes >= p) {
+                return Err("ComfyUI ne répond plus".to_owned());
+            }
             Ok(vec![("aria_banc_00001_.png".to_owned(), b"png".to_vec())])
         }
 
@@ -1703,6 +1814,68 @@ mod tests {
         ids
     }
 
+    /// Remplace le checkpoint d'origine du rendu par défaut par un fichier déposé, jamais validé.
+    fn checkpoint_depose_non_valide(ctx: &Contexte) -> Workflow {
+        let wf = workflows::obtenir(&plateau::workflow_defaut(&ctx.dossier)).unwrap();
+        let famille = wf.dossier_modeles();
+        let origine = wf.modele_origine().unwrap();
+        let poids = |nom: &str| crate::modeles::destination(&ctx.modeles, &famille, nom).unwrap();
+        fs::remove_file(poids(&origine)).unwrap();
+        fs::write(poids("maison.safetensors"), b"poids").unwrap();
+        wf
+    }
+
+    #[test]
+    fn un_checkpoint_non_valide_bloque_le_casting_des_la_page() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        texte_vers_image_complet(&ctx);
+        let wf = checkpoint_depose_non_valide(&ctx);
+        let attendu = format!(
+            "Checkpoint à valider pour {} : ses steps ne sont pas connus ; valide-les dans Modèles → Ma collection",
+            nom_workflow(&wf)
+        );
+        let p = preparation_de(&ctx, "texte_vers_image").unwrap();
+        assert_eq!(p.blocage.as_deref(), Some(attendu.as_str()));
+        assert_eq!(
+            commande(&ctx, "texte_vers_image", &[], "c1".to_owned()).unwrap_err(),
+            attendu
+        );
+        // Une fois ses steps validés, le casting part.
+        workflows::valider_checkpoint(&ctx.dossier, &ctx.modeles, &wf.id, "maison.safetensors", 8).unwrap();
+        assert!(
+            preparation_de(&ctx, "texte_vers_image")
+                .unwrap()
+                .blocage
+                .is_none()
+        );
+        assert!(commande(&ctx, "texte_vers_image", &[], "c2".to_owned()).is_ok());
+    }
+
+    #[test]
+    fn le_casting_llm_refuse_un_rendu_au_checkpoint_non_valide() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        texte_vers_image_complet(&ctx);
+        let d = ctx.modeles.join("llm");
+        fs::create_dir_all(&d).unwrap();
+        for candidat in CANDIDATS_LLM {
+            fs::write(d.join(candidat), b"gguf").unwrap();
+        }
+        checkpoint_depose_non_valide(&ctx);
+        let p = preparation_de(&ctx, "reecriture").unwrap();
+        assert!(
+            p.blocage
+                .as_deref()
+                .is_some_and(|b| b.starts_with("Checkpoint à valider pour "))
+        );
+        assert_eq!(
+            commande(&ctx, "reecriture", &[], "c1".to_owned()).unwrap_err(),
+            p.blocage.unwrap()
+        );
+        assert!(liste(&ctx.data).is_empty());
+    }
+
     #[test]
     fn lancement_d_un_casting() {
         // Une carte déjà occupée par d'autres applis refuse le casting : le test n'a de sens que sans elle.
@@ -1731,6 +1904,7 @@ mod tests {
             graphes: 0,
             liberations: 0,
             ecrits: 0,
+            panne: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.graphes, total);
@@ -1789,6 +1963,7 @@ mod tests {
             graphes: 0,
             liberations: 0,
             ecrits: 0,
+            panne: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.ecrits, CANDIDATS_LLM.len() * idees);

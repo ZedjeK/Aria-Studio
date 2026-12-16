@@ -111,7 +111,8 @@ la carte graphique à la fois, et un moteur attend que les autres applis la rend
      du zip reste tel quel : tu peux le supprimer ensuite ;
    - **Ne pas installer** : fermer la fenêtre ferme Aria, sans rien copier.
 3. L'exe n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur
-   *Informations complémentaires*, puis sur *Exécuter quand même*.
+   *Informations complémentaires*, puis sur *Exécuter quand même*. Si le Contrôle intelligent des applications est
+   actif, Windows refuse l'exe sans proposer ce bouton (voir « Limites à connaître »).
 4. Au premier lancement, l'**assistant** te guide :
    1. **Ta machine** : carte graphique, pilote, mémoire ;
    2. **Moteurs** : ComfyUI et llama.cpp, dans les versions testées avec Aria, téléchargés depuis leur release GitHub
@@ -127,8 +128,10 @@ la carte graphique à la fois, et un moteur attend que les autres applis la rend
 ### Tu as une version 2 ?
 
 La mise à jour intégrée de la v2 (son bouton « Installer ») sait installer la v3 : elle garde la v2
-entière dans `programme.precedent\`, et la v3 relit tes réglages, ton journal et tes données de `%USERPROFILE%\.Aria-Studio`
-telles quelles. Pour revenir à la v2 : quitte la v3 et lance `programme.precedent\Aria-Studio.exe`. Ce pont n'a été
+entière dans `programme.precedent\`, et la v3 reprend tes réglages, ton journal et tes données de
+`%USERPROFILE%\.Aria-Studio`. Elle convertit les réglages et le journal à son format, après en avoir gardé une copie
+dans `sauvegardes\`. Revenir à la v2 demande de remettre ces copies en place :
+[la marche à suivre](docs/migration/ESSAI-PONT.md#6-retour-à-la-v2). Ce pont n'a été
 vérifié que par des tests et un faux GitHub local (`tools\essai-pont-v2.ps1`), pas sur une vraie v2 : voir « Limites à
 connaître ».
 
@@ -255,7 +258,9 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par accident :
 
 - **L'exe n'est pas signé.** La signature de code n'est pas gratuite : Windows SmartScreen affiche un avertissement au
-  premier lancement, et rien ne prouve à Windows qui a fabriqué l'exe.
+  premier lancement, et rien ne prouve à Windows qui a fabriqué l'exe. Sur un PC où le Contrôle intelligent des
+  applications est actif, Windows refuse un exe non signé, sans exception possible pour une seule appli : tant qu'Aria
+  n'est pas signée, elle ne peut pas s'y lancer.
 - **Tes clés d'accès ne sont pas protégées d'un programme de ton compte.** Le chiffrement DPAPI les protège contre
   quelqu'un qui copierait tes fichiers (une autre session Windows, un disque emporté). Il ne les protège pas d'un
   programme lancé sous ton compte Windows : celui-là peut déchiffrer `secrets\` comme Aria le fait.

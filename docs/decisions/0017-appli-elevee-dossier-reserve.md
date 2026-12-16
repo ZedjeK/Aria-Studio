@@ -1,6 +1,7 @@
 # 0017 : une appli qui tourne élevée s'installe dans un dossier réservé aux administrateurs
 
-Date : 2026-12-09. Précise [0008](0008-installation-pour-toutes.md) et [0011](0011-modules-par-windows.md).
+Date : 2026-12-09. Précise [0008](0008-installation-pour-toutes.md) et [0011](0011-modules-par-windows.md). La partie
+« toute l'appli tourne élevée » est remplacée par [0018](0018-interface-sans-droits.md).
 
 ## Contexte
 
