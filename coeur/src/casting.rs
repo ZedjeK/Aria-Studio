@@ -713,7 +713,7 @@ fn derouler(
         .unwrap_or_default()
         .to_owned();
     // Refuse de partir si d'autres applis occupent déjà la VRAM (sans NVML, rien ne se mesure).
-    let base = carte::vram_utilisee();
+    let base = generateur.vram_utilisee();
     if let Some(b) = base
         && go(b) > VRAM_MAX_OCCUPEE_GO
     {
@@ -805,11 +805,11 @@ fn derouler(
         }
         // La libération, mesurée : ce que la VRAM retrouve quand le modèle s'en va.
         suivi.etape(&format!("Modèle {lettre} · libération"));
-        let avant = carte::vram_utilisee();
+        let avant = generateur.vram_utilisee();
         let debut = Instant::now();
         generateur.liberer()?;
         let liberation = json!({
-            "vram_avant_go": avant.map(go), "vram_apres_go": carte::vram_utilisee().map(go),
+            "vram_avant_go": avant.map(go), "vram_apres_go": generateur.vram_utilisee().map(go),
             "duree_s": arrondi(debut.elapsed().as_secs_f64()),
         });
         let durees = |froid: bool| -> Vec<f64> {
@@ -1692,6 +1692,7 @@ mod tests {
             liberations: 0,
             ecrits: 0,
             panne: Some(panne),
+            vram: None,
         };
         assert!(executer(ctx, &mut faux, &suivi, &c).is_err());
         c
@@ -1746,9 +1747,15 @@ mod tests {
         ecrits: usize,
         /// Échoue à partir de cette génération (comptée de 1) ; `None` : jamais.
         panne: Option<usize>,
+        /// La VRAM occupée que la fausse carte annonce, en octets.
+        vram: Option<u64>,
     }
 
     impl Generateur for Faux {
+        fn vram_utilisee(&self) -> Option<u64> {
+            self.vram
+        }
+
         fn ecrire(
             &mut self,
             _lancement: crate::llama::Lancement,
@@ -1877,11 +1884,29 @@ mod tests {
     }
 
     #[test]
+    fn une_carte_deja_occupee_refuse_le_casting() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        texte_vers_image_complet(&ctx);
+        let c = commande(&ctx, "texte_vers_image", &[], "c1".to_owned()).unwrap();
+        let partage = plateau::Partage::default();
+        partage.ajouter(c.clone());
+        let suivi = Suivi::de(&partage, "c1");
+        let mut faux = Faux {
+            graphes: 0,
+            liberations: 0,
+            ecrits: 0,
+            panne: None,
+            vram: Some(10 << 30),
+        };
+        let refus = executer(&ctx, &mut faux, &suivi, &c).unwrap_err();
+        assert_eq!(refus, "VRAM déjà occupée : 10 Go");
+        assert_eq!(faux.graphes, 0);
+        assert!(liste(&ctx.data).is_empty(), "rien n'a été produit : rien à noter");
+    }
+
+    #[test]
     fn lancement_d_un_casting() {
-        // Une carte déjà occupée par d'autres applis refuse le casting : le test n'a de sens que sans elle.
-        if carte::vram_utilisee().is_some_and(|v| go(v) > VRAM_MAX_OCCUPEE_GO) {
-            return;
-        }
         let temp = tempfile::tempdir().unwrap();
         let ctx = contexte(&temp);
         assert!(commande(&ctx, "reecriture", &[], "c0".to_owned()).is_err());
@@ -1905,6 +1930,7 @@ mod tests {
             liberations: 0,
             ecrits: 0,
             panne: None,
+            vram: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.graphes, total);
@@ -1936,9 +1962,6 @@ mod tests {
 
     #[test]
     fn casting_llm() {
-        if carte::vram_utilisee().is_some_and(|v| go(v) > VRAM_MAX_OCCUPEE_GO) {
-            return;
-        }
         let temp = tempfile::tempdir().unwrap();
         let ctx = contexte(&temp);
         assert_eq!(
@@ -1964,6 +1987,7 @@ mod tests {
             liberations: 0,
             ecrits: 0,
             panne: None,
+            vram: None,
         };
         executer(&ctx, &mut faux, &suivi, &c).unwrap();
         assert_eq!(faux.ecrits, CANDIDATS_LLM.len() * idees);
