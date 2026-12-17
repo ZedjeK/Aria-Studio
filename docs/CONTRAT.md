@@ -95,7 +95,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 
 - **Réglages** : `reglages.json` porte le numéro de son format, et chaque changement de format a sa migration. La
   lecture est tolérante, champ par champ : un champ illisible reprend sa valeur par défaut, sans effacer les autres.
-  Avant de réécrire un fichier qui ne se relisait pas tel quel, l'appli le sauvegarde et le note au journal.
+  Avant de réécrire un fichier qui ne se relisait pas tel quel, ou sans numéro de format, l'appli le sauvegarde et le
+  note au journal.
 - **Restauration** : chaque sauvegarde se restaure depuis l'interface. Une restauration commence par sauvegarder
   l'état actuel, puis remet l'ancien ; elle ne supprime rien.
 - **Secrets** (jetons, mots de passe, clés) : jamais en clair dans `reglages.json`, le journal ni les sauvegardes. Au
@@ -114,9 +115,10 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 - **Diagnostic** : la page « Journal » a un bouton « Exporter le diagnostic » qui copie dans le presse-papiers la
   version, le build, les versions de Windows et de WebView2, les réglages et les 50 dernières lignes du journal. Aucun
   secret, aucun envoi réseau ; le chemin du profil y devient `%USERPROFILE%`. Le formulaire de bug du dépôt demande ce
-  texte. Les lignes du journal y sont recopiées telles qu'écrites, même quand l'appli déclare ses réglages privés
-  (`Appli::diagnostic_sans_reglages_propres` ne masque que les réglages) : une appli n'écrit dans son journal rien
-  qui dise quelque chose de l'utilisateur (titre, phrase, nom de fichier choisi, favori).
+  texte. Les lignes du journal y sont recopiées telles qu'écrites : une appli n'écrit dans son journal rien qui dise
+  quelque chose de l'utilisateur (titre, phrase, nom de fichier choisi, favori). Quand elle déclare ses réglages
+  privés (`Appli::diagnostic_sans_reglages_propres`), le diagnostic n'en donne que les noms, le journal aussi, et
+  les lignes plus anciennes qui citent un réglage de l'appli sont masquées dans le diagnostic.
 - **Plantage** : une erreur interne (une panique) est notée au journal, avec son message et l'endroit du code, puis
   une boîte de Windows la dit avant que l'appli s'arrête : jamais une fermeture sans un mot. Un message de panique ne
   contient pas de secret, comme toute ligne du journal. De même, une fenêtre restée vide (une interface qui ne se
@@ -221,7 +223,7 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 | Raccourcis clavier globaux | déclarés par l'appli, modifiables et désactivables dans les Paramètres (`raccourcis` dans `reglages.json`) ; avec Ctrl, Alt ou Win, jamais une touche de frappe seule ; un conflit avec un autre programme ou dans l'appli est signalé, jamais forcé ; rien ne reste dans Windows une fois l'appli fermée |
 | Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une appli qui réécrit souvent le même fichier (un éditeur) peut ne garder que ses copies les plus récentes, et sa fiche dit combien : c'est la seule suppression de copies ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
 | Échanges entre applis | sur la boucle locale seulement, avec un jeton (voir « Service local ») ; port fixe noté dans `docs/PORTS.md`, port libre s'il est pris ; port et jeton annoncés dans `%USERPROFILE%\.Aria\echanges\<Nom>.json`, retirés à la fermeture ; `POST` seulement, aucun `Origin` accepté ; en lecture par défaut ; une action qui modifie passe par l'accord de l'utilisateur dans l'appli, refusée sans réponse en une minute, et notée au journal |
-| Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté ; chaque essai est noté au journal. Si la fiche dit « en permanence » : l'appli s'installe dans `%ProgramFiles%\Aria-<Nom>`, son interface tourne sans droits et un processus élevé qui vit avec elle fait les seules opérations d'une liste fermée, déclarées dans le code et nommées dans la fiche ; chacune reste sans danger quel que soit le demandeur ; chaque demande est notée au journal, une simple lecture ne l'est pas (décisions 0017 à 0019) |
+| Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté (seule exception : une bibliothèque qu'une appli élevée en permanence déclare par son nom et son empreinte, décision 0020) ; chaque essai est noté au journal. Si la fiche dit « en permanence » : l'appli s'installe dans `%ProgramFiles%\Aria-<Nom>`, son interface tourne sans droits et un processus élevé qui vit avec elle fait les seules opérations d'une liste fermée, déclarées dans le code et nommées dans la fiche ; chacune reste sans danger quel que soit le demandeur ; chaque demande est notée au journal, une simple lecture ne l'est pas (décisions 0017 à 0020) |
 
 ### Réseau et droits
 
@@ -305,8 +307,9 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **Il dit ce que fait l'appli.** Zone principale seulement, jamais sous le menu latéral ; panneaux opaques ; couleurs
   de la palette ; éléments tirés au hasard à chaque passage. Le fond de chaque appli est décrit dans sa fiche projet.
 - **Motif** : l'appli le donne à la fenêtre du socle (prop `motif` de `Fenetre`, type `MotifFond`) : une fonction qui
-  dessine un élément à un instant donné. Sans lui, des points traversent la zone. Les règles du fond (coupé, en pause,
-  vitesse, nombre d'éléments, tirage au hasard) restent celles du socle, les mêmes pour tous les motifs.
+  dessine un élément à un instant donné. Sans lui, des points traversent la zone. Il peut avoir un décor fixe
+  (`motif.decor`), dessiné sous les éléments. Les règles du fond (coupé, en pause, vitesse, nombre d'éléments, tirage au
+  hasard) restent celles du socle, les mêmes pour tous les motifs.
 - **Réglages obligatoires**, enregistrés dans `reglages.json` : `fond.actif`, `fond.vitesse` (lente, normale,
   rapide), `fond.minimum` et `fond.maximum`. Au premier lancement, de 2 à 5 éléments, ou ce que la fiche dit
   (`Appli::fond_par_defaut`).
