@@ -14,9 +14,10 @@ use std::io::Read;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::journal;
 use crate::modeles::{self, BASE, DOSSIER_LLM, TYPES_BASE};
 use crate::telechargement::{Contexte, Fiche, Reseau, registre};
-use crate::{suggestions, workflows};
+use crate::{Dossier, suggestions, workflows};
 
 pub const CIVITAI: &str = "https://civitai.com/api/v1";
 pub const HF: &str = "https://huggingface.co";
@@ -410,6 +411,15 @@ pub fn page_civitai(id_modele: u64, id_version: Option<u64>, niveau: u64) -> Str
         .map(|v| format!("?modelVersionId={v}"))
         .unwrap_or_default();
     format!("{site}/models/{id_modele}{version}")
+}
+
+/// Note au journal une recherche ou une lecture chez Civitai ou Hugging Face qui échoue : ce que la ligne d'état dit, le
+/// journal le garde aussi. Une réussite ne s'écrit pas. Le résultat est rendu tel quel.
+pub fn noter_echec<T>(dossier: &Dossier, action: &str, fin: Result<T, String>) -> Result<T, String> {
+    if let Err(e) = &fin {
+        journal::noter(dossier, action, "", journal::Resultat::Erreur, Some(e));
+    }
+    fin
 }
 
 fn apercu(version: &Value) -> Option<Apercu> {
@@ -1288,6 +1298,22 @@ mod tests {
                 .map_or((404, String::new()), |(_, s, c)| (*s, c.clone()));
             Ok((statut, Box::new(Cursor::new(corps.into_bytes()))))
         }
+    }
+
+    #[test]
+    fn une_recherche_qui_echoue_se_note_au_journal_et_une_reussite_non() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = crate::Dossier::a(temp.path());
+        let reussie: Result<u8, String> = noter_echec(&dossier, "recherche de modèles", Ok(1));
+        assert_eq!(reussie, Ok(1));
+        assert!(crate::journal::lire(&dossier).is_empty());
+        let message = "Réseau indisponible : hôte inconnu".to_owned();
+        let echec: Result<u8, String> = noter_echec(&dossier, "recherche de modèles", Err(message.clone()));
+        assert_eq!(echec, Err(message.clone()));
+        let ops = crate::journal::lire(&dossier);
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0].genre, "recherche de modèles");
+        assert!(ops[0].bilan.contains(&message), "{}", ops[0].bilan);
     }
 
     fn sans_cle(_: &str) -> Vec<(String, String)> {

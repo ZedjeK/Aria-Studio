@@ -51,7 +51,8 @@ pub async fn chercher_modeles(
     hors_interface(&file, &sources, move |f, https| {
         let c = f.contexte();
         let installes = decouvrir::installes(c);
-        decouvrir::chercher(https, &c.entetes, &installes, &demande)
+        let fin = decouvrir::chercher(https, &c.entetes, &installes, &demande);
+        decouvrir::noter_echec(&c.dossier, "recherche de modèles", fin)
     })
     .await
 }
@@ -76,7 +77,7 @@ pub async fn fichiers_depot(
         let c = f.contexte();
         let installes = decouvrir::installes(c);
         let vram = if genre == "llm" { vram() } else { None };
-        decouvrir::fichiers_hf(
+        let fin = decouvrir::fichiers_hf(
             https,
             &c.entetes,
             &installes,
@@ -84,7 +85,8 @@ pub async fn fichiers_depot(
             &genre,
             famille.as_deref(),
             vram,
-        )
+        );
+        decouvrir::noter_echec(&c.dossier, "fichiers d'un dépôt", fin)
     })
     .await
 }
@@ -97,7 +99,9 @@ pub async fn preparer_lien(
     lien: String,
 ) -> Result<Proposition, String> {
     hors_interface(&file, &sources, move |f, https| {
-        decouvrir::fiche_depuis_lien(https, &f.contexte().entetes, &lien)
+        let c = f.contexte();
+        let fin = decouvrir::fiche_depuis_lien(https, &c.entetes, &lien);
+        decouvrir::noter_echec(&c.dossier, "lecture d'un lien", fin)
     })
     .await
 }
@@ -112,7 +116,9 @@ pub async fn telecharger_lien(
     dossier: String,
 ) -> Result<Tache, String> {
     hors_interface(&file, &sources, move |f, https| {
-        let proposition = decouvrir::fiche_depuis_lien(https, &f.contexte().entetes, &lien)?;
+        let c = f.contexte();
+        let fin = decouvrir::fiche_depuis_lien(https, &c.entetes, &lien);
+        let proposition = decouvrir::noter_echec(&c.dossier, "lecture d'un lien", fin)?;
         f.ajouter(proposition.fiche, &dossier)
     })
     .await
@@ -154,7 +160,9 @@ pub async fn relire_lora(
 ) -> Result<studio_coeur::collection::ReglageLora, String> {
     hors_interface(&file, &sources, move |f, https| {
         let c = f.contexte();
-        studio_coeur::collection::relire_lora(&c.dossier, &c.data, &c.modeles, https, &c.entetes, &cle)
+        let fin =
+            studio_coeur::collection::relire_lora(&c.dossier, &c.data, &c.modeles, https, &c.entetes, &cle);
+        decouvrir::noter_echec(&c.dossier, "relecture d'une LoRA", fin)
     })
     .await
 }
