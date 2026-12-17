@@ -31,8 +31,11 @@
     ETAPES,
     bilanPlan,
     choixInitial,
+    demandesDesPacks,
     etatTelechargement,
     go,
+    mentionMoteur,
+    moteursAInstaller,
     packsAFinir,
     suiviTelechargements,
   } from '../lib/assistant';
@@ -66,6 +69,9 @@
   const modeles = $derived(lieux?.dossiers.find((d) => d.cle === 'modeles') ?? null);
   const libreModeles = $derived(lieux?.libres['modeles'] ?? null);
   const absents = $derived(moteurs ? manquants(moteurs.moteurs) : []);
+  const demandes = $derived(demandesDesPacks(packs, choisis));
+  /** Ce que l'étape Moteurs dit d'installer : les obligatoires, et ceux qu'un pack coché demande. */
+  const aInstaller = $derived(moteurs ? moteursAInstaller(moteurs.moteurs, demandes) : []);
   const installation = $derived(moteurs?.tache && !moteurs.tache.fini ? moteurs.tache : null);
   const bilan = $derived(bilanPlan(packs, choisis, plan));
   const aAccepter = $derived(packs.filter((p) => choisis.includes(p.id)));
@@ -238,10 +244,10 @@
       {#each moteurs?.moteurs ?? [] as m (m.id)}
         <li>
           <span><strong>{m.nom}</strong> <span class="discret">{m.role}</span></span>
-          <span class="discret">{libelleStatut(m.statut)}{m.facultatif ? ' · facultatif' : ''}</span>
+          <span class="discret">{libelleStatut(m.statut)}{mentionMoteur(m, demandes)}</span>
           {#if m.statut === 'absent'}
             <Bouton
-              genre={absents[0]?.id === m.id ? 'principal' : 'secondaire'}
+              genre={aInstaller[0]?.id === m.id ? 'principal' : 'secondaire'}
               petit
               desactive={installation !== null}
               onclick={() => void installer(m.id)}>Installer</Bouton
@@ -253,8 +259,11 @@
     {#if installation}
       <p class="discret">{installation.nom} : {installation.etape}</p>
       <progress max="1" value={fractionTache(installation) ?? 0}></progress>
-    {:else if absents.length > 0}
-      <p class="ko">À installer : {absents.map((m) => m.nom).join(', ')}</p>
+    {:else if aInstaller.length > 0}
+      <p class="ko">À installer : {aInstaller.map((m) => m.nom).join(', ')}</p>
+      {#if aInstaller.some((m) => m.facultatif)}
+        <p class="discret">Sans un moteur facultatif, décoche à l'étape suivante le pack qui le demande.</p>
+      {/if}
     {/if}
   {:else if etape === 2}
     <ul class="liste">
@@ -384,7 +393,7 @@
     {/if}
     <Bouton desactive={occupe || etape === 0 || etape >= 4} onclick={() => void entrer(etape - 1)}>← Précédent</Bouton>
     <Bouton
-      genre={etape === 1 && absents.length > 0 ? 'secondaire' : 'principal'}
+      genre={etape === 1 && aInstaller.length > 0 ? 'secondaire' : 'principal'}
       desactive={!suivant}
       onclick={() => void avancer()}>{texteSuivant}</Bouton
     >

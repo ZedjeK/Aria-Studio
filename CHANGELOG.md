@@ -45,6 +45,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Scénario, conversation : un refus du LLM est dit comme tel, et sa réponse s'affiche.
 - Casting : il ne refuse plus de partir à cause de la mémoire de la carte que les moteurs d'Aria tiennent eux-mêmes, et la carte est rendue aussi après une annulation ou une panne.
 - Modèles : une recherche ou la lecture d'un lien qui échoue est aussi notée au Journal, et plus seulement affichée.
+- Assistant : l'étape Moteurs annonce aussi le moteur facultatif qu'un pack coché demande, au lieu de le faire découvrir à l'étape suivante.
 - Casting : la préparation ne montre plus le texte d'une erreur technique.
 - Relancer l'exe n'ouvre plus un nouvel onglet : il ramène la fenêtre.
 - Le fond animé s'arrête quand la fenêtre est réduite ou rangée dans l'icône près de l'horloge, et reprend quand elle revient ; affiché, il dessine 30 images par seconde au plus.
