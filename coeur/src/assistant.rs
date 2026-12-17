@@ -11,7 +11,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::path::Path;
 
-use chrono::Local;
+use crate::dates;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
@@ -235,7 +235,7 @@ fn retenir(dossier: &Dossier, valeurs: Map<String, Value>) -> Result<(), String>
 }
 
 fn maintenant() -> String {
-    Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
+    dates::instant(dates::maintenant())
 }
 
 /// Les packs choisis, dans l'ordre du catalogue (les favoris en dépendent).

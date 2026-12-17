@@ -12,7 +12,6 @@ publish.workspace = true
 # les autres modules du contrat les rejoignent un par un. Sans sa fonction `fenetre` : pas de Tauri dans le cœur.
 # `moteur` : le registre commun (qui utilise quel modèle), seulement lu et complété ; ni moteur partagé ni mise à jour.
 aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.15.0", features = ["moteur"] }
-chrono ={ version = "0.4.45", default-features = false, features = ["clock", "std"] }
 # La clé de llama-server, tirée à chaque lancement (déjà dans l'arbre par Tauri : aucune crate de plus).
 getrandom = "0.4.3"
 # Images des créations (retouche, agrandissement, références, vision du LLM), comme Pillow en v2 : PNG, JPEG et
@@ -28,6 +27,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde-saphyr = { version = "2.1.1", default-features = false, features = ["deserialize", "serialize"] }
 serde_json = "1.0.157"
 sha2 = "0.11.1"
+# Les dates, à l'heure locale (`dates`), comme dans le socle ; déjà dans l'arbre par Tauri : aucune crate de plus.
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros", "parsing"] }
 # Les processus (ligne de commande, dossier courant) : retrouver un ComfyUI resté seul ; la RAM du PC.
 sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
 thiserror = "2.0.21"

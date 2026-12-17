@@ -18,7 +18,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-use chrono::Local;
+use crate::dates;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -630,7 +630,7 @@ pub fn preparer(
         let fiche = Fiche {
             id: id.to_owned(),
             version: moteur.version.clone(),
-            installe_le: Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
+            installe_le: dates::instant(dates::maintenant()),
             archives: moteur
                 .archives
                 .iter()

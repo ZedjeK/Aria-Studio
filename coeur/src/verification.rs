@@ -8,7 +8,7 @@
 
 use std::time::Instant;
 
-use chrono::Local;
+use crate::dates;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -504,7 +504,7 @@ fn nom_de(lancement: &Lancement) -> String {
 }
 
 fn maintenant() -> String {
-    Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
+    dates::instant(dates::maintenant())
 }
 
 /// Les défauts d'une vérification lue : un prompt corrigé qui manque, ou qui rate le contrôle qualité.

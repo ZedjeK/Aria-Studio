@@ -14,7 +14,7 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use chrono::Local;
+use crate::dates;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -203,7 +203,7 @@ fn inscrire(
         "base": fiche.base,
         "taille": taille,
         "sha256": sha256,
-        "date": Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
+        "date": dates::instant(dates::maintenant()),
     });
     let Some(objet) = entree.as_object_mut() else {
         return Err(io::Error::other("entrée du registre"));

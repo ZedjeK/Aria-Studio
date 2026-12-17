@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chrono::Local;
+use crate::dates;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -604,13 +604,13 @@ pub fn banc(
         );
     }
     let (wfs, gguf) = cibles(&lieux.modeles, ids);
-    let dossier = dossier_bancs(data).join(Local::now().format("%Y-%m-%d_%H%M%S").to_string());
+    let dossier = dossier_bancs(data).join(dates::de_dossier(dates::maintenant()));
     fs::create_dir_all(&dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
     let nom = carte::lire(0).nom.unwrap_or_else(|| "carte inconnue".to_owned());
     let vram = carte::vram_totale().unwrap_or(0) / GO;
     let ram = carte::ram_totale() / GO;
     let mut resultats = Resultats {
-        date: Local::now().format("%Y-%m-%d").to_string(),
+        date: dates::jour(dates::maintenant()),
         carte: format!("{nom} ({vram} Go), {ram} Go de RAM"),
         paliers: PALIERS.to_vec(),
         confort: CONFORT,
@@ -677,7 +677,7 @@ pub fn lire_banc(dossier: &Path) -> Result<Resultats, String> {
 
 /// Une ligne du journal du banc, horodatée.
 pub fn horodater(ligne: &str) -> String {
-    format!("{} {ligne}", Local::now().format("%H:%M:%S"))
+    format!("{} {ligne}", dates::heure(dates::maintenant()))
 }
 
 #[cfg(test)]

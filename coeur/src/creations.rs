@@ -12,7 +12,7 @@ use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use chrono::{Local, NaiveDateTime};
+use crate::dates::{self, Date};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -75,7 +75,7 @@ fn json_v2(valeur: &Value) -> Result<Vec<u8>, String> {
 /// # Errors
 /// Les octets ne sont pas un PNG, ou le dossier ne s'écrit pas.
 pub fn enregistrer(data: &Path, png: &[u8], infos: &Map<String, Value>) -> Result<String, String> {
-    enregistrer_a(data, png, infos, Local::now().naive_local())
+    enregistrer_a(data, png, infos, dates::maintenant())
 }
 
 /// [`enregistrer`] à une date donnée (pour les tests).
@@ -86,7 +86,7 @@ pub fn enregistrer_a(
     data: &Path,
     png: &[u8],
     infos: &Map<String, Value>,
-    maintenant: NaiveDateTime,
+    maintenant: Date,
 ) -> Result<String, String> {
     let (largeur, hauteur) = dimensions_png(png)?;
     let dossier = dossier(data);
@@ -94,7 +94,7 @@ pub fn enregistrer_a(
     // Le PNG est créé sans écraser : un identifiant déjà pris (même seconde, même tirage) en fait tirer un autre.
     let mut essais = 0;
     let id = loop {
-        let id = format!("{}-{}", maintenant.format("%Y%m%d-%H%M%S"), suffixe_aleatoire()?);
+        let id = format!("{}-{}", dates::horodatage(maintenant), suffixe_aleatoire()?);
         match fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -113,10 +113,7 @@ pub fn enregistrer_a(
     };
     let mut fiche = Map::new();
     fiche.insert("id".to_owned(), Value::String(id.clone()));
-    fiche.insert(
-        "date".to_owned(),
-        Value::String(maintenant.format("%Y-%m-%dT%H:%M:%S").to_string()),
-    );
+    fiche.insert("date".to_owned(), Value::String(dates::instant(maintenant)));
     fiche.insert("largeur".to_owned(), largeur.into());
     fiche.insert("hauteur".to_owned(), hauteur.into());
     for (cle, valeur) in infos {
@@ -340,8 +337,8 @@ mod tests {
         valeur.as_object().cloned().unwrap()
     }
 
-    fn date(texte: &str) -> NaiveDateTime {
-        NaiveDateTime::parse_from_str(texte, "%Y-%m-%dT%H:%M:%S").unwrap()
+    fn date(texte: &str) -> Date {
+        dates::lire_instant(texte).unwrap()
     }
 
     #[test]

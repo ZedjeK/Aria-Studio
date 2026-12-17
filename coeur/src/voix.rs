@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use chrono::{Duration, Local, NaiveDateTime};
+use crate::dates::{self, Date};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -113,10 +113,10 @@ pub fn son(data: &Path, id: &str) -> Result<(PathBuf, &'static str), String> {
     Ok((dossier(data).join(fichier), *mime))
 }
 
-fn date_de(v: &Voix) -> Option<NaiveDateTime> {
+fn date_de(v: &Voix) -> Option<Date> {
     v.get("date")
         .and_then(Value::as_str)
-        .and_then(|d| NaiveDateTime::parse_from_str(d, "%Y-%m-%dT%H:%M:%S").ok())
+        .and_then(dates::lire_instant)
 }
 
 fn gardee_ou_non(v: &Voix) -> bool {
@@ -128,7 +128,7 @@ fn nettoyer(data: &Path) {
     let Ok(lecture) = fs::read_dir(dossier(data)) else {
         return;
     };
-    let limite = Local::now().naive_local() - Duration::days(1);
+    let limite = dates::maintenant() - time::Duration::days(1);
     for e in lecture.filter_map(Result::ok) {
         let p = e.path();
         if p.extension().and_then(|x| x.to_str()) != Some("json") {
@@ -248,7 +248,7 @@ fn nouvel_id() -> Result<String, String> {
     let mut octets = [0u8; 3];
     getrandom::fill(&mut octets).map_err(|e| format!("aléa du système indisponible : {e}"))?;
     let suffixe: String = octets.iter().map(|o| format!("{o:02x}")).collect();
-    Ok(format!("{}-{suffixe}", Local::now().format("%Y%m%d-%H%M%S")))
+    Ok(format!("{}-{suffixe}", dates::horodatage(dates::maintenant())))
 }
 
 fn nouvelle(data: &Path, son: &[u8], extension: &str, infos: Map<String, Value>) -> Result<Voix, String> {
@@ -259,10 +259,7 @@ fn nouvelle(data: &Path, son: &[u8], extension: &str, infos: Map<String, Value>)
     fs::write(d.join(&fichier), son).map_err(|e| format!("son de la voix : {e}"))?;
     let mut v = Map::new();
     v.insert("id".to_owned(), json!(id));
-    v.insert(
-        "date".to_owned(),
-        json!(Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()),
-    );
+    v.insert("date".to_owned(), json!(dates::instant(dates::maintenant())));
     v.insert("fichier".to_owned(), json!(fichier));
     v.insert("duree_son".to_owned(), json!(duree_audio(son, extension)));
     v.extend(infos);

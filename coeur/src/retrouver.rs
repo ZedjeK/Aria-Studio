@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::UNIX_EPOCH;
 
-use chrono::Local;
+use crate::dates;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
@@ -346,10 +346,7 @@ fn inscrire(
     entree.entry("base").or_insert(Value::Null);
     entree.insert("taille".to_owned(), json!(taille));
     entree.insert("sha256".to_owned(), json!(sha256));
-    entree.insert(
-        "date".to_owned(),
-        json!(Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()),
-    );
+    entree.insert("date".to_owned(), json!(dates::instant(dates::maintenant())));
     entree.insert("retrouve".to_owned(), json!(true));
     modifier_registre(&contexte.data, |r| {
         r.insert(cle.to_owned(), Value::Object(entree));

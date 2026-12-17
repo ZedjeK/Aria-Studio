@@ -22,7 +22,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local};
+use crate::dates::{self, Date};
 use serde_json::Value;
 
 use crate::copie::copier_sans_ecraser;
@@ -127,10 +127,10 @@ pub struct Conversion {
 /// L'opération est notée au journal. Si la copie de l'original échoue, la conversion se fait quand même : sinon le
 /// socle remplacerait l'ancien journal sans rien en garder ; la note le dit.
 pub fn convertir_l_ancien_format(dossier: &Dossier) -> Option<Conversion> {
-    convertir_a(dossier, Local::now())
+    convertir_a(dossier, dates::maintenant())
 }
 
-fn convertir_a(dossier: &Dossier, quand: DateTime<Local>) -> Option<Conversion> {
+fn convertir_a(dossier: &Dossier, quand: Date) -> Option<Conversion> {
     let chemin = dossier.journal();
     let texte = match fs::read_to_string(&chemin) {
         Ok(texte) => texte,
@@ -205,7 +205,7 @@ fn convertir_entree(entree: &Value) -> Option<Operation> {
 }
 
 /// Copie un journal illisible dans `sauvegardes\`, et dit pourquoi au journal : le socle en commence un nouveau.
-fn mettre_de_cote(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) {
+fn mettre_de_cote(dossier: &Dossier, chemin: &Path, quand: Date) {
     let note = match copier_a_cote(dossier, chemin, PREFIXE_ILLISIBLE, quand) {
         Ok(copie) => format!(
             "journal illisible, copié dans sauvegardes\\{}",
@@ -218,15 +218,10 @@ fn mettre_de_cote(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) {
 
 /// Copie `chemin` dans `sauvegardes\`, sous `<prefixe>AAAAMMJJ-HHMMSS.json` (suivi de `-2`, `-3`… si ce nom existe).
 /// Ne remplace jamais une copie déjà là.
-fn copier_a_cote(
-    dossier: &Dossier,
-    chemin: &Path,
-    prefixe: &str,
-    quand: DateTime<Local>,
-) -> io::Result<PathBuf> {
+fn copier_a_cote(dossier: &Dossier, chemin: &Path, prefixe: &str, quand: Date) -> io::Result<PathBuf> {
     let sauvegardes = dossier.sauvegardes();
     fs::create_dir_all(&sauvegardes)?;
-    let horodatage = quand.format("%Y%m%d-%H%M%S");
+    let horodatage = dates::horodatage(quand);
     let mut n = 1u32;
     loop {
         let suffixe = if n == 1 { String::new() } else { format!("-{n}") };
@@ -242,7 +237,7 @@ fn copier_a_cote(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use time::macros::datetime;
 
     /// Un journal tel que l'écrit la v2.4, la plus récente en premier.
     const JOURNAL_V2: &str = r#"[
@@ -254,8 +249,8 @@ mod tests {
  {"date": "2026-11-13T08:00:00", "action": "Migration des réglages", "objet": "aria.yaml", "resultat": "ok"}
 ]"#;
 
-    fn date() -> DateTime<Local> {
-        Local.with_ymd_and_hms(2026, 11, 22, 15, 4, 5).unwrap()
+    fn date() -> Date {
+        datetime!(2026-11-22 15:04:05)
     }
 
     fn dossier() -> (tempfile::TempDir, Dossier) {

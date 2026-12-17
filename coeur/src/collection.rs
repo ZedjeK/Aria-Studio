@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use chrono::Local;
+use crate::dates;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
@@ -675,10 +675,7 @@ pub fn mettre_a_la_corbeille(
             Some(Value::Object(f)) => f,
             _ => Map::new(),
         };
-        garde.insert(
-            "corbeille".to_owned(),
-            json!(Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()),
-        );
+        garde.insert("corbeille".to_owned(), json!(dates::instant(dates::maintenant())));
         garde.insert(
             "dossier_modeles".to_owned(),
             json!(modeles_dir.display().to_string()),
