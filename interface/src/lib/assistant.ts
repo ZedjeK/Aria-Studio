@@ -1,7 +1,7 @@
 // L'assistant de premier lancement, comme en v2 (web/assistant.js) : les étapes, et ce qui permet de passer à la
 // suivante, d'après ce que rend le cœur (studio_coeur::assistant).
 
-import type { Pack, PlanAssistant, Telechargement } from './api';
+import type { EtatMoteur, Pack, PlanAssistant, Telechargement } from './api';
 
 /** Les six étapes, dans l'ordre. */
 export const ETAPES = ['Ta machine', 'Moteurs', 'Ce que tu veux faire', 'Licences', 'Téléchargement', "C'est prêt"];
@@ -9,6 +9,30 @@ export const ETAPES = ['Ta machine', 'Moteurs', 'Ce que tu veux faire', 'Licence
 /** Les packs cochés à l'ouverture : les conseillés qui ne sont pas encore installés. */
 export function choixInitial(packs: Pack[]): string[] {
   return packs.filter((p) => p.conseille && !p.installe).map((p) => p.id);
+}
+
+/** Les moteurs que les packs cochés demandent et qui manquent : par nom de moteur, les noms de ces packs. */
+export function demandesDesPacks(packs: Pack[], choisis: string[]): Map<string, string[]> {
+  const demandes = new Map<string, string[]>();
+  for (const p of packs.filter((p) => choisis.includes(p.id))) {
+    for (const moteur of p.moteursAbsents) demandes.set(moteur, [...(demandes.get(moteur) ?? []), p.nom]);
+  }
+  return demandes;
+}
+
+/**
+ * Les moteurs que l'étape Moteurs dit d'installer : les absents obligatoires, et un facultatif dès qu'un pack coché le
+ * demande, pour ne pas le découvrir à l'étape suivante.
+ */
+export function moteursAInstaller(moteurs: EtatMoteur[], demandes: Map<string, string[]>): EtatMoteur[] {
+  return moteurs.filter((m) => m.statut === 'absent' && (!m.facultatif || demandes.has(m.nom)));
+}
+
+/** Ce que la ligne d'un moteur ajoute à son état : qu'il est facultatif, ou les packs cochés qui le demandent. */
+export function mentionMoteur(moteur: EtatMoteur, demandes: Map<string, string[]>): string {
+  if (!moteur.facultatif) return '';
+  const packs = demandes.get(moteur.nom);
+  return moteur.statut === 'absent' && packs ? ` · pour « ${packs.join(' », « ')} »` : ' · facultatif';
 }
 
 /** Des octets en gigaoctets ronds, comme la v2 : « 23 Go ». */

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { Pack, PlanAssistant, Telechargement } from './api';
-import { bilanPlan, choixInitial, etatTelechargement, go, packsAFinir, suiviTelechargements } from './assistant';
+import type { EtatMoteur, Pack, PlanAssistant, Telechargement } from './api';
+import {
+  bilanPlan,
+  choixInitial,
+  demandesDesPacks,
+  etatTelechargement,
+  go,
+  mentionMoteur,
+  moteursAInstaller,
+  packsAFinir,
+  suiviTelechargements,
+} from './assistant';
 
 const GO = 2 ** 30;
 
@@ -31,6 +41,26 @@ const plan = (changements: Partial<PlanAssistant> = {}): PlanAssistant => ({
   ...changements,
 });
 
+function moteur(nom: string, changements: Partial<EtatMoteur> = {}): EtatMoteur {
+  return {
+    id: nom.toLowerCase(),
+    nom,
+    role: '',
+    facultatif: false,
+    dossier: '',
+    version: '1',
+    versionInstallee: null,
+    statut: 'absent',
+    chemin: '',
+    externe: false,
+    precedente: false,
+    aTelecharger: 0,
+    occupe: false,
+    prerequis: null,
+    ...changements,
+  };
+}
+
 function tache(etat: Telechargement['etat'], recu: number, taille = 100): Telechargement {
   return { id: etat, nom: etat, dossier: 'llm', taille, etat, recu, debit: 0, erreur: null };
 }
@@ -40,6 +70,25 @@ describe("l'assistant de premier lancement", () => {
     const packs = [pack('images', { conseille: true }), pack('video'), pack('llm', { conseille: true, installe: true })];
     expect(choixInitial(packs)).toEqual(['images']);
     expect(packsAFinir(packs, ['images', 'llm'])).toEqual(['llm', 'images']);
+  });
+
+  it("annonce à l'étape Moteurs ceux qu'un pack coché demande, même facultatifs", () => {
+    const packs = [
+      pack('images', { nom: 'Images', moteursAbsents: ['ComfyUI'] }),
+      pack('llm', { nom: 'Réécriture', moteursAbsents: ['PrismML'] }),
+      pack('video', { nom: 'Vidéo', moteursAbsents: ['ComfyUI'] }),
+    ];
+    const demandes = demandesDesPacks(packs, ['images', 'llm']);
+    expect([...demandes]).toEqual([
+      ['ComfyUI', ['Images']],
+      ['PrismML', ['Réécriture']],
+    ]);
+    const moteurs = [moteur('ComfyUI'), moteur('PrismML', { facultatif: true }), moteur('Autre', { facultatif: true })];
+    expect(moteursAInstaller(moteurs, demandes).map((m) => m.nom)).toEqual(['ComfyUI', 'PrismML']);
+    expect(moteurs.map((m) => mentionMoteur(m, demandes))).toEqual(['', ' · pour « Réécriture »', ' · facultatif']);
+    // Pack décoché : le moteur facultatif n'est plus demandé. Installé : plus rien à en dire.
+    expect(moteursAInstaller(moteurs, demandesDesPacks(packs, ['images'])).map((m) => m.nom)).toEqual(['ComfyUI']);
+    expect(moteursAInstaller([moteur('PrismML', { facultatif: true, statut: 'a_jour' })], demandes)).toEqual([]);
   });
 
   it('dit ce que coûte la sélection', () => {
