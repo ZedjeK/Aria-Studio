@@ -7,7 +7,7 @@
 //! Différence de lecture avec la v2 : PyYAML lisait `verifiee: 2026-10-26` comme une date ; le YAML 1.2 la lit comme
 //! un texte, accepté ici s'il est une vraie date `AAAA-MM-JJ`.
 
-use chrono::NaiveDate;
+use crate::dates;
 use serde_json::Value;
 
 /// Le seul format de fiche lu.
@@ -99,7 +99,7 @@ fn nombre(valeur: Option<&Value>) -> bool {
 fn date(valeur: Option<&Value>) -> bool {
     valeur
         .and_then(Value::as_str)
-        .is_some_and(|s| s.len() == 10 && NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok())
+        .is_some_and(|s| s.len() == 10 && dates::est_un_jour(s))
 }
 
 /// Les problèmes du bloc `licence` (commun aux fiches de workflow et de LLM).

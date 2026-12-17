@@ -20,8 +20,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local, TimeDelta};
+use crate::dates::{self, Date};
 use serde_json::{Map, Value};
+use time::Duration;
 
 use crate::copie::copier_sans_ecraser;
 use crate::journal::{self, Resultat};
@@ -67,7 +68,7 @@ fn ecrire(dossier: &Dossier, modification: impl FnOnce(&mut ReglagesSocle)) -> R
         return Ok(());
     }
     if chemin.is_file() {
-        sauvegarder(dossier, &chemin, Local::now())?;
+        sauvegarder(dossier, &chemin, dates::maintenant())?;
     }
     socle.enregistrer(dossier)
 }
@@ -195,10 +196,10 @@ pub struct Conversion {
 /// L'opération est notée au journal. Si la copie de l'original échoue, la conversion se fait quand même : toutes les
 /// sections sont gardées sous `appli`, et la note le dit.
 pub fn convertir_l_ancien_format(dossier: &Dossier) -> Option<Conversion> {
-    convertir_a(dossier, Local::now())
+    convertir_a(dossier, dates::maintenant())
 }
 
-fn convertir_a(dossier: &Dossier, quand: DateTime<Local>) -> Option<Conversion> {
+fn convertir_a(dossier: &Dossier, quand: Date) -> Option<Conversion> {
     let chemin = dossier.reglages();
     let ancien = lire_objet(&chemin)?;
     if est_au_format_du_socle(&ancien) || !a_une_ancienne_section(&ancien) {
@@ -230,14 +231,10 @@ fn a_une_ancienne_section(objet: &Objet) -> bool {
 
 /// Copie l'original dans `sauvegardes\reglages-avant-socle-AAAAMMJJ-HHMMSS.json` (suivi de `-2`, `-3`… si ce nom existe).
 /// Ne remplace jamais une copie déjà là. Ce nom n'est pas celui des sauvegardes courantes : [`elaguer`] n'y touche pas.
-fn copier_avant_conversion(
-    dossier: &Dossier,
-    chemin: &Path,
-    quand: DateTime<Local>,
-) -> std::io::Result<PathBuf> {
+fn copier_avant_conversion(dossier: &Dossier, chemin: &Path, quand: Date) -> std::io::Result<PathBuf> {
     let destination = dossier.sauvegardes();
     fs::create_dir_all(&destination)?;
-    let horodatage = quand.format("%Y%m%d-%H%M%S");
+    let horodatage = dates::horodatage(quand);
     let mut n = 1u32;
     loop {
         let suffixe = if n == 1 { String::new() } else { format!("-{n}") };
@@ -262,14 +259,14 @@ fn lire_objet(chemin: &Path) -> Option<Objet> {
 
 /// Copie `reglages.json` dans `sauvegardes\reglages-AAAAMMJJ-HHMMSS-micro.json`, puis ne garde que les
 /// [`SAUVEGARDES_GARDEES`] dernières copies.
-fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Result<PathBuf, Erreur> {
+fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: Date) -> Result<PathBuf, Erreur> {
     let destination = dossier.sauvegardes();
     fs::create_dir_all(&destination).map_err(|e| crate::erreur_fichier("création de", &destination, e))?;
     let mut quand = quand;
     loop {
         let cible = destination.join(format!(
             "{PREFIXE_SAUVEGARDE}{}.json",
-            quand.format("%Y%m%d-%H%M%S-%6f")
+            dates::horodatage_fin(quand)
         ));
         match copier_sans_ecraser(chemin, &cible) {
             Ok(()) => {
@@ -277,7 +274,7 @@ fn sauvegarder(dossier: &Dossier, chemin: &Path, quand: DateTime<Local>) -> Resu
                 return Ok(cible);
             }
             // Deux sauvegardes dans la même microseconde : la suivante prend la microseconde d'après.
-            Err(e) if e.kind() == ErrorKind::AlreadyExists => quand += TimeDelta::microseconds(1),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => quand += Duration::MICROSECOND,
             Err(e) => return Err(crate::erreur_fichier("sauvegarde vers", cible, e)),
         }
     }
@@ -341,9 +338,9 @@ mod tests {
     "securite": {"sensibles": ["mot"], "temoins": [{"texte": "essai", "attendu": "bloque"}]}
 }"#;
 
-    fn date() -> DateTime<Local> {
-        use chrono::TimeZone;
-        Local.with_ymd_and_hms(2026, 11, 22, 15, 4, 5).unwrap()
+    fn date() -> Date {
+        use time::macros::datetime;
+        datetime!(2026-11-22 15:04:05)
     }
 
     fn dossier_avec(texte: &str) -> (tempfile::TempDir, Dossier) {

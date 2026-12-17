@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use chrono::Local;
+use crate::dates;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -548,8 +548,8 @@ pub fn commande(
         }
         (SEEDS.to_vec(), candidats.len() * essais.len() * SEEDS.len(), None)
     };
-    let maintenant = Local::now();
-    let id = format!("{}_{tache}", maintenant.format("%Y-%m-%d_%H%M%S"));
+    let maintenant = dates::maintenant();
+    let id = format!("{}_{tache}", dates::de_dossier(maintenant));
     if dossier_bancs(&contexte.data).join(&id).exists() {
         return Err("Un casting de cette tâche vient de partir : attends une seconde".to_owned());
     }
@@ -557,10 +557,7 @@ pub fn commande(
     let mut r = Map::new();
     r.insert("id".to_owned(), json!(id));
     r.insert("tache".to_owned(), json!(tache));
-    r.insert(
-        "date".to_owned(),
-        json!(maintenant.format("%Y-%m-%dT%H:%M:%S").to_string()),
-    );
+    r.insert("date".to_owned(), json!(dates::instant(maintenant)));
     r.insert("seeds".to_owned(), json!(seeds));
     r.insert("prompts".to_owned(), json!(essais));
     if let Some(rendu) = &rendu {

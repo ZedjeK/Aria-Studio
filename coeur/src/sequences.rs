@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use chrono::Local;
+use crate::dates;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
@@ -625,7 +625,7 @@ fn nouvel_id() -> Result<String, String> {
     let mut o = [0u8; 3];
     getrandom::fill(&mut o).map_err(|e| format!("aléa du système indisponible : {e}"))?;
     let suffixe: String = o.iter().map(|b| format!("{b:02x}")).collect();
-    Ok(format!("{}-{suffixe}", Local::now().format("%Y%m%d-%H%M%S")))
+    Ok(format!("{}-{suffixe}", dates::horodatage(dates::maintenant())))
 }
 
 /// Le dossier des Bobines d'une séquence (créé au besoin).
@@ -680,10 +680,7 @@ pub fn creer(contexte: &Contexte, donnees: &Value) -> Result<Value, String> {
     }
     let titre = champ(&s, "titre");
     s.insert("id".to_owned(), json!(nouvel_id()?));
-    s.insert(
-        "date".to_owned(),
-        json!(Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()),
-    );
+    s.insert("date".to_owned(), json!(dates::instant(dates::maintenant())));
     s.insert("film".to_owned(), Value::Null);
     s.insert(
         "dossier".to_owned(),
@@ -763,10 +760,7 @@ pub fn supprimer(contexte: &Contexte, id: &str) -> Result<(), String> {
         );
     }
     let mut s = lire(&contexte.data, id)?;
-    s.insert(
-        "corbeille".to_owned(),
-        json!(Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()),
-    );
+    s.insert("corbeille".to_owned(), json!(dates::instant(dates::maintenant())));
     ecrire_dans(&corbeille_dir(&contexte.data), &s)?;
     fs::remove_file(&c).map_err(|e| e.to_string())?;
     let titre = champ(&s, "titre");

@@ -3680,7 +3680,6 @@ name = "studio-coeur"
 version = "3.0.0-essai.9"
 dependencies = [
  "aria-coeur",
- "chrono",
  "getrandom 0.4.3",
  "image",
  "nvml-wrapper",
@@ -3692,6 +3691,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
+ "time",
  "tungstenite",
  "unicode-normalization",
  "ureq",

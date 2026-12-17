@@ -15,7 +15,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::Local;
+use crate::dates;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -270,7 +270,7 @@ pub fn agir(data: &Path, ids: &[String], action: &str, dossier: Option<&str>) ->
             }
         }
     }
-    let maintenant = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
+    let maintenant = dates::instant(dates::maintenant());
     for f in &mut lues {
         let Some(objet) = f.as_object_mut() else {
             continue;
