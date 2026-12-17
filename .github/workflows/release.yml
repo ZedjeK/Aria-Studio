@@ -72,6 +72,12 @@ jobs:
       - name: Rust (la version de rust-toolchain.toml)
         run: rustup toolchain install
 
+      # cargo-deny (tools\tester.ps1, deny.toml), à une version exacte, binaire vérifié par l'action : à monter à la main,
+      # par une PR (Dependabot ne suit que l'action).
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny@0.20.2
+
       - name: Le tag est celui de la version
         if: github.event_name == 'push'
         run: |
