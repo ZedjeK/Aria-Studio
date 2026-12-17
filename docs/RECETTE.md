@@ -122,6 +122,9 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
   désactive ; une combinaison déjà prise par un autre programme est signalée, jamais forcée.
 - [ ] **Droits administrateur** : chaque opération déclarée demande l'accord de Windows ; refuser ne casse rien ; le
   Journal note chaque essai.
+- [ ] **Bibliothèques livrées** (`Appli::dll_livrees`), sur un compte dont l'interface n'a pas les droits : l'installation
+  depuis le zip, l'opération qui charge la bibliothèque, la mise à jour depuis la version précédente et la
+  désinstallation passent ; un autre `.dll` posé à côté de l'exe du zip fait refuser l'installation.
 - [ ] **Échanges** : une lecture répond sans accord ; une action ouvre le dialogue, « Refuser » et une minute sans
   réponse refusent ; le port pris au lancement donne un port libre annoncé ; l'annonce disparaît à la fermeture.
 
