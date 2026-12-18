@@ -13,10 +13,10 @@ Aria Studio est une appli Windows en un seul exe : une fenêtre à elle (Rust, [
 elle-même : [ComfyUI](https://github.com/comfyanonymous/ComfyUI) pour les images et les vidéos, et
 [llama.cpp](https://github.com/ggml-org/llama.cpp) pour le LLM.
 
-> **Version 3, une réécriture complète de la 2.x** (Python). Elle relit les données d'une v2 telles quelles et peut
-> s'installer par la mise à jour intégrée de la v2, dès que la 3.0.0 est la dernière release du dépôt. Tant que celle-ci
-> est encore la 2.4.0, la 3.0.0 est une préversion : télécharge-la depuis
-> [la page de ses notes](https://github.com/ZedjeK/Aria-Studio/releases/tag/v3.0.0).
+> **Version 3, une réécriture complète de la 2.x** (Python). Elle relit les données d'une v2 telles quelles et
+> s'installe par la mise à jour intégrée de la v2 ; pour revenir à la v2 :
+> [docs/migration/ESSAI-PONT.md](docs/migration/ESSAI-PONT.md). Les notes de la version sont dans
+> [docs/releases/v3.0.0.md](docs/releases/v3.0.0.md).
 >
 > **Testée sur une seule machine.** Aria n'a été essayée que sous Windows 11, avec une RTX 4080 SUPER 16 Go et 64 Go
 > de RAM. Les retours sur d'autres cartes sont les bienvenus (onglet *Issues*). Ce qui n'a jamais tourné en vrai est
