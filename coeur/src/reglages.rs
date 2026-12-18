@@ -38,7 +38,7 @@ type Objet = Map<String, Value>;
 pub const SAUVEGARDES_GARDEES: usize = 20;
 
 const PREFIXE_SAUVEGARDE: &str = "reglages-";
-const PREFIXE_AVANT_SOCLE: &str = "reglages-avant-socle-";
+pub(crate) const PREFIXE_AVANT_SOCLE: &str = "reglages-avant-socle-";
 
 /// Les clés que le socle lit au premier niveau du fichier ; toute autre est une section d'une ancienne version.
 const CLES_DU_SOCLE: [&str; 7] = [

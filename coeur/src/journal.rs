@@ -33,7 +33,7 @@ pub use aria_coeur::journal::{OPERATIONS_MAX, Operation, consigner, lire};
 /// Le détail d'une opération est coupé à cette longueur, en caractères.
 pub const DETAIL_MAX: usize = 500;
 
-const PREFIXE_AVANT_SOCLE: &str = "journal-avant-socle-";
+pub(crate) const PREFIXE_AVANT_SOCLE: &str = "journal-avant-socle-";
 const PREFIXE_ILLISIBLE: &str = "journal-illisible-";
 
 /// Comment une opération s'est terminée.

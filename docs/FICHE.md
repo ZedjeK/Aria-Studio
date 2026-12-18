@@ -30,7 +30,9 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 - **Registre Windows** : la valeur « Aria Studio » de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, seulement si
   « Démarrer avec Windows » est coché (décoché d'office) ; décocher la retire (module `demarrage_auto` du socle). « Désinstaller »
   la retire aussi, avec sa trace `StartupApproved`, mais seulement si elle lance cette appli : l'entrée d'une v2
-  installée à côté reste (module `desinstallation` du socle).
+  installée à côté reste (module `desinstallation` du socle). Le rangement de l'ancienne version (Paramètres), avec
+  l'accord de l'utilisateur, retire aussi la valeur « Aria Studio » de la v2 et la note dans
+  `sauvegardes\ancienne-version-<date>\demarrage.json` (module `ancienne_version` du socle).
 - **Inscription des notifications** : `HKCU\Software\Classes\AppUserModelId\Aria.Studio` (le nom « Aria Studio » et
   l'icône), écrite à la première notification, retirée par « Désinstaller » (`aria_coeur::fenetre::notifications`).
 - **Raccourci du Bureau** : « Aria Studio.lnk », seulement si la case est cochée à l'installation (décochée d'office).
@@ -174,7 +176,11 @@ fenêtre du socle (v2.10.0), et le 2026-12-13 à la montée vers la v2.11.0.
   socle (trois phrases, plus les lignes ComfyUI, LLM et VRAM de l'ancien menu) ; la pastille « VRAM » remplace
   l'infobulle de la jauge ; le son des notifications, « Lancer sans installer », « Ne plus me proposer », le mode portable
   (`data\` à côté de l'exe, `--portable`) et la reprise d'une v2 pour un essai portable sont retirés. Les restes de la v2
-  ne sont toujours pas déclarés (`Appli::ancienne_version`), donc rien ne propose de les ranger.
+  (`programme.precedent\`, `aria.yaml`, l'entrée de démarrage « Aria Studio ») sont déclarés (`Appli::ancienne_version`,
+  `coeur/src/ancienne_v2.rs`) : une fois la reprise notée, les Paramètres proposent de les ranger dans
+  `sauvegardes\ancienne-version-<date>\`, avec l'accord de l'utilisateur. Studio écrit lui-même le témoin de reprise
+  (`sauvegardes\reprise.json`) sans passer par `Appli::reprendre`, qui copierait tout le dossier de données, modèles et
+  moteurs compris.
 - **Clients HTTP** : `appli/src/moteurs.rs` et `telechargements.rs` construisent leur client `ureq` à la
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.

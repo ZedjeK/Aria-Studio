@@ -25,6 +25,7 @@ Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa pro
 - Dans Réglages : « Chercher un réglage » et « Modifiés seulement », « Ouvrir dans Modèles » à côté du checkpoint par défaut. En haut à droite, les pastilles d'état de ComfyUI et du LLM montrent en fond la part de mémoire de la carte graphique utilisée.
 - Une v2 déjà installée se met à jour vers la 3 par son propre bouton « Installer » : elle est gardée entière dans `programme.precedent\`, et tu peux la relancer de là.
 - `LICENCES-TIERS.txt` est complet : chaque composant embarqué et chaque modèle proposé, avec sa licence.
+- Après la mise à jour depuis la 2.4, les Paramètres proposent de ranger ce qu'elle laisse (son dossier `programme.precedent`, son fichier `aria.yaml` et son démarrage avec Windows) dans `sauvegardes\ancienne-version-<date>\`, avec ton accord : rien n'est supprimé, et rien ne se range tant que la 2.4 tourne.
 
 ### Modifié
 

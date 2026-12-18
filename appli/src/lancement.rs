@@ -71,6 +71,9 @@ fn demarrer(app: &AppHandle) -> Result<(), String> {
     // Après une mise à jour lancée par la v2 : la version attendue tourne-t-elle ?
     studio_coeur::pont_v2::bilan_au_demarrage(&dossier, identite::VERSION);
     reprendre_les_cles(&dossier);
+    // La reprise sur place de la v2 est faite (journal et réglages convertis au lancement) : le rangement des restes de
+    // la v2 peut se proposer.
+    studio_coeur::ancienne_v2::noter_la_reprise(&dossier);
     // Les modèles rangés dans le dossier commun sont déclarés à la famille (décision 0009), sans retarder la fenêtre :
     // un verrou pris par une autre appli ne coûte qu'une ligne au journal, le lancement suivant reprend.
     {
