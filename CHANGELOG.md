@@ -4,9 +4,11 @@ Un bloc par version, le plus récent en haut. Les notes complètes d'une version
 sont dans `docs/releases/` (à partir de la 2.0.0) et dans la page de sa release sur
 GitHub (pour les précédentes).
 
-## 3.0.0 (à publier)
+## Non publié
 
-Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa propre fenêtre, sans navigateur ni Python. Elle relit tes réglages, ton journal et tes données de la 2.4 telles quelles, et la mise à jour intégrée de la 2.4 sait l'installer. Les versions `3.0.0-essai.N` servent d'abord à l'essayer ; elles ne sont jamais proposées en mise à jour. Ce qui n'a jamais tourné en vrai est listé dans `docs/migration/PARITE.md`.
+## 3.0.0
+
+Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa propre fenêtre, sans navigateur ni Python. Elle relit tes réglages, ton journal et tes données de la 2.4 telles quelles, et la mise à jour intégrée de la 2.4 sait l'installer. Onze préversions `3.0.0-essai.N` l'ont précédée ; elles n'ont jamais été proposées en mise à jour. Ce qui n'a jamais tourné en vrai est listé dans `docs/migration/PARITE.md`.
 
 ### Ajouté
 
