@@ -9,6 +9,10 @@
 //! `.Aria-Studio`, ce serait aussi ses modèles et ses moteurs, des dizaines de Go. Studio ne copie que ce qu'il
 //! convertit (le journal et `reglages.json`, copiés avant d'être convertis) : [`noter_la_reprise`] écrit le témoin
 //! après coup, avec ce qui a vraiment été fait.
+//!
+//! Deux contournements du socle, à retirer quand il sait faire : le témoin écrit ici (Aria-Modele#365, avec #323) et
+//! l'entrée de démarrage de la v2, retirée au lieu d'être reprise (Aria-Modele#364). Le témoin ne s'écrit que dans
+//! [`noter_la_reprise`] : un changement de son format, côté socle, ne touche que cette fonction.
 
 use std::fs;
 
@@ -20,7 +24,7 @@ use crate::{Dossier, donnees, pont_v2, reglages};
 
 /// Le nom de l'entrée de démarrage avec Windows de la v2. Celle de la v3 s'appelle « Aria-Studio » : le socle ne
 /// reconnaît donc pas l'entrée de la v2 comme la sienne, la laisse en place, et la case « Démarrer avec Windows »
-/// de la v3 reste décochée alors que Windows lance toujours l'exe.
+/// de la v3 reste décochée alors que Windows lance toujours l'exe. Contournement : Aria-Modele#364.
 pub const DEMARRAGE_DE_LA_V2: &str = "Aria Studio";
 
 /// Le fichier de choix de la v2 d'avant `reglages.json` : la v3 le laisse en place sans le lire.
@@ -46,6 +50,7 @@ pub fn restes() -> Restes {
 }
 
 /// Note la reprise des données, une seule fois : le témoin que le socle attend pour proposer le rangement.
+/// Contournement : Aria-Modele#365 (une écriture du témoin sans copie du dossier de données).
 ///
 /// Les copies d'avant la conversion du journal et de `reglages.json` (faites au lancement, avant le socle) disent ce
 /// qui a été repris ; sans elles, il n'y avait rien à reprendre. L'échec d'écriture du témoin se note au journal : le
