@@ -14,8 +14,9 @@ elle-même : [ComfyUI](https://github.com/comfyanonymous/ComfyUI) pour les image
 [llama.cpp](https://github.com/ggml-org/llama.cpp) pour le LLM.
 
 > **Version 3, une réécriture complète de la 2.x** (Python). Elle relit les données d'une v2 telles quelles et peut
-> s'installer par la mise à jour intégrée de la v2. Tant que la 3.0.0 n'est pas publiée, ses préversions
-> `3.0.0-essai.N` servent à l'essayer : [docs/migration/ESSAI-V3.md](docs/migration/ESSAI-V3.md).
+> s'installer par la mise à jour intégrée de la v2, dès que la 3.0.0 est la dernière release du dépôt. Tant que celle-ci
+> est encore la 2.4.0, la 3.0.0 est une préversion : télécharge-la depuis
+> [la page de ses notes](https://github.com/ZedjeK/Aria-Studio/releases/tag/v3.0.0).
 >
 > **Testée sur une seule machine.** Aria n'a été essayée que sous Windows 11, avec une RTX 4080 SUPER 16 Go et 64 Go
 > de RAM. Les retours sur d'autres cartes sont les bienvenus (onglet *Issues*). Ce qui n'a jamais tourné en vrai est
@@ -271,11 +272,11 @@ filtre en fait, et les phrases témoins signalent une liste qui ne bloque plus c
 le socle manque ou est illisible, Aria refuse de générer.
 
 Certains modèles Civitai et Hugging Face demandent ta clé d'accès. Colle-la dans Réglages → Emplacements et clés,
-panneau « 🔑 Clés d'accès ». Elle est chiffrée avec la protection des données de Windows (DPAPI), propre à ton compte, et
-rangée dans `secrets\` : jamais en clair dans un fichier d'Aria, et l'interface ne la réaffiche jamais. Un bouton la
-teste auprès de sa source. Si tu as une v2, ses clés du Gestionnaire d'identification de Windows sont recopiées au
-lancement (l'entrée d'origine reste en place) ; les variables d'environnement `CIVITAI_TOKEN` et `HF_TOKEN` servent si
-aucune clé n'est enregistrée dans Aria.
+panneau « 🔑 Clés d'accès ». Elle est chiffrée avec la protection des données de Windows (DPAPI), propre à ton
+compte, et rangée dans `secrets\` : jamais en clair dans un fichier d'Aria, et l'interface ne la réaffiche jamais. Un
+bouton la teste auprès de sa source. Si tu as une v2, ses clés du Gestionnaire d'identification de Windows sont
+recopiées au lancement (l'entrée d'origine reste en place) ; les variables d'environnement `CIVITAI_TOKEN` et
+`HF_TOKEN` servent si aucune clé n'est enregistrée dans Aria.
 
 **Réseau** : ComfyUI et llama-server n'écoutent que sur `127.0.0.1` (ports 8195 et 8095). L'interface n'a plus de
 serveur web : elle parle à l'exe par le canal interne de Tauri. Aria ne se connecte qu'à GitHub (moteurs, mises à jour),
