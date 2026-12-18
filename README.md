@@ -1,5 +1,6 @@
 <p align="center">
-  <img src="docs/logo.png" width="160" alt="Logo d'Aria Studio : un A néon glitché avec un clap de cinéma orange">
+  <img src="docs/logo.png" width="160"
+       alt="Logo d'Aria Studio : le A néon de la famille Aria, dans une cartouche avec un symbole d'image">
 </p>
 
 <h1 align="center">Aria Studio</h1>
@@ -316,7 +317,6 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
 - **La garde de la carte graphique n'a pas de bouton.** Un moteur attend que les autres applis rendent la carte
   graphique avant de démarrer, mais l'interface ne propose ni de forcer ni d'annuler cette attente.
 - **Le glisser-déposer d'une image n'existe pas.** La Retouche prend ses images dans les Rushes ou par import.
-- **L'icône Windows de l'exe est celle de la famille Aria** tant que l'icône propre à Aria Studio n'a pas été générée.
 - **La corbeille garde la place.** Un modèle, une séquence ou un rush supprimé part à la corbeille d'Aria et se
   restaure ; la place sur le disque n'est libérée qu'avec « Vider la corbeille », qui, elle, est définitive. La
   corbeille des modèles vit dans leur dossier (`.corbeille`) : si tu changes de dossier des modèles, celle de l'ancien y

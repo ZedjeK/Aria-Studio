@@ -19,7 +19,7 @@
     type Sequence,
     type Vram,
   } from './lib/api';
-  import logo from './lib/logo.svg';
+  import logo from './logo.svg';
   import { pastillesEtat } from './lib/menu';
   import type { VersPage } from './lib/rushes';
   import DialogueAssistant from './dialogues/Assistant.svelte';
