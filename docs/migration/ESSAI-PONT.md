@@ -70,6 +70,7 @@ disparaît (environ 12 s), puis la v3 s'ouvre depuis `programme\`.
 | Journal de la v3 | « Aria lancée » en 3.0.0-essai.N ; **le bilan dira « Mise à jour non installée »** : l'exe garde sa version d'essai alors que la v2 attendait 3.0.0 (écart propre à l'essai, pas à la release) |
 | Réglages, créations, modèles, clés | intacts : la v3 relit les données de la v2 |
 | Raccourci du Bureau, démarrage avec Windows | à noter : pointent-ils encore `programme\Aria-Studio.exe` ? (section 2 de PARITE.md) |
+| Paramètres, panneau « Ancienne version » | `programme.precedent\`, `aria.yaml` et l'entrée de démarrage `Aria Studio` : « Ranger » les déplace dans `sauvegardes\ancienne-version-<horodatage>\` (sans rien supprimer), retire l'entrée et la note dans `demarrage.json` ; proposé d'abord à l'ouverture de la fenêtre si l'assistant n'a pas à s'ouvrir |
 
 ## 6. Retour à la v2
 
