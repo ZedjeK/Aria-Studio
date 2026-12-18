@@ -188,8 +188,10 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0 (r
 - **Logo** (décision 0016) : `docs/logo.svg` est encore le dessin de Studio (le clap), pas le A commun du modèle ;
   `docs/symbole.svg` n'existe pas et `tools/icone.ps1` n'a pas tourné. `.\tools\verifier-socle.ps1` signale donc
   `docs/logo.svg` comme différent.
-- **Vitrine GitHub** (v2.7.0) : `tools/vitrine.ps1` n'a pas été lancé. La description et les sujets du dépôt sont encore
-  ceux de la v2, qui est la version publiée ; il se lance à la sortie de la 3.0.0.
+- **Vitrine GitHub** (v2.7.0) : le plan de `tools/vitrine.ps1` a été appliqué le 2026-12-18, à la sortie de la 3.0.0
+  (description, site web = la dernière release, sujets ; le sujet `fastapi` de la v2 est aussi retiré). Le script ne
+  signale plus que l'image de partage (`docs/apercu-github.png`), qui se pose à la main dans les réglages du dépôt, onglet
+  « Social preview ».
 - **Monter le socle** : le workflow `monter-socle.yml` n'est pas repris. Planifié, il ne tournerait que sur la branche
   par défaut, la v2 : la montée se fait à la main jusqu'à la bascule, crate (`Cargo.toml`) et archive
   (`interface/package.json`) ensemble.
