@@ -73,6 +73,10 @@ disparaît (environ 12 s), puis la v3 s'ouvre depuis `programme\`.
 
 ## 6. Retour à la v2
 
+Si tu as rangé l'ancienne version depuis les Paramètres de la v3, remets d'abord `programme.precedent\` et `aria.yaml`
+depuis `sauvegardes\ancienne-version-<date>\` à la racine de `%USERPROFILE%\.Aria-Studio` ; l'entrée de démarrage de la v2
+retirée est notée dans `demarrage.json`, au même endroit.
+
 **Lancer la v2 ne suffit pas** : la v3 a converti `reglages.json` et `journal.json` à son format, et la v2 n'y verrait
 plus ses réglages. Ferme la v3 (⏻ Quitter), puis remets le programme de la v2 et les copies faites avant la conversion :
 

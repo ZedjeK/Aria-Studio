@@ -44,7 +44,7 @@ pub const ATTENTE_ICONE: Duration = Duration::from_secs(30);
 pub const ATTENTE_DOSSIER: Duration = Duration::from_secs(15);
 
 const PAS: Duration = Duration::from_millis(250);
-const SUFFIXE_PRECEDENT: &str = ".precedent";
+pub(crate) const SUFFIXE_PRECEDENT: &str = ".precedent";
 const SUFFIXE_NOUVEAU: &str = ".nouveau";
 const SUFFIXE_AVANT: &str = ".avant";
 const SUFFIXE_VERIF: &str = ".verif";

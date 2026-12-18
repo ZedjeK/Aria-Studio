@@ -297,6 +297,9 @@ fn appli() -> Appli {
     .diagnostic_sans_reglages_propres()
     // Jamais de mise à jour pendant un rendu.
     .empecher_mise_a_jour(occupee)
+    // Ce que la v2 laisse après la mise à jour : proposé au rangement une fois la reprise notée (`lancement.rs`).
+    .ancienne_version(studio_coeur::ancienne_v2::restes())
+    .avertir_ancienne_version(studio_coeur::ancienne_v2::AVERTISSEMENT)
 }
 
 #[cfg(test)]
