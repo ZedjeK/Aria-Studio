@@ -148,21 +148,21 @@ d'une dérogation écrite.
   choisir, expliquer, les séquences, les voix, un casting, le menu de l'icône et le serveur MCP branché à Claude Code
   (`docs/migration/PARITE.md`).
 
-## Écarts au contrat du modèle (socle v2.16.4)
+## Écarts au contrat du modèle (socle v2.17.0)
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
 puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
 v2.7.0 (décision 0017, sans effet ici : Studio n'est jamais élevée), puis le 2026-12-11 à la montée vers la v2.9.0 (les
 commandes du socle sont préfixées `socle_` : aucune de Studio n'est masquée), puis le 2026-12-11 à la bascule sur la
-fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, et le 2026-12-19 vers la v2.16.4 (relevé de
-`verifier-socle.ps1 -Ref v2.16.4` ci-dessous).
+fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, puis le 2026-12-19 vers la v2.16.4 et la v2.17.0, cette dernière par la
+PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-socle.ps1 -Ref v2.17.0` ci-dessous).
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.16.4` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
+  du modèle, épinglé sur le tag `v2.17.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
   `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
   version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
   commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
-  `aria-interface-2.16.4.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
+  `aria-interface-2.17.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
 - **Fenêtre du socle** : `appli/src/main.rs` passe par `aria_coeur::fenetre::lancer` et `Appli`. Le socle fait le
   lancement, l'instance unique, `--quitter`, l'installation, la fenêtre, l'icône de notification et son menu, les
   mises à jour, le Journal, les Paramètres, la désinstallation, la surveillance de la fenêtre vide et la boîte d'un
@@ -196,7 +196,9 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, e
   (`appli/` et `coeur/` ici) et refuse deux versions différentes ; Node vient de `tests.yml`, qui le fixe. Cela remplace
   le contournement posé dans la PR 400, retiré à la livraison de l'issue `socle` Aria-Modele#379. Le réglage Actions
   « créer des PR » est autorisé depuis le 2026-12-19 (`default_workflow_permissions` reste `read`). Le workflow a tourné
-  une fois, à la main, avant cette reprise (PR 401) ; celui-ci n'a pas encore tourné.
+  une fois, à la main, avant cette reprise (PR 401) ; le fichier repris a tourné à la main le 2026-12-19 et ouvert la PR 408 (socle
+  v2.17.0). Chaque montée change `Cargo.lock` : `LICENCES-TIERS.txt` se régénère alors à la main sur la branche de la PR
+  (`tools/licences-tierces.ps1 -Ecrire`), le workflow ne le fait pas.
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.
