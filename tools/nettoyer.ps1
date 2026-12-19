@@ -6,7 +6,7 @@ qui se reconstruit.
 .DESCRIPTION
 Ce qui est supprimé, et seulement cela :
   - les dossiers de compilation de Rust : un dossier « target » que Cargo a marqué d'un CACHEDIR.TAG ;
-  - .work\sortie et .work\release : l'exe et le zip, que build.ps1 et empaqueter.ps1 refont ;
+  - .work\sortie, .work\en-plus et .work\release : l'exe, les fichiers en plus et le zip, que build.ps1 et empaqueter.ps1 refont ;
   - interface\dist et socle\interface\rendu\dist : l'interface compilée, refaite au build.
 
 Ce qui reste : le code, node_modules (refait par npm ci, mais long à retélécharger), les états d'avant gardés dans
@@ -37,7 +37,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # Les dossiers refaits par le build, relatifs à la racine d'un dépôt.
-$refaits = @('.work\sortie', '.work\release', 'interface\dist', 'socle\interface\rendu\dist')
+$refaits = @('.work\sortie', '.work\en-plus', '.work\release', 'interface\dist', 'socle\interface\rendu\dist')
 
 # Un dossier qui est une jonction ou un lien : jamais suivi, jamais supprimé.
 function Est-Lien([IO.FileSystemInfo]$element) {
