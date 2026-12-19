@@ -3,7 +3,8 @@
 # le paquet aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage
 # (décision 0007). Rien d'autre ne change ; la CI de l'appli teste la PR, tu la relis et tu la fusionnes.
 #
-# Écarts avec le workflow du modèle (v2.16.2), notés dans docs/FICHE.md :
+# Écarts avec le workflow du modèle (v2.16.2), notés dans docs/FICHE.md ; contournement de l'issue Aria-Modele#379 (à
+# retirer quand le modèle gère plusieurs crates) :
 #   - Studio a deux crates qui prennent aria-coeur (appli/Cargo.toml et coeur/Cargo.toml) : les deux montent ensemble,
 #     sinon le dépôt compilerait deux versions du socle ;
 #   - Node est celui des autres workflows (node-version: "24"), Studio n'a pas de fichier .node-version ;

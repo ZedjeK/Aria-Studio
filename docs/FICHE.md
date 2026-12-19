@@ -194,8 +194,8 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0 (r
   défaut, avec deux écarts : Studio a deux crates qui prennent `aria-coeur` (`appli/Cargo.toml` et `coeur/Cargo.toml`),
   que le workflow monte ensemble (celui du modèle ne lit que `appli/Cargo.toml`), et Node est celui des autres
   workflows (`node-version: "24"`, pas de `.node-version`). Le réglage Actions « créer des PR » est autorisé depuis le
-  2026-12-19 (`default_workflow_permissions` reste `read`). Le retour au modèle (plusieurs crates) est noté dans ses
-  issues `socle`.
+  2026-12-19 (`default_workflow_permissions` reste `read`). Le retour au modèle (plusieurs crates) est l'issue
+  `socle` Aria-Modele#379 : ces écarts se retirent quand le modèle la livre.
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.
