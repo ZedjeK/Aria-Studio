@@ -190,9 +190,12 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0 (r
   (description, site web = la dernière release, sujets ; le sujet `fastapi` de la v2 est aussi retiré). Le script ne
   signale plus que l'image de partage, qui se pose à la main dans les réglages du dépôt, onglet « Social preview » :
   `docs/apercu-github.png`, tirée par `tools/icone.ps1`.
-- **Monter le socle** : le workflow `monter-socle.yml` n'est pas repris. Planifié, il ne tournerait que sur la branche
-  par défaut, la v2 : la montée se fait à la main jusqu'à la bascule, crate (`Cargo.toml`) et archive
-  (`interface/package.json`) ensemble.
+- **Monter le socle** : `monter-socle.yml` est repris du modèle (v2.16.2) le 2026-12-19, la v3 étant la branche par
+  défaut, avec deux écarts : Studio a deux crates qui prennent `aria-coeur` (`appli/Cargo.toml` et `coeur/Cargo.toml`),
+  que le workflow monte ensemble (celui du modèle ne lit que `appli/Cargo.toml`), et Node est celui des autres
+  workflows (`node-version: "24"`, pas de `.node-version`). Le réglage Actions « créer des PR » est autorisé depuis le
+  2026-12-19 (`default_workflow_permissions` reste `read`). Le retour au modèle (plusieurs crates) est noté dans ses
+  issues `socle`.
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.
