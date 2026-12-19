@@ -201,6 +201,8 @@ fn convertir_entree(entree: &Value) -> Option<Operation> {
         date: texte("date").unwrap_or_default().to_owned(),
         genre: texte("action").unwrap_or_default().to_owned(),
         bilan: bilan(texte("objet").unwrap_or_default(), resultat, texte("detail")),
+        // Le socle garde désormais les champs qu'il ne connaît pas (2.16.2) : une entrée de la v2 convertie n'en a pas.
+        autres: serde_json::Map::new(),
     })
 }
 
