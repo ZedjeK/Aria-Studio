@@ -66,7 +66,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "aria-appli"
-version = "3.0.0-essai.11"
+version = "3.0.1"
 dependencies = [
  "aria-coeur",
  "rfd",
@@ -83,8 +83,8 @@ dependencies = [
 
 [[package]]
 name = "aria-coeur"
-version = "2.15.0"
-source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.15.0#095aea563c971c74b1b153d05adae2bc3b507ee5"
+version = "2.17.0"
+source = "git+https://github.com/ZedjeK/Aria-Modele?tag=v2.17.0#f02fa633231ee559562166f486818b41b02346b0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3670,7 +3670,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "studio-coeur"
-version = "3.0.0-essai.11"
+version = "3.0.1"
 dependencies = [
  "aria-coeur",
  "getrandom 0.4.3",

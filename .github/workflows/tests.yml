@@ -10,6 +10,9 @@ on:
     branches: [main, refonte/v3]
   push:
     branches: [main, refonte/v3]
+  # « Monter le socle » lance ce workflow sur sa branche : une PR ouverte par le jeton d'un workflow ne déclenche pas
+  # les autres workflows (règle de GitHub), et sans ce check la PR resterait bloquée.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,7 +51,7 @@ jobs:
 
       # cargo-deny (tools\tester.ps1, deny.toml), à une version exacte, binaire vérifié par l'action : à monter à la main,
       # par une PR (Dependabot ne suit que l'action).
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
           tool: cargo-deny@0.20.2
 

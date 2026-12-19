@@ -17,11 +17,12 @@ arrière : une relance de vérification n'écrase pas l'état d'avant un changem
 
 Il a besoin de gh, connecté avec un compte qui administre le dépôt.
 
-Retour arrière des trois derniers réglages, si l'un d'eux gêne :
+Retour arrière des derniers réglages, si l'un d'eux gêne :
 
     gh api -X DELETE repos/ZedjeK/Aria-Atlas/immutable-releases
     gh api -X DELETE repos/ZedjeK/Aria-Atlas/automated-security-fixes
     gh api -X PUT repos/ZedjeK/Aria-Atlas/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=false
+    gh api -X PUT repos/ZedjeK/Aria-Atlas/actions/permissions/workflow -F can_approve_pull_request_reviews=false
 
 Les releases déjà publiées pendant que l'immuabilité était active le restent.
 #>
@@ -318,19 +319,34 @@ else {
     }
 }
 
-# 10. PR ouvertes par Actions : « Monter le socle » ouvre sa PR avec le jeton du workflow. Le réglage est seulement
-# signalé, jamais changé : l'autoriser donne plus de droits au jeton, c'est un choix à faire à la main. Le dépôt
-# modèle (celui qui a « squelettes ») ne lance pas ce workflow : rien à signaler.
-if ($exiges -notcontains 'squelettes' -and (Lire "repos/$Depot/contents/.github/workflows/monter-socle.yml")) {
-    if (-not ($jetonActions -and $jetonActions -isnot [bool] -and $jetonActions.PSObject.Properties['can_approve_pull_request_reviews'])) {
-        Write-Host "  À FAIRE À LA MAIN : droit d'Actions à ouvrir des PR illisible." -ForegroundColor Yellow
+# Le corps à envoyer pour que Actions puisse ouvrir des PR ; rien si c'est déjà le cas ou si le réglage ne se lit pas.
+function Corps-OuverturePr($jeton) {
+    $lisible = $jeton -and $jeton -isnot [bool] -and $jeton.PSObject.Properties['can_approve_pull_request_reviews']
+    if (-not $lisible -or $jeton.can_approve_pull_request_reviews) { return $null }
+    # Les droits par défaut du jeton sont renvoyés tels qu'ils ont été lus : seul le droit d'ouvrir des PR change.
+    $defaut = 'read'
+    if ($jeton.PSObject.Properties['default_workflow_permissions'] -and $jeton.default_workflow_permissions) {
+        $defaut = [string]$jeton.default_workflow_permissions
     }
-    elseif ($jetonActions.can_approve_pull_request_reviews) {
+    return @{ default_workflow_permissions = $defaut; can_approve_pull_request_reviews = $true }
+}
+
+# 10. PR ouvertes par Actions : « Monter le socle » ouvre sa PR avec le jeton du workflow. Sans ce droit, il laisse une
+# issue à la place et la montée du socle ne se fait jamais seule. Le script le pose, avec l'accord habituel : le même
+# réglage permet aussi à Actions d'approuver une PR, ce que le plan dit. Seul un dépôt qui a ce workflow est concerné ;
+# le dépôt modèle (celui qui a « squelettes ») ne le lance pas.
+if ($exiges -notcontains 'squelettes' -and (Lire "repos/$Depot/contents/.github/workflows/monter-socle.yml")) {
+    $corpsPr = Corps-OuverturePr $jetonActions
+    if ($corpsPr) {
+        Prevoir "Actions : peut ouvrir des PR, pour que « Monter le socle » ouvre la sienne (le même réglage lui permet aussi d'approuver une PR)" {
+            Ecrire 'PUT' "repos/$Depot/actions/permissions/workflow" $corpsPr
+        } $corpsPr
+    }
+    elseif ($jetonActions -and $jetonActions -isnot [bool] -and $jetonActions.PSObject.Properties['can_approve_pull_request_reviews']) {
         Write-Host "  déjà en place : Actions peut ouvrir des PR (« Monter le socle » ouvre la sienne)"
     }
     else {
-        Write-Host "  à savoir : Actions ne peut pas ouvrir de PR ; « Monter le socle » ouvrira une issue à la place." -ForegroundColor Yellow
-        Write-Host "    Pour l'autoriser : gh api -X PUT repos/$Depot/actions/permissions/workflow -f default_workflow_permissions=$($jetonActions.default_workflow_permissions) -F can_approve_pull_request_reviews=true"
+        Write-Host "  À FAIRE À LA MAIN : droit d'Actions à ouvrir des PR illisible." -ForegroundColor Yellow
     }
 }
 

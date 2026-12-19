@@ -4,9 +4,36 @@ Un bloc par version, le plus récent en haut. Les notes complètes d'une version
 sont dans `docs/releases/` (à partir de la 2.0.0) et dans la page de sa release sur
 GitHub (pour les précédentes).
 
-## 3.0.0 (à publier)
+## Non publié
 
-Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa propre fenêtre, sans navigateur ni Python. Elle relit tes réglages, ton journal et tes données de la 2.4 telles quelles, et la mise à jour intégrée de la 2.4 sait l'installer. Les versions `3.0.0-essai.N` servent d'abord à l'essayer ; elles ne sont jamais proposées en mise à jour. Ce qui n'a jamais tourné en vrai est listé dans `docs/migration/PARITE.md`.
+## 3.0.1
+
+Le nouveau logo d'Aria Studio, le socle commun des applis Aria passé de la 2.15.0 à la 2.16.4, et une validation des clés plus stricte. Aucun format de données ne change.
+
+### Modifié
+
+- Le logo d'Aria Studio est celui de la cartouche de la famille Aria : le A commun, avec le symbole d'Aria Studio (un cadre d'image et le triangle de lecture) sur une bande orange. Il remplace l'ancien A avec un clap orange, pour l'icône de l'exe, la barre des tâches, l'icône près de l'horloge et le menu.
+- « Annuler » à la proposition d'installation ne laisse plus rien : le dossier de données n'est pas créé avant ta réponse, et le profil que WebView2 y avait posé est retiré une fois l'appli fermée.
+- Installation et mise à jour : ce que l'ancienne version livrait et que la nouvelle ne livre plus est écarté (gardé en `.ancien`, retiré au nettoyage suivant), réparer la version installée ne remplace plus la version gardée, et un exe renommé (`Aria-Studio (1).exe`) propose l'installation au lieu de demander de décompresser.
+- Lancer l'exe d'un zip décompressé pendant qu'Aria est ouverte le dit et demande de la quitter d'abord, au lieu de ramener l'ancienne fenêtre sans un mot.
+- Téléchargements : un transfert qui ne reçoit plus rien pendant 20 secondes est coupé, « Annuler » reprend la main et le fichier partiel reste pour la reprise.
+
+### Corrigé
+
+- Une clé d'accès collée avec un caractère invisible (un octet nul, par exemple) est refusée dès l'enregistrement, avec un message qui le dit, au lieu d'un test de la clé qui répondait « Source injoignable ». Une clé de la v2 écrite autrement qu'en UTF-8 n'est plus reprise ; elle reste dans le coffre Windows.
+- Réglages et fichiers récents : une commande lancée en même temps qu'une case cochée dans les Paramètres n'efface plus l'un des deux changements.
+- Journal : les champs qu'une ancienne version écrivait en plus survivent à la réécriture du journal.
+- Écrire un fichier de l'utilisateur ne détruit plus un fichier `<nom>.tmp` posé à côté.
+
+### Sécurité
+
+- L'Explorateur de Windows se lance par son chemin entier (liens, notes de version, page de WebView2), et non plus par son nom seul.
+- Un nom de périphérique de Windows (`CON`, `NUL`, `COM1`, avec ou sans extension) n'est jamais un chemin accordé, même sous un dossier que tu as choisi.
+- `sha2`, qui calcule les empreintes des téléchargements et des mises à jour, passe de la 0.11.2, retirée de crates.io, à la 0.11.3.
+
+## 3.0.0
+
+Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa propre fenêtre, sans navigateur ni Python. Elle relit tes réglages, ton journal et tes données de la 2.4 telles quelles, et la mise à jour intégrée de la 2.4 sait l'installer. Onze préversions `3.0.0-essai.N` l'ont précédée ; elles n'ont jamais été proposées en mise à jour. Ce qui n'a jamais tourné en vrai est listé dans `docs/migration/PARITE.md`.
 
 ### Ajouté
 

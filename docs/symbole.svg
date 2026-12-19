@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<!-- Le symbole d'Aria Studio : un cadre d'image avec le triangle de lecture : images et vidéos. C'est le seul dessin propre à l'appli (décision 0016) : il va au pied de sa cartouche
+     et sur la bande orange de sa mini-cartouche, à côté du A de la famille (docs/logo.svg), qui ne change pas.
+     Centré sur 0,0 dans le carré de -12 à 12, sans couleur (currentColor). Après une modification : .\tools\icone.ps1 -->
+<rect x="-10" y="-7.5" width="20" height="15" rx="2.8"/>
+<path d="M-2.6 -3.6L4.2 0l-6.8 3.6z"/>
+</svg>
