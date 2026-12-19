@@ -6,6 +6,12 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Corrigé
+
+- Une clé d'accès collée avec un caractère invisible (un octet nul, par exemple) est refusée dès l'enregistrement, avec
+  un message qui le dit, au lieu d'un test de la clé qui répondait « Source injoignable ». Une clé de la v2 écrite
+  autrement qu'en UTF-8 n'est plus reprise ; elle reste dans le coffre Windows.
+
 ## 3.0.0
 
 Aria Studio est réécrite : une vraie appli Windows en un seul exe, avec sa propre fenêtre, sans navigateur ni Python. Elle relit tes réglages, ton journal et tes données de la 2.4 telles quelles, et la mise à jour intégrée de la 2.4 sait l'installer. Onze préversions `3.0.0-essai.N` l'ont précédée ; elles n'ont jamais été proposées en mise à jour. Ce qui n'a jamais tourné en vrai est listé dans `docs/migration/PARITE.md`.

@@ -145,14 +145,18 @@ pub fn supprimer<P: Protection>(coffre: &Coffre<'_, P>, source: Source) -> Resul
     coffre.supprimer(source.nom_secret()).map_err(|e| e.to_string())
 }
 
-/// Une clé telle qu'elle sera enregistrée : sans espace autour, ni vide, ni trop longue, sans espace dedans.
+/// Une clé telle qu'elle sera enregistrée : sans espace autour, ni vide, ni trop longue, sans espace dedans, sans
+/// caractère de contrôle (un octet nul, que donne une clé écrite en UTF-16, ne passe pas dans l'en-tête d'autorisation).
 ///
 /// # Errors
 /// Un message à montrer tel quel, qui ne cite jamais la clé.
 pub fn valider(valeur: &str) -> Result<String, String> {
     let cle = valeur.trim();
-    if cle.is_empty() || cle.chars().count() > LONGUEUR_MAX || cle.chars().any(char::is_whitespace) {
-        return Err("Colle la clé seule, sans espace ni retour à la ligne".to_owned());
+    if cle.is_empty()
+        || cle.chars().count() > LONGUEUR_MAX
+        || cle.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err("Colle la clé seule, sans espace, retour à la ligne ni caractère invisible".to_owned());
     }
     Ok(cle.to_owned())
 }
@@ -444,6 +448,28 @@ mod tests {
             assert!(valider(mauvaise).is_err(), "{mauvaise:?}");
         }
         assert!(valider(&"x".repeat(LONGUEUR_MAX)).is_ok());
+    }
+
+    #[test]
+    fn une_cle_avec_un_caractere_de_controle_est_refusee() {
+        // Un octet nul : c'est ce que donne une clé écrite en UTF-16 (cmdkey), que l'en-tête d'autorisation ne peut pas porter.
+        for mauvaise in ["a\0b", "F\0A\0U\0X\0", "abc\u{7f}", "ab\u{1b}c", "ab\u{85}c"] {
+            assert_eq!(
+                valider(mauvaise).unwrap_err(),
+                "Colle la clé seule, sans espace, retour à la ligne ni caractère invisible",
+                "{mauvaise:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn une_cle_v2_en_utf16_n_est_pas_reprise_et_reste_dans_le_coffre_windows() {
+        let temp = tempfile::tempdir().unwrap();
+        let coffre = Coffre::du_dossier(&Dossier::a(temp.path()), &EnClair);
+        let ancien = v2(&[("Aria-Studio/civitai", "C\0I\0V\0")]);
+        let bilan = reprendre_de_la_v2(&coffre, &ancien);
+        assert!(matches!(bilan[0].1, Reprise::Echec(_)), "{:?}", bilan[0]);
+        assert_eq!(coffre.lire("civitai").unwrap(), None);
     }
 }
 
