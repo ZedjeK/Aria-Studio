@@ -10,6 +10,9 @@ on:
     branches: [main, refonte/v3]
   push:
     branches: [main, refonte/v3]
+  # « Monter le socle » lance ce workflow sur sa branche : une PR ouverte par le jeton d'un workflow ne déclenche pas
+  # les autres workflows (règle de GitHub), et sans ce check la PR resterait bloquée.
+  workflow_dispatch:
 
 permissions:
   contents: read

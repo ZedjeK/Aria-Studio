@@ -10,6 +10,8 @@ on:
     branches: [main, refonte/v3]
   schedule:
     - cron: "17 5 * * 1"
+  # Lancé sur la branche de « Monter le socle », comme tests.yml (voir son en-tête).
+  workflow_dispatch:
 
 permissions:
   contents: read
