@@ -16,8 +16,8 @@ elle-même : [ComfyUI](https://github.com/comfyanonymous/ComfyUI) pour les image
 
 > **Version 3, une réécriture complète de la 2.x** (Python). Elle relit les données d'une v2 telles quelles et
 > s'installe par la mise à jour intégrée de la v2 ; pour revenir à la v2 :
-> [docs/migration/ESSAI-PONT.md](docs/migration/ESSAI-PONT.md). Les notes de la version sont dans
-> [docs/releases/v3.0.0.md](docs/releases/v3.0.0.md).
+> [docs/migration/ESSAI-PONT.md](docs/migration/ESSAI-PONT.md). Les notes de chaque version sont dans
+> [docs/releases/](docs/releases/).
 >
 > **Testée sur une seule machine.** Aria n'a été essayée que sous Windows 11, avec une RTX 4080 SUPER 16 Go et 64 Go
 > de RAM. Les retours sur d'autres cartes sont les bienvenus (onglet *Issues*). Ce qui n'a jamais tourné en vrai est
