@@ -191,12 +191,12 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, e
   (description, site web = la dernière release, sujets ; le sujet `fastapi` de la v2 est aussi retiré). Le script ne
   signale plus que l'image de partage, qui se pose à la main dans les réglages du dépôt, onglet « Social preview » :
   `docs/apercu-github.png`, tirée par `tools/icone.ps1`.
-- **Monter le socle** : `monter-socle.yml` est repris du modèle (v2.16.2) le 2026-12-19, la v3 étant la branche par
-  défaut, avec deux écarts : Studio a deux crates qui prennent `aria-coeur` (`appli/Cargo.toml` et `coeur/Cargo.toml`),
-  que le workflow monte ensemble (celui du modèle ne lit que `appli/Cargo.toml`), et Node est celui des autres
-  workflows (`node-version: "24"`, pas de `.node-version`). Le réglage Actions « créer des PR » est autorisé depuis le
-  2026-12-19 (`default_workflow_permissions` reste `read`). Le retour au modèle (plusieurs crates) est l'issue
-  `socle` Aria-Modele#379 : ces écarts se retirent quand le modèle la livre.
+- **Monter le socle** : `monter-socle.yml` et `tools/monter-socle.ps1` sont repris du modèle (v2.17.0) le 2026-12-19, la v3
+  étant la branche par défaut, sans écart : le script monte ensemble tous les `Cargo.toml` qui prennent `aria-coeur`
+  (`appli/` et `coeur/` ici) et refuse deux versions différentes ; Node vient de `tests.yml`, qui le fixe. Cela remplace
+  le contournement posé dans la PR 400, retiré à la livraison de l'issue `socle` Aria-Modele#379. Le réglage Actions
+  « créer des PR » est autorisé depuis le 2026-12-19 (`default_workflow_permissions` reste `read`). Le workflow a tourné
+  une fois, à la main, avant cette reprise (PR 401) ; celui-ci n'a pas encore tourné.
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.
@@ -226,8 +226,8 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, e
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.16.4 (`.\tools\verifier-socle.ps1 -Ref v2.16.4` ne
-  signale plus rien : 41 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.17.0 (`.\tools\verifier-socle.ps1 -Ref v2.17.0` ne
+  signale plus rien : 42 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa
   partie générée. Toute mise à jour de `Cargo.lock`, même celle d'une dépendance qui n'est pas dans l'exe, demande donc

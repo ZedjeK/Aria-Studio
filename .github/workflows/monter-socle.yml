@@ -1,14 +1,10 @@
 # Monter le socle : chaque semaine, regarde la dernière version publiée du dépôt modèle. Si elle est plus récente que
-# celle de l'appli, ouvre une seule PR qui monte la crate aria-coeur (tag de la dépendance git, appli/Cargo.toml) et
-# le paquet aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage
-# (décision 0007). Rien d'autre ne change ; la CI de l'appli teste la PR, tu la relis et tu la fusionnes.
+# celle de l'appli, ouvre une seule PR qui monte la crate aria-coeur (tag de la dépendance git) et le paquet
+# aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage (décision 0007).
+# Rien d'autre ne change ; la CI de l'appli teste la PR, tu la relis et tu la fusionnes.
 #
-# Écarts avec le workflow du modèle (v2.16.2), notés dans docs/FICHE.md ; contournement de l'issue Aria-Modele#379 (à
-# retirer quand le modèle gère plusieurs crates) :
-#   - Studio a deux crates qui prennent aria-coeur (appli/Cargo.toml et coeur/Cargo.toml) : les deux montent ensemble,
-#     sinon le dépôt compilerait deux versions du socle ;
-#   - Node est celui des autres workflows (node-version: "24"), Studio n'a pas de fichier .node-version ;
-#   - le bloc réservé au modèle est retiré.
+# Une appli peut avoir plusieurs crates qui prennent aria-coeur (appli/ et coeur/, par exemple) : tools/monter-socle.ps1
+# les lit toutes, refuse deux versions différentes, et les monte ensemble.
 #
 # Une PR ouverte par ce workflow ne déclenche pas d'elle-même les workflows de la PR (règle de GitHub pour son jeton) :
 # il lance donc « Tests » et « CodeQL » sur la branche. Si un check manque quand même, ferme puis rouvre la PR.
@@ -58,9 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $manifeste = Get-Content -LiteralPath appli/Cargo.toml -Raw -Encoding UTF8
-          $actuelle = [regex]::Match($manifeste, 'aria-coeur\s*=\s*\{[^}]*tag\s*=\s*"v(\d+\.\d+\.\d+)"')
-          if (-not $actuelle.Success) { throw "appli/Cargo.toml ne prend pas aria-coeur par un tag vX.Y.Z du dépôt modèle." }
+          # La version du socle que prennent tous les Cargo.toml du dépôt ; le script s'arrête si elle manque ou diverge.
+          $actuelle = ./tools/monter-socle.ps1 -Action Lire
           # Écrit en deux morceaux : init.ps1 remplace le nom du dépôt modèle par celui de l'appli partout ailleurs.
           $modele = 'ZedjeK/Aria-' + 'Modele'
           $tag = gh api "repos/$modele/releases/latest" --jq .tag_name
@@ -69,7 +64,7 @@ jobs:
           $branche = "deps/socle-v$derniere"
           gh api "repos/$env:GITHUB_REPOSITORY/branches/$branche" --silent 2>$null
           $dejaLa = $LASTEXITCODE -eq 0
-          $plusRecente = [version]$derniere -gt [version]$actuelle.Groups[1].Value
+          $plusRecente = [version]$derniere -gt [version]$actuelle
           # Une branche déjà là sans aucune PR, ouverte ou fermée : la PR a été refusée au passage précédent.
           $sansPr = $false
           if ($dejaLa) {
@@ -77,10 +72,10 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "PR de la branche $branche illisibles." }
             $sansPr = [int]$prs -eq 0
           }
-          Write-Host "Socle de l'appli : v$($actuelle.Groups[1].Value) ; dernier publié : v$derniere."
+          Write-Host "Socle de l'appli : v$actuelle ; dernier publié : v$derniere."
           if ($dejaLa -and $sansPr) { Write-Host "La branche $branche existe sans PR : nouvel essai d'ouvrir la PR." }
           elseif ($dejaLa) { Write-Host "La branche $branche existe déjà avec sa PR : rien à faire." }
-          "actuelle=$($actuelle.Groups[1].Value)" >> $env:GITHUB_OUTPUT
+          "actuelle=$actuelle" >> $env:GITHUB_OUTPUT
           "derniere=$derniere" >> $env:GITHUB_OUTPUT
           "branche=$branche" >> $env:GITHUB_OUTPUT
           "monter=$($plusRecente -and -not $dejaLa)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
@@ -88,10 +83,18 @@ jobs:
           # Une branche absente fait échouer « gh api » : c'est la réponse attendue, pas une erreur du pas.
           exit 0
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Version de Node
         if: steps.version.outputs.monter == 'true'
+        run: |
+          # Une appli sans .node-version reçoit un .node-version non suivi par git, tiré de la version que sa CI fixe ;
+          # sans l'un ni l'autre, le Node du runner reste. La commande de la PR ne l'ajoute jamais.
+          $source = ./tools/monter-socle.ps1 -Action Node
+          Write-Host "Node.js : version lue dans $source."
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.version.outputs.monter == 'true' && hashFiles('.node-version') != ''
         with:
-          node-version: "24"
+          node-version-file: .node-version
 
       - name: Rust (la version de rust-toolchain.toml)
         if: steps.version.outputs.monter == 'true'
@@ -103,12 +106,9 @@ jobs:
           ACTUELLE: ${{ steps.version.outputs.actuelle }}
           DERNIERE: ${{ steps.version.outputs.derniere }}
         run: |
-          foreach ($chemin in 'appli/Cargo.toml', 'coeur/Cargo.toml') {
-            $manifeste = Get-Content -LiteralPath $chemin -Raw -Encoding UTF8
-            if (-not $manifeste.Contains("tag = `"v$env:ACTUELLE`"")) { throw "$chemin ne prend pas aria-coeur au tag v$env:ACTUELLE." }
-            $manifeste = $manifeste.Replace("tag = `"v$env:ACTUELLE`"", "tag = `"v$env:DERNIERE`"")
-            [IO.File]::WriteAllText("$PWD/$chemin", $manifeste)
-          }
+          # Chaque Cargo.toml qui prend aria-coeur passe à la dernière version, ensemble.
+          $montes = ./tools/monter-socle.ps1 -Action Monter -Vers $env:DERNIERE
+          Write-Host "Manifestes montés à v$env:DERNIERE : $($montes -join ', ')"
           cargo update -p aria-coeur
           if ($LASTEXITCODE -ne 0) { throw "cargo update a échoué." }
           $paquets = Get-Content -LiteralPath interface/package.json -Raw -Encoding UTF8
@@ -136,7 +136,10 @@ jobs:
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git switch -c $env:BRANCHE
-            git add appli/Cargo.toml coeur/Cargo.toml Cargo.lock interface/package.json interface/package-lock.json
+            $manifestes = @(git diff --name-only -- '*Cargo.toml')
+            if ($manifestes.Count -eq 0) { throw "Aucun Cargo.toml n'a changé : rien à proposer." }
+            git add -- $manifestes Cargo.lock interface/package.json interface/package-lock.json
+            if ($LASTEXITCODE -ne 0) { throw "git add a échoué." }
             git commit -m "Monter le socle de v$env:ACTUELLE à v$env:DERNIERE"
             git push origin $env:BRANCHE
             if ($LASTEXITCODE -ne 0) { throw "La branche $env:BRANCHE n'a pas pu être poussée." }
