@@ -39,6 +39,7 @@ docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md
 tools/connexions.ps1
 tools/essai-profil.ps1
+tools/monter-socle.ps1
 tools/preparer-version.ps1
 tools/proteger-depot.ps1
 tools/publier.ps1
