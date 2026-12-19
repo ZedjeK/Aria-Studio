@@ -194,7 +194,8 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   releases immuables et l'attestation jointe, et le README le dit dans « Limites à connaître ».
 - **Désinstallation** : un bouton « Désinstaller » dans les Paramètres retire tout ce que l'appli a écrit hors de
   son dossier de données (démarrage automatique, raccourci du Bureau s'il pointe vers elle, association de fichiers
-  qu'elle a posée), puis supprime `programme\` une fois l'appli fermée ; une appli élevée en permanence retire son
+  qu'elle a posée, et ce que l'appli a posé d'autre, qu'elle déclare par `Appli::a_la_desinstallation`), puis
+  supprime `programme\` une fois l'appli fermée ; une appli élevée en permanence retire son
   dossier de `%ProgramFiles%` en entier, sans passer par une copie de l'exe dans le profil. Les données restent, et l'appli dit où elles
   sont. Une case « Supprimer aussi mes données », décochée d'office, dit ce qui part (réglages, journal, sauvegardes,
   secrets) et que cela ne se récupère pas ; cochée, la copie de fin efface tout `%USERPROFILE%\.Aria-<Nom>` une fois
@@ -449,6 +450,7 @@ voici ce que toute appli y ajoute.
 | `release.yml` | refait le contrôle des notes, refuse un tag dont le commit n'est pas dans la branche par défaut, construit, joint l'empreinte et l'attestation de provenance, s'arrête au brouillon |
 | Essai à blanc | `gh workflow run Release --ref main` : build, zip et contrôle des notes, sans publication |
 | Zip | contient `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour ; ce qu'une appli y livre en plus par choix se déclare dans `tools\zip-en-plus.txt`, sinon `publier.ps1` le refuse |
+| Fichiers en plus | ce qu'une appli publie à côté de son zip se déclare dans `tools\release-en-plus.txt` et se pose dans `.work\en-plus\` : chacun part avec son `.sha256` et son attestation ; `publier.ps1` refuse un brouillon dont les fichiers joints ne sont pas ceux de la liste |
 | Tags `v*` | verrouillés par un ruleset ; un tag poussé par erreur suit le retour arrière décrit dans [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Version d'essai | `X.Y.Z-essai.N`, tag `vX.Y.Z-essai.N` (décision 0014) : mêmes notes (`docs/releases/vX.Y.Z-essai.N.md`) et mêmes contrôles ; `release.yml` la crée en brouillon **et en préversion**, jamais « latest ». Elle se télécharge à la main : aucune version publiée ne la reçoit en mise à jour |
 | Publication | annonce la version à tous les utilisateurs (l'appli lit `releases/latest`) : une prerelease d'abord pour tester sans prévenir |

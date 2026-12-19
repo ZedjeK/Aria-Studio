@@ -19,7 +19,8 @@ GitHub, version du dépôt égale à -Version, notes de version complètes, tag 
 les vérifier, c'est à toi. Le tag est posé sur ce commit, écrit en entier ; il n'est jamais déplacé ni supprimé.
 
 Avant la publication : brouillon trouvé, chaque fichier joint accompagné de son .sha256, empreinte recalculée sur le
-fichier téléchargé, attestation de provenance vérifiée (gh attestation verify). Dans un zip d'appli : un seul dossier,
+fichier téléchargé, attestation de provenance vérifiée (gh attestation verify). Dans une appli, les fichiers joints sont
+son zip et ceux que déclare tools\release-en-plus.txt, ni plus ni moins. Dans le zip de l'appli : un seul dossier,
 fichiers.txt qui dit exactement ce qu'il contient, et un exe dont Windows accepte le manifeste (rien n'est exécuté).
 Une appli qui livre exprès un fichier hors de cette liste, ou dans un sous-dossier, le déclare dans
 tools\zip-en-plus.txt (un chemin par ligne, écrit depuis le dossier du zip, « # » pour un commentaire) : le contrôle
@@ -333,6 +334,16 @@ function Essayer-Exe([string]$exe, [bool]$lancer) {
     Verifier $true "$nom démarre et reste ouvert dans un profil jetable"
 }
 
+# Le brouillon d'une appli porte son zip, ce que déclare tools\release-en-plus.txt, et rien d'autre (les .sha256
+# sont contrôlés avec leur fichier).
+function Verifier-ListeJointe([string[]]$livres, [string]$zipAppli, [string[]]$enPlus) {
+    Verifier ($livres -contains $zipAppli) "le zip de l'appli est joint : $zipAppli"
+    $absents = @($enPlus | Where-Object { $livres -notcontains $_ })
+    Verifier ($absents.Count -eq 0) ("rien ne manque de tools\release-en-plus.txt $($absents -join ', ')").TrimEnd()
+    $inconnus = @($livres | Where-Object { $_ -ne $zipAppli -and $enPlus -notcontains $_ })
+    Verifier ($inconnus.Count -eq 0) ("aucun fichier joint sans être déclaré $($inconnus -join ', ')").TrimEnd()
+}
+
 function Publier-Release {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$depot, [bool]$forcerPreversion, [bool]$lancerExe)
@@ -343,6 +354,16 @@ function Publier-Release {
     $noms = @($release.assets | ForEach-Object { $_.name })
     $livres = @($noms | Where-Object { $_ -notlike '*.sha256' })
     Verifier ($livres.Count -gt 0) "fichiers joints : $($noms -join ', ')"
+    # Le zip d'une appli porte le nom de son dépôt. Le modèle, lui, ne livre que le paquet de son socle.
+    $zipAppli = ''
+    if (-not (Test-Path -LiteralPath (Join-Path $racine 'socle\coeur\Cargo.toml'))) {
+        $zipAppli = "$(($depot -split '/')[-1])-$Version.zip"
+        $enPlus = @()
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'release-en-plus.txt')) {
+            $enPlus = @(& (Join-Path $PSScriptRoot 'release-en-plus.ps1') -Version $Version)
+        }
+        Verifier-ListeJointe $livres $zipAppli $enPlus
+    }
 
     $dossier = Join-Path $racine ".work\publier\$tag"
     if (Test-Path -LiteralPath $dossier) { Remove-Item -LiteralPath $dossier -Recurse -Force -WhatIf:$false }
@@ -355,7 +376,8 @@ function Publier-Release {
         Verifier ($calcule -eq $attendu) "empreinte de $nom recalculée : $($calcule.ToLowerInvariant())"
         $null = Lancer gh @('attestation', 'verify', (Join-Path $dossier $nom), '--repo', $depot)
         Verifier $true "attestation de provenance de $nom"
-        if ($nom -like '*.zip') {
+        # Seul le zip de l'appli s'inspecte : un autre zip joint en plus a son empreinte et son attestation.
+        if ($nom -eq $zipAppli) {
             $exe = Verifier-Zip (Join-Path $dossier $nom) (Join-Path $dossier 'contenu') @(Lire-ZipEnPlus (Join-Path $PSScriptRoot 'zip-en-plus.txt'))
             Essayer-Exe $exe $lancerExe
         }

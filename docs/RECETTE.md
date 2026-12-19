@@ -107,6 +107,8 @@ Les valeurs de la ligne « Budget » de la fiche projet, relevées sur la prerel
   l'appli dit où elles sont.
 - [ ] « Désinstaller » avec « Supprimer aussi mes données » cochée : une fois l'appli fermée,
   `%USERPROFILE%\.Aria-<Nom>` a disparu, et `%USERPROFILE%\.Aria` est intact.
+- [ ] Appli qui déclare des retraits (`Appli::a_la_desinstallation`) : le dialogue les annonce, chacun donne sa ligne
+  au bilan et au journal, ce qu'elle avait posé a disparu, et un accord de Windows refusé n'arrête pas les autres.
 
 ## Modules en option
 
