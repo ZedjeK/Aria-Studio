@@ -24,7 +24,7 @@ elle-même : [ComfyUI](https://github.com/comfyanonymous/ComfyUI) pour les image
 > listé dans [docs/migration/PARITE.md](docs/migration/PARITE.md).
 
 
-![La page Scénario d'Aria Studio : le menu de gauche, l'idée à écrire et le prompt](docs/capture.png)
+![La page Scénario d'Aria Studio : le menu de gauche, les ateliers Image, Retouche, Clip et Séquence](docs/capture.png)
 
 ## Ce qu'il fait
 
