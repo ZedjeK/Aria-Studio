@@ -198,7 +198,8 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   « créer des PR » est autorisé depuis le 2026-12-19 (`default_workflow_permissions` reste `read`). Le workflow a tourné
   une fois, à la main, avant cette reprise (PR 401) ; le fichier repris a tourné à la main le 2026-12-19 et ouvert la PR 408 (socle
   v2.17.0). Chaque montée change `Cargo.lock` : `LICENCES-TIERS.txt` se régénère alors à la main sur la branche de la PR
-  (`tools/licences-tierces.ps1 -Ecrire`), le workflow ne le fait pas.
+  (`tools/licences-tierces.ps1 -Ecrire`), le workflow ne le fait pas : contournement de l'issue `socle` Aria-Modele#264 (le
+  contrôle de l'empreinte de `Cargo.lock` vient du `tester.ps1` de Studio, pas de celui du modèle).
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
   PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
   PSScriptAnalyzer.
