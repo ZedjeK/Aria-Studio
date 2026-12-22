@@ -6,6 +6,11 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Modifié
+
+- Le socle commun des applis Aria passe à la 2.19.0.
+- Quand Windows demande moins d'animations, le fond animé n'est plus coupé : il montre une image fixe.
+
 ## 3.0.1
 
 Le nouveau logo d'Aria Studio, le socle commun des applis Aria passé de la 2.15.0 à la 2.16.4, et une validation des clés plus stricte. Aucun format de données ne change.

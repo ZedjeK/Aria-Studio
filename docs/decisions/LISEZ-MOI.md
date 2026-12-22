@@ -34,3 +34,4 @@ Une décision ne se réécrit pas : une nouvelle page la remplace, et l'ancienne
 | [0018](0018-interface-sans-droits.md) | Dans une appli élevée, l'interface tourne sans droits et un processus élevé à part agit |
 | [0019](0019-lectures-hors-du-journal.md) | Les lectures du processus élevé ne vont pas au journal |
 | [0020](0020-bibliotheques-livrees.md) | Une appli élevée en permanence peut livrer des bibliothèques déclarées |
+| [0021](0021-fichiers-du-socle-par-la-montee.md) | Les fichiers du socle commun arrivent par la PR de montée |

@@ -1,4 +1,4 @@
-# Release : pousser un tag « vX.Y.Z » teste, construit l'exe portable, en fait le zip et son empreinte, atteste sa
+# Release : pousser un tag « vX.Y.Z » teste, construit l'exe, en fait le zip et son empreinte, atteste sa
 # provenance, puis crée la release en BROUILLON. Tu relis les notes, tu vérifies l'empreinte et tu publies : publier
 # est le geste qui prévient les utilisateurs, aucun workflow ne le fait à ta place.
 #
@@ -10,8 +10,6 @@
 # dépôt (terminal resté dans un autre dossier) et un tag posé sur le commit d'avant la fusion.
 #
 # Le tag doit être celui de la version affichée par tools/version.ps1, sinon le build s'arrête avant de rien publier.
-# Un tag vX.Y.Z-essai.N (version X.Y.Z-essai.N) donne une release de test, créée en préversion : GitHub ne la compte
-# pas comme « latest », et l'appli ne la propose jamais en mise à jour.
 # Ne le pousse qu'une fois la version et les notes (docs/releases/<tag>.md) fusionnées dans main.
 #
 # Le commit du tag doit aussi appartenir à la branche par défaut : un tag posé sur une branche non fusionnée est refusé.
@@ -19,8 +17,23 @@
 # Les notes, la fiche projet et les licences doivent être complètes (tools/verifier-release.ps1) : sans notes de
 # version, aucune release, plus de notes générées à leur place.
 #
-# Deux jobs : « build » ne fait que lire (tests, exe, zip, empreinte) ; « publication » est le seul dont le jeton peut
-# écrire, et il n'exécute aucun code du dépôt.
+# Quatre jobs, tous en lecture sauf le dernier :
+#   « build »        tests et exe ; garde ce qu'il a construit en artefact ;
+#   « signature »    signature Authenticode de l'exe, si elle est activée : il n'exécute aucun code du dépôt, et c'est
+#                    le seul job qui reçoit le jeton SignPath (une dépendance compromise pendant le build ne peut pas
+#                    le lire) ;
+#   « empaquetage »  zip, empreinte et BUILDINFO, sur l'exe signé s'il l'est ;
+#   « publication »  attestation et release en brouillon ; le seul dont le jeton peut écrire, et il n'exécute aucun
+#                    code du dépôt.
+#
+# Signature Authenticode (SignPath Foundation) : coupée tant que la variable de dépôt SIGNPATH_ACTIF ne vaut pas
+# « true », et jamais sur un essai à blanc. Pour l'activer, une fois l'appli acceptée par la fondation : les variables
+# SIGNPATH_ORGANISATION, SIGNPATH_PROJET, SIGNPATH_POLITIQUE ; le secret SIGNPATH_JETON_API (rôle d'envoi seulement),
+# rangé dans l'environnement GitHub « signature », limité aux tags v* (Settings → Environments, ou
+# gh api -X PUT repos/<dépôt>/environments/signature, puis gh secret set SIGNPATH_JETON_API --env signature) ; une
+# configuration d'artefact par défaut dans SignPath qui signe l'exe à la racine du zip envoyé
+# (<zip-file><pe-file path="Aria-Studio.exe" /></zip-file>), puis SIGNPATH_ACTIF à « true » ; et dans le README, le
+# paragraphe sur l'avertissement de Windows (l'exe n'est plus « non signé »).
 #
 # Essai à blanc, sans tag : « build » tourne sur main, liste ce qui manque encore pour sortir la version de
 # tools/version.ps1 et garde le zip 7 jours en artefact ; « publication » ne tourne pas.
@@ -47,6 +60,11 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      # L'artefact de l'exe à signer, que le job « signature » envoie à SignPath.
+      exe-a-signer: ${{ steps.exe-a-signer.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,8 +115,127 @@ jobs:
       - name: Tests
         run: ./tools/tester.ps1
 
-      - name: Construire l'exe portable
+      - name: Construire l'exe
         run: ./build.ps1
+
+      # Un témoin à la racine de .work : l'artefact garde les chemins depuis le dossier commun de ce qu'il emporte, et
+      # sans lui, une appli sans fichiers en plus ni outils.txt verrait l'exe arriver à plat dans .work/.
+      - name: Témoin de ce que le build a produit
+        run: Set-Content -LiteralPath .work/construit.txt -Value $env:GITHUB_SHA -Encoding ascii
+
+      # Ce que le build a produit, pour le job « empaquetage » : l'exe et ses fichiers, les fichiers joints en plus,
+      # les versions des outils (BUILDINFO).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: construit
+          path: |
+            .work/construit.txt
+            .work/sortie/
+            .work/en-plus/
+            .work/outils.txt
+          include-hidden-files: true # .work commence par un point
+          if-no-files-found: error
+          retention-days: 1
+
+      # L'exe seul, que SignPath signe à la racine du zip envoyé.
+      - name: Exe à signer
+        id: exe-a-signer
+        if: github.event_name == 'push' && vars.SIGNPATH_ACTIF == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exe-a-signer
+          path: .work/sortie/Aria-Studio.exe
+          include-hidden-files: true # .work commence par un point
+          if-no-files-found: error
+          retention-days: 1
+
+  signature:
+    # Signature Authenticode de l'exe par SignPath Foundation, avant le zip, l'empreinte et l'attestation, qui portent
+    # donc sur l'exe signé. Aucun code du dépôt ne s'exécute dans ce job : ni checkout, ni script du dépôt. Chaque
+    # demande attend l'approbation de l'auteur dans SignPath.
+    needs: build
+    if: github.event_name == 'push' && vars.SIGNPATH_ACTIF == 'true'
+    runs-on: windows-latest
+    # Au plus 30 minutes d'attente de l'approbation dans SignPath.
+    timeout-minutes: 40
+    # Le secret SIGNPATH_JETON_API vit dans cet environnement, limité aux tags v* (voir l'en-tête).
+    environment: signature
+    permissions:
+      contents: read
+      # Lecture seule : l'action SignPath lit, avec le jeton du workflow, l'artefact de l'exe à signer et les détails
+      # du job (documentation de SignPath, « github-token »).
+      actions: read
+    steps:
+      - name: Signature Authenticode (SignPath)
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_JETON_API }}
+          organization-id: ${{ vars.SIGNPATH_ORGANISATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJET }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLITIQUE }}
+          github-artifact-id: ${{ needs.build.outputs.exe-a-signer }}
+          wait-for-completion: true
+          # Le temps que l'auteur approuve la demande dans SignPath.
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: signe
+
+      - name: La signature est valide
+        run: |
+          $signe = 'signe/Aria-Studio.exe'
+          if (-not (Test-Path -LiteralPath $signe)) { throw "SignPath n'a pas rendu Aria-Studio.exe : aucune release." }
+          $signature = Get-AuthenticodeSignature -LiteralPath $signe
+          if ($signature.Status -ne 'Valid') { throw "La signature de l'exe n'est pas valide ($($signature.Status)) : aucune release." }
+          Write-Host "Exe signé ; certificat : $($signature.SignerCertificate.Subject)"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exe-signe
+          path: signe/Aria-Studio.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  empaquetage:
+    # Après « signature », ou sans elle quand elle est coupée (essai à blanc, SIGNPATH_ACTIF absent) ; jamais si elle
+    # a échoué : un exe dont la signature a raté ne part pas non signé.
+    needs: [build, signature]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.signature.result == 'success' || needs.signature.result == 'skipped')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # Pour empaqueter.ps1, version.ps1, LICENCES-TIERS.txt et le commit de BUILDINFO.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: construit
+          path: .work
+
+      - name: L'exe construit est là
+        run: |
+          if (-not (Test-Path -LiteralPath '.work/sortie/Aria-Studio.exe' -PathType Leaf)) {
+            throw "L'artefact du build n'a pas rendu .work/sortie/Aria-Studio.exe : aucune release."
+          }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.signature.result == 'success'
+        with:
+          name: exe-signe
+          path: .work/signe
+
+      - name: L'exe signé remplace l'exe construit
+        if: needs.signature.result == 'success'
+        run: |
+          $signe = '.work/signe/Aria-Studio.exe'
+          $signature = Get-AuthenticodeSignature -LiteralPath $signe
+          if ($signature.Status -ne 'Valid') { throw "La signature de l'exe n'est pas valide ($($signature.Status)) : aucune release." }
+          Copy-Item -LiteralPath $signe -Destination '.work/sortie/Aria-Studio.exe' -Force
+          Remove-Item -LiteralPath '.work/signe' -Recurse -Force
 
       - name: Zip, empreinte et BUILDINFO
         run: ./tools/empaqueter.ps1
@@ -109,15 +246,20 @@ jobs:
           path: |
             .work/release/*.zip
             .work/release/*.zip.sha256
+            .work/release/en-plus/*
           include-hidden-files: true # .work commence par un point : sans cette ligne, l'action ignorerait le zip
           if-no-files-found: error
           retention-days: 7
 
   publication:
-    needs: build
-    if: github.event_name == 'push' # jamais sur un essai à blanc
+    needs: empaquetage
+    # Jamais sur un essai à blanc. « !cancelled() » est obligatoire : sans fonction d'état, GitHub ajoute success(), qui
+    # saute ce job dès que « signature » est sautée plus haut (SIGNPATH_ACTIF absent), et aucun brouillon n'est créé.
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.empaquetage.result == 'success'
     runs-on: windows-latest
-    timeout-minutes: 10
+    # Les fichiers en plus (un moteur, des modèles) peuvent peser des centaines de mégaoctets.
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
@@ -136,7 +278,9 @@ jobs:
       - name: Attestation de provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release/*.zip
+          subject-path: |
+            release/*.zip
+            release/en-plus/*
 
       - name: Release en brouillon
         env:
@@ -147,6 +291,13 @@ jobs:
           $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
           if (-not (Test-Path $notes)) { throw "$notes est introuvable : aucune release sans notes de version." }
           $options = @('--draft', '--verify-tag')
-          # Une release de test (vX.Y.Z-essai.N) est une préversion : jamais « latest », jamais proposée en mise à jour.
+          # Une version d'essai (vX.Y.Z-essai.N, décision 0014) est une préversion : jamais « latest », jamais proposée
+          # en mise à jour à une version publiée.
           if ($env:GITHUB_REF_NAME -match '-essai\.[1-9]\d*$') { $options += '--prerelease' }
-          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" @options --title "Aria Studio $version" --notes-file $notes
+          # Le zip, puis ce que l'appli déclare joindre en plus (tools/release-en-plus.txt) : le job « build » a rangé
+          # ces fichiers et leur .sha256 dans en-plus/.
+          $fichiers = @($zip, "$zip.sha256")
+          if (Test-Path -LiteralPath release/en-plus) {
+            $fichiers += @(Get-ChildItem -LiteralPath release/en-plus -File | ForEach-Object FullName)
+          }
+          gh release create $env:GITHUB_REF_NAME @fichiers @options --title "Aria Studio $version" --notes-file $notes

@@ -93,7 +93,8 @@ sans les tests ; en cas de doute, `.\build.ps1` tranche.
 La version vit à un seul endroit, lu par `.\tools\version.ps1`, et le tag `vX.Y.Z` lui est égal.
 
 `.\tools\preparer-version.ps1 -Version X.Y.Z` prépare les fichiers de l'étape 1 (`-Montrer` les liste sans rien
-écrire) ; il reste à relire les notes et à supprimer le commentaire du modèle.
+écrire) ; il reste à relire les notes et à supprimer le commentaire du modèle. Pour une version d'essai
+(`X.Y.Z-essai.N`), il ne touche pas au CHANGELOG : les lignes restent dans « Non publié » jusqu'à la version publiée.
 
 1. Une pull request monte la version et ajoute les notes `docs/releases/vX.Y.Z.md` (à partir de
    `.github/release-notes.md`), complètes, avec « décompresse d'abord le zip » ; s'il y a un `Cargo.lock`,
@@ -104,6 +105,9 @@ La version vit à un seul endroit, lu par `.\tools\version.ps1`, et le tag `vX.Y
 4. Publication d'abord en prerelease, pour essayer la version sans l'annoncer : l'appli ne lit que la dernière
    version publiée hors prerelease.
 5. Puis passage en version courante.
+
+`.\tools\publier.ps1 -Version X.Y.Z` pose le tag après ses contrôles et suit les runs ; si le réseau coupe le suivi,
+`-Suivre` le reprend sans toucher au tag.
 
 `.\tools\publier.ps1 -Version X.Y.Z -Publier` contrôle le brouillon avant de publier : empreintes, attestation, contenu
 du zip et manifeste de l'exe ; avec `-Secrets`, il lance aussi l'exe dans un profil jetable. Ajoute `-WhatIf` pour les

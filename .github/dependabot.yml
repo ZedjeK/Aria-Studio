@@ -21,6 +21,16 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # Le socle (aria-coeur, par le tag du dépôt modèle) se monte avec le paquet de l'interface, par le workflow
+    # « Monter le socle » : jamais seul.
+    # La crate windows suit celle que tire webview2-com (par Tauri) : montée seule, elle fait vivre deux versions aux
+    # types incompatibles, et le code qui passe de l'une à l'autre ne compile plus. Elle se monte à la main, en même
+    # temps que webview2-com ; les correctifs restent proposés. update-types, et non versions : GitHub ne dit pas
+    # qu'une plage de versions laisse passer les mises à jour de sécurité.
+    ignore:
+      - dependency-name: "aria-coeur"
+      - dependency-name: "windows"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       cargo-mineures:
         update-types: ["minor", "patch"]
