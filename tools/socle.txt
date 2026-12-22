@@ -34,6 +34,7 @@ docs/decisions/0017-appli-elevee-dossier-reserve.md
 docs/decisions/0018-interface-sans-droits.md
 docs/decisions/0019-lectures-hors-du-journal.md
 docs/decisions/0020-bibliotheques-livrees.md
+docs/decisions/0021-fichiers-du-socle-par-la-montee.md
 docs/logo.svg
 docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md

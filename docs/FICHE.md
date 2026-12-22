@@ -12,7 +12,7 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 | Topics GitHub | `comfyui` `llama-cpp` `image-generation` `video-generation` `text-to-image` `local-ai` `offline` |
 | Capture du README | `docs/capture.png` : la page Scénario avec le logo de la cartouche (exe construit sur la branche de la PR 399, 3.0.0 + cartouche), prise dans Windows Sandbox le 2026-12-19 avec un profil neuf, la fenêtre seule rognée : ni chemin ni nom de profil. À refaire avec des créations de démonstration quand l'auteur en aura. |
 | Symbole du logo | Un cadre d'image avec le triangle de lecture (`docs/symbole.svg`, décision 0016), choisi par l'auteur le 2026-12-18 parmi trois dessins (un clap, ce cadre, un objectif). Le A de la famille est celui du modèle (`docs/logo.svg`, qui ne se modifie pas). `tools/icone.ps1` assemble la cartouche (`docs/cartouche.svg`), la mini-cartouche (`docs/icone.svg`) et l'aperçu GitHub (`docs/apercu-github.svg`), puis en tire `appli/icons/icon.ico`, `interface/src/logo.svg` (le menu), `docs/logo.png` et `docs/apercu-github.png`. |
-| Fond animé | Le motif par défaut du modèle : des points qui traversent la zone des pages, avec les règles et les réglages du socle (actif d'office, vitesse normale, 2 à 5 éléments par passage par défaut, de 1 à 12). Zone des pages seulement, jamais sous le menu ; en pause quand la fenêtre est réduite ou rangée dans l'icône (signal du socle, que WebView2 ne donne pas à la page), coupé si Windows demande moins d'animations. Réglages : Paramètres → Fond animé, gardés dans `reglages.json`, section `fond` (`actif`, `vitesse`, `minimum`, `maximum`). Studio n'a plus de motif à lui : la grille de points allumée par des gouttes des versions d'essai est retirée (voir les écarts). |
+| Fond animé | Le motif par défaut du modèle : des points qui traversent la zone des pages, avec les règles et les réglages du socle (actif d'office, vitesse normale, 2 à 5 éléments par passage par défaut, de 1 à 12). Zone des pages seulement, jamais sous le menu ; en pause quand la fenêtre est réduite ou rangée dans l'icône (signal du socle, que WebView2 ne donne pas à la page), en image fixe si Windows demande moins d'animations. Réglages : Paramètres → Fond animé, gardés dans `reglages.json`, section `fond` (`actif`, `vitesse`, `minimum`, `maximum`). Studio n'a plus de motif à lui : la grille de points allumée par des gouttes des versions d'essai est retirée (voir les écarts). |
 | Stack | Rust 1.100.0, édition 2024 (`rust-toolchain.toml`, `Cargo.toml`) ; fenêtre Tauri 2.13 sur WebView2 ; interface Svelte 5.60, TypeScript 6, Vite 8 (`interface/package.json`) ; HTTPS par `ureq` avec les certificats de Windows (`appli/Cargo.toml`), WebSocket par `tungstenite` (`coeur/Cargo.toml`) ; YAML par `serde-saphyr`. Moteurs téléchargés : ComfyUI portable v0.42.1, llama.cpp b11734 et le fork PrismML (`catalogue/moteurs.yaml`). Un seul exe, rien à extraire au lancement (`build.ps1`). |
 | Droits administrateur | Non. Aucune élévation dans le code ni dans le build : `appli/build.rs` et `appli/Cargo.toml` ne demandent aucun niveau d'exécution (recherche de `requireAdministrator` sans résultat) ; le manifeste Windows que Tauri ajoute à l'exe n'a pas été relu : non vérifié. |
 | Démarrage automatique | Désactivé par défaut. « Démarrer avec Windows » (menu de l'icône, ou Paramètres → Démarrage) écrit la valeur « Aria Studio » sous la clé `Run` de l'utilisateur (`HKCU`), vers l'exe en cours, avec `--silencieux` : l'icône seule, sans fenêtre. L'état est relu dans le registre à chaque affichage, une désactivation faite dans Windows est respectée ; après une installation, la valeur vise l'exe installé. Ni tâche planifiée, ni service (module `demarrage_auto` du socle `aria-coeur`, menu de l'icône du socle). |
@@ -148,21 +148,22 @@ d'une dérogation écrite.
   choisir, expliquer, les séquences, les voix, un casting, le menu de l'icône et le serveur MCP branché à Claude Code
   (`docs/migration/PARITE.md`).
 
-## Écarts au contrat du modèle (socle v2.17.0)
+## Écarts au contrat du modèle (socle v2.19.0)
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
 puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
 v2.7.0 (décision 0017, sans effet ici : Studio n'est jamais élevée), puis le 2026-12-11 à la montée vers la v2.9.0 (les
 commandes du socle sont préfixées `socle_` : aucune de Studio n'est masquée), puis le 2026-12-11 à la bascule sur la
 fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, puis le 2026-12-19 vers la v2.16.4 et la v2.17.0, cette dernière par la
-PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-socle.ps1 -Ref v2.17.0` ci-dessous).
+PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-socle.ps1 -Ref v2.17.0`), puis le 2026-12-22 vers la v2.19.0
+(montée faite à la main, relevé ci-dessous).
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.17.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
+  du modèle, épinglé sur le tag `v2.19.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
   `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
   version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
   commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
-  `aria-interface-2.17.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
+  `aria-interface-2.19.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
 - **Fenêtre du socle** : `appli/src/main.rs` passe par `aria_coeur::fenetre::lancer` et `Appli`. Le socle fait le
   lancement, l'instance unique, `--quitter`, l'installation, la fenêtre, l'icône de notification et son menu, les
   mises à jour, le Journal, les Paramètres, la désinstallation, la surveillance de la fenêtre vide et la boîte d'un
@@ -185,13 +186,14 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   main (fournisseur TLS choisi), au lieu d'`aria_coeur::http::client` ; `clippy.toml` n'a pas la liste
   `disallowed-methods` du modèle (v2.5.0), qui les refuserait.
 - **Logo** (décision 0016) : repris le 2026-12-18. `docs/logo.svg` est le A du modèle, `docs/symbole.svg` le symbole de
-  Studio et `tools/icone.ps1` celui de la stack `rust-tauri` du modèle (v2.16.2), qui rend avec Microsoft Edge. Le logo du
+  Studio et `tools/icone.ps1` celui de la stack `rust-tauri` du modèle (v2.19.0), qui rend avec Microsoft Edge. Le logo du
   menu est `interface/src/logo.svg`, comme dans le modèle (Studio le gardait dans `interface/src/lib/`).
 - **Vitrine GitHub** (v2.7.0) : le plan de `tools/vitrine.ps1` a été appliqué le 2026-12-18, à la sortie de la 3.0.0
   (description, site web = la dernière release, sujets ; le sujet `fastapi` de la v2 est aussi retiré). Le script ne
   signale plus que l'image de partage, qui se pose à la main dans les réglages du dépôt, onglet « Social preview » :
   `docs/apercu-github.png`, tirée par `tools/icone.ps1`.
-- **Monter le socle** : `monter-socle.yml` et `tools/monter-socle.ps1` sont repris du modèle (v2.17.0) le 2026-12-19, la v3
+- **Monter le socle** : `monter-socle.yml` et `tools/monter-socle.ps1` sont repris du modèle (v2.19.0, avec l'étape
+  « Fichiers du socle commun ») le 2026-12-22, après une première reprise le 2026-12-19, la v3
   étant la branche par défaut, sans écart : le script monte ensemble tous les `Cargo.toml` qui prennent `aria-coeur`
   (`appli/` et `coeur/` ici) et refuse deux versions différentes ; Node vient de `tests.yml`, qui le fixe. Cela remplace
   le contournement posé dans la PR 400, retiré à la livraison de l'issue `socle` Aria-Modele#379. Le réglage Actions
@@ -229,8 +231,8 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.17.0 (`.\tools\verifier-socle.ps1 -Ref v2.17.0` ne
-  signale plus rien : 42 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.19.0 (`.\tools\verifier-socle.ps1` ne
+  signale plus rien : 43 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa
   partie générée. Toute mise à jour de `Cargo.lock`, même celle d'une dépendance qui n'est pas dans l'exe, demande donc

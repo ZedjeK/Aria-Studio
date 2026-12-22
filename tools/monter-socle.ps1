@@ -13,23 +13,34 @@ différentes, et les monte ensemble.
   Node     prépare la version de Node.js à installer : .node-version s'il existe, sinon, si .github\workflows\tests.yml
            fixe une version, un .node-version posé à la racine (git ne le suit pas, le workflow ne le commite jamais) ;
            sans l'un ni l'autre, rien : le workflow garde le Node du runner. Écrit d'où vient la version.
+  Fichiers reprend les fichiers du socle commun tels qu'ils sont au tag vX.Y.Z du dépôt modèle : la liste
+           (tools/socle.txt de ce tag, elle comprise) et chaque fichier qu'elle nomme, octet pour octet, posés dans
+           l'index. Un fichier que la liste ne nomme plus reste. Écrit les chemins qui changent ; avec -Montrer, les
+           écrit sans rien poser.
 
 Ne touche ni Cargo.lock ni le paquet de l'interface : le workflow s'en charge.
 
     .\tools\monter-socle.ps1 -Action Lire
     .\tools\monter-socle.ps1 -Action Monter -Vers 2.17.0
+    .\tools\monter-socle.ps1 -Action Fichiers -Vers 2.17.0 -Montrer
 #>
 [CmdletBinding()]
 param(
     # Ce que le script fait (voir la description).
-    [ValidateSet('Lire', 'Monter', 'Node')]
+    [ValidateSet('Lire', 'Monter', 'Node', 'Fichiers')]
     [string]$Action,
 
     # Dossier du dépôt ; par défaut celui qui est au-dessus de tools\.
     [string]$Depot,
 
-    # Pour Monter : la version à poser, X.Y.Z.
-    [string]$Vers
+    # Pour Monter et Fichiers : la version à poser, X.Y.Z.
+    [string]$Vers,
+
+    # Pour Fichiers : l'adresse git du dépôt modèle ; par défaut celle de GitHub. Les tests y mettent un dépôt local.
+    [string]$Source,
+
+    # Pour Fichiers : essai à blanc, les chemins qui changeraient, sans rien poser.
+    [switch]$Montrer
 )
 
 # La dépendance sur le socle : la table en ligne ou sur plusieurs lignes, avec son tag vX.Y.Z. Une autre dépendance qui
@@ -109,6 +120,59 @@ function Lister-Manifeste([string]$racine) {
     return @($lus | Where-Object { $_ -and (Split-Path -Leaf $_) -ceq 'Cargo.toml' })
 }
 
+# Les chemins d'un texte de tools/socle.txt : un par ligne, sans commentaire ni ligne vide. La liste vient d'un autre
+# dépôt : un chemin qui sortirait du dépôt, viserait .git, porterait une syntaxe de git (« : ») ou serait un workflow est
+# refusé. Les workflows ont des marqueurs propres à chaque appli, et le jeton d'Actions ne peut pas les pousser.
+function Lire-ListeSocle([string]$texte) {
+    $chemins = New-Object Collections.Generic.List[string]
+    foreach ($ligne in ($texte -split "`r?`n")) {
+        $chemin = $ligne.Trim()
+        if (-not $chemin -or $chemin.StartsWith('#')) { continue }
+        $morceaux = $chemin.Split('/')
+        $refuse = $chemin.Contains('\') -or $chemin.Contains(':') -or $chemin.StartsWith('/') -or
+            @($morceaux | Where-Object { $_ -eq '' -or $_ -eq '.' -or $_ -eq '..' }).Count -gt 0 -or
+            $morceaux[0] -eq '.git' -or $chemin -like '.github/workflows/*'
+        if ($refuse) { throw "tools/socle.txt du modèle nomme un chemin refusé : « $chemin »." }
+        $chemins.Add($chemin)
+    }
+    if ($chemins.Count -eq 0) { throw "tools/socle.txt du modèle ne nomme aucun fichier." }
+    return $chemins.ToArray()
+}
+
+# Reprend les fichiers du socle commun au tag vX.Y.Z de la source : la liste de ce tag et les fichiers qu'elle nomme,
+# posés par git (octet pour octet, dans l'index et l'arbre de travail). Rend les chemins qui diffèrent de HEAD ; avec
+# $montrer, les rend sans rien poser.
+function Reprendre-FichiersSocle([string]$racine, [string]$source, [string]$vers, [bool]$montrer) {
+    if ($vers -notmatch '^\d+\.\d+\.\d+$') { throw "La version à reprendre doit s'écrire X.Y.Z (reçu : « $vers »)." }
+    # Sous Windows PowerShell 5.1, un message de git sur sa sortie d'erreur arrêterait le script : seul le code compte.
+    $ErrorActionPreference = 'Continue'
+    $sortie = @(git -C $racine fetch --quiet --depth 1 --no-tags -- $source "refs/tags/v$vers" 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "Le tag v$vers du dépôt modèle ne se lit pas : $($sortie -join ' ')" }
+    $commit = "$(git -C $racine rev-parse --verify --quiet 'FETCH_HEAD^{commit}')".Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $commit) { throw "Le tag v$vers du dépôt modèle ne mène à aucun commit." }
+    $liste = @(git -C $racine show "${commit}:tools/socle.txt" 2>$null)
+    if ($LASTEXITCODE -ne 0) { throw "Le tag v$vers du dépôt modèle n'a pas de tools/socle.txt." }
+    $chemins = Lire-ListeSocle ($liste -join "`n")
+    # Chemins pris tels quels par git, sans joker : --literal-pathspecs. Chaque entrée : « mode type empreinte<TAB>chemin ».
+    $entrees = @(git -C $racine -c core.quotepath=false --literal-pathspecs ls-tree -r $commit -- $chemins)
+    if ($LASTEXITCODE -ne 0) { throw "git ls-tree a échoué sur le tag v$vers." }
+    $presents = New-Object Collections.Generic.List[string]
+    foreach ($entree in $entrees) {
+        $morceaux = $entree.Split("`t", 2)
+        # Un fichier ordinaire seulement : un lien symbolique pourrait viser hors du dépôt, un sous-module n'est pas un fichier.
+        if ($morceaux[0] -notmatch '^100(644|755) blob ') { throw "tools/socle.txt de v$vers nomme autre chose qu'un fichier : « $($morceaux[1]) »." }
+        $presents.Add($morceaux[1])
+    }
+    $absents = @($chemins | Where-Object { -not $presents.Contains($_) })
+    if ($absents.Count -gt 0) { throw "tools/socle.txt de v$vers nomme des fichiers absents de ce tag : $($absents -join ', ')." }
+    $changes = @(git -C $racine -c core.quotepath=false --literal-pathspecs diff --name-only HEAD $commit -- $chemins)
+    if ($LASTEXITCODE -ne 0) { throw "git diff a échoué entre HEAD et le tag v$vers." }
+    if ($montrer -or $changes.Count -eq 0) { return $changes }
+    $sortie = @(git -C $racine --literal-pathspecs checkout $commit -- $chemins 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "Les fichiers du socle de v$vers n'ont pas pu être posés : $($sortie -join ' ')" }
+    return $changes
+}
+
 # Appelé comme un script : une action. Chargé par « . » (les tests) : seules les fonctions sont définies.
 if ($MyInvocation.InvocationName -ne '.') {
     Set-StrictMode -Version Latest
@@ -118,6 +182,11 @@ if ($MyInvocation.InvocationName -ne '.') {
         'Lire' { (Lire-Socle $Depot (Lister-Manifeste $Depot))[0].Version }
         'Monter' { Monter-Socle $Depot (Lire-Socle $Depot (Lister-Manifeste $Depot)) $Vers }
         'Node' { Poser-VersionNode $Depot }
-        default { throw 'Dis ce qu''il faut faire : -Action Lire, Monter ou Node.' }
+        'Fichiers' {
+            # Écrit en morceaux : init.ps1 remplace le nom du dépôt modèle par celui de l'appli partout ailleurs.
+            if (-not $Source) { $Source = 'https://github.com/ZedjeK/' + 'Aria-' + 'Modele' + '.git' }
+            Reprendre-FichiersSocle $Depot $Source $Vers $Montrer.IsPresent
+        }
+        default { throw 'Dis ce qu''il faut faire : -Action Lire, Monter, Node ou Fichiers.' }
     }
 }

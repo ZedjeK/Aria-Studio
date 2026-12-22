@@ -13,7 +13,11 @@ arrière : une relance de vérification n'écrase pas l'état d'avant un changem
 
     .\tools\proteger-depot.ps1              affiche le plan et demande confirmation
     .\tools\proteger-depot.ps1 -Montrer     essai à blanc : le plan et le ruleset qui serait envoyé, sans rien écrire
+    .\tools\proteger-depot.ps1 -Oui         affiche le plan et l'applique sans question (session sans console)
     .\tools\proteger-depot.ps1 -Depot ZedjeK/Aria-Atlas
+
+Avec -Oui, un changement qui élargit un droit (Actions qui peut ouvrir et approuver des PR) n'est pas appliqué : il
+reste dans le plan et attend un lancement avec la question.
 
 Il a besoin de gh, connecté avec un compte qui administre le dépôt.
 
@@ -30,7 +34,10 @@ Les releases déjà publiées pendant que l'immuabilité était active le resten
 param(
     [string]$Depot,
     # Essai à blanc : le plan, et le corps du ruleset qui serait envoyé. Rien n'est demandé ni écrit sur GitHub.
-    [switch]$Montrer
+    [switch]$Montrer,
+    # Applique le plan sans poser la question, pour une session qui n'a pas de console. Le plan s'affiche de même avant
+    # toute écriture, et les mêmes contrôles s'appliquent. Un changement qui élargit un droit reste à la question.
+    [switch]$Oui
 )
 
 Set-StrictMode -Version Latest
@@ -127,8 +134,15 @@ if ($codeqlPret) { $avecCodeql = ', alerte CodeQL élevée bloquante' }
 
 $plan = New-Object Collections.Generic.List[object]
 # $corps : ce qui serait envoyé, pour l'essai à blanc (-Montrer). Facultatif.
-function Prevoir([string]$titre, [scriptblock]$action, $corps = $null) {
-    $script:plan.Add([pscustomobject]@{ Titre = $titre; Action = $action; Corps = $corps })
+# $elargit : le changement donne un droit de plus (au lieu d'en retirer) ; -Oui ne l'applique pas.
+function Prevoir([string]$titre, [scriptblock]$action, $corps = $null, [bool]$elargit = $false) {
+    $script:plan.Add([pscustomobject]@{ Titre = $titre; Action = $action; Corps = $corps; Elargit = $elargit })
+}
+
+# Les étapes du plan à appliquer : toutes après la question ; avec -Oui, toutes sauf celles qui élargissent un droit.
+function Selectionner-Plan($etapes, [bool]$sansQuestion) {
+    if (-not $sansQuestion) { return @($etapes) }
+    return @($etapes | Where-Object { -not $_.Elargit })
 }
 
 # 1. Méthode de fusion
@@ -340,7 +354,7 @@ if ($exiges -notcontains 'squelettes' -and (Lire "repos/$Depot/contents/.github/
     if ($corpsPr) {
         Prevoir "Actions : peut ouvrir des PR, pour que « Monter le socle » ouvre la sienne (le même réglage lui permet aussi d'approuver une PR)" {
             Ecrire 'PUT' "repos/$Depot/actions/permissions/workflow" $corpsPr
-        } $corpsPr
+        } $corpsPr $true
     }
     elseif ($jetonActions -and $jetonActions -isnot [bool] -and $jetonActions.PSObject.Properties['can_approve_pull_request_reviews']) {
         Write-Host "  déjà en place : Actions peut ouvrir des PR (« Monter le socle » ouvre la sienne)"
@@ -375,14 +389,35 @@ if ($Montrer) {
     Write-Host "Essai à blanc : rien n'a été modifié." -ForegroundColor Cyan
     exit 0
 }
-$reponse = (Read-Host "Appliquer ? (o/N)").Trim()
-if ($reponse -notmatch '^[oO]') {
-    Write-Host "Rien n'a été modifié."
-    exit 0
+if ($Oui) {
+    $retenues = @(Selectionner-Plan $plan $true)
+    foreach ($etape in @($plan | Where-Object { $retenues -notcontains $_ })) {
+        Write-Host "  PAS AVEC -Oui : « $($etape.Titre) » élargit un droit. Relance sans -Oui pour en décider." -ForegroundColor Yellow
+    }
+    if ($retenues.Count -eq 0) {
+        Write-Host "Rien n'a été modifié."
+        exit 0
+    }
+    Write-Host "-Oui : application sans question."
+}
+else {
+    # Comme publier.ps1 : une console qui ne peut pas poser la question le dit, au lieu de rester bloquée.
+    try { $reponse = "$(Read-Host 'Appliquer ? (o/N)')".Trim() }
+    catch { throw 'La question ne peut pas se poser ici : relance avec -Oui.' }
+    if ($reponse -notmatch '^[oO]') {
+        Write-Host "Rien n'a été modifié."
+        exit 0
+    }
+    $retenues = @(Selectionner-Plan $plan $false)
 }
 
-foreach ($etape in $plan) {
+foreach ($etape in $retenues) {
     Write-Host "  $($etape.Titre)..."
     & $etape.Action
 }
-Write-Host "Terminé. Relance le script pour vérifier : il doit répondre « Rien à changer »." -ForegroundColor Cyan
+if ($retenues.Count -lt $plan.Count) {
+    Write-Host "Terminé, sauf ce qui élargit un droit. Relance le script sans -Oui pour en décider." -ForegroundColor Cyan
+}
+else {
+    Write-Host "Terminé. Relance le script pour vérifier : il doit répondre « Rien à changer »." -ForegroundColor Cyan
+}

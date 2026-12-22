@@ -1,7 +1,9 @@
 # Monter le socle : chaque semaine, regarde la dernière version publiée du dépôt modèle. Si elle est plus récente que
 # celle de l'appli, ouvre une seule PR qui monte la crate aria-coeur (tag de la dépendance git) et le paquet
 # aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage (décision 0007).
-# Rien d'autre ne change ; la CI de l'appli teste la PR, tu la relis et tu la fusionnes.
+# La même PR reprend les fichiers du socle commun (tools/socle.txt) tels qu'ils sont au tag de cette version, liste
+# comprise (décision 0021) ; les workflows n'en font jamais partie. Rien d'autre ne change ; la CI de l'appli teste la
+# PR, tu la relis et tu la fusionnes.
 #
 # Une appli peut avoir plusieurs crates qui prennent aria-coeur (appli/ et coeur/, par exemple) : tools/monter-socle.ps1
 # les lit toutes, refuse deux versions différentes, et les monte ensemble.
@@ -91,7 +93,7 @@ jobs:
           $source = ./tools/monter-socle.ps1 -Action Node
           Write-Host "Node.js : version lue dans $source."
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.version.outputs.monter == 'true' && hashFiles('.node-version') != ''
         with:
           node-version-file: .node-version
@@ -121,6 +123,17 @@ jobs:
           if ($code -ne 0) { throw "npm install a échoué." }
           git status --short
 
+      - name: Fichiers du socle commun
+        if: steps.version.outputs.monter == 'true'
+        env:
+          DERNIERE: ${{ steps.version.outputs.derniere }}
+        run: |
+          # Les fichiers de tools/socle.txt, tels qu'au tag de la version montée (liste comprise), lus depuis le dépôt
+          # modèle public : posés dans l'index, ils partent dans le même commit que la crate et le paquet.
+          $repris = @(./tools/monter-socle.ps1 -Action Fichiers -Vers $env:DERNIERE)
+          if ($repris.Count -eq 0) { Write-Host 'Fichiers du socle commun : déjà à jour.' }
+          else { Write-Host "Fichiers du socle commun repris de v$($env:DERNIERE) : $($repris -join ', ')" }
+
       - name: Branche, PR et checks
         if: steps.version.outputs.monter == 'true' || steps.version.outputs.reessayer == 'true'
         env:
@@ -147,6 +160,8 @@ jobs:
           $majeure = ([version]$env:DERNIERE).Major -gt ([version]$env:ACTUELLE).Major
           $corps = @(
             "Monte le socle partagé de v$env:ACTUELLE à v$env:DERNIERE : crate aria-coeur et paquet aria-interface.",
+            '',
+            "Reprend aussi les fichiers du socle commun (tools/socle.txt) tels qu'au tag v$env:DERNIERE : le diff les montre.",
             '',
             "Notes : https://github.com/ZedjeK/Aria-$('Modele')/releases/tag/v$env:DERNIERE",
             ''

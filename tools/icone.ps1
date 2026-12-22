@@ -217,15 +217,25 @@ if ($SansRendu) {
 
 # --- Rendu ----------------------------------------------------------------------------------------------------------
 
-# Le premier navigateur installé sous l'un des dossiers de programmes : Edge d'abord, où qu'il soit, puis Google Chrome,
-# puis Brave. Rien si aucun n'y est.
+# Le premier navigateur installé sous l'un des dossiers de programmes : Edge d'abord, où qu'il soit (sous
+# Edge\Application, ou sous EdgeCore\<version>, la plus haute, comme sur certains Windows 11), puis Google Chrome, puis
+# Brave. Rien si aucun n'y est.
 function Find-Navigateur([string[]]$dossiers) {
-    $connus = 'Microsoft\Edge\Application\msedge.exe', 'Google\Chrome\Application\chrome.exe',
+    $connus = 'Microsoft\Edge\Application\msedge.exe', 'Microsoft\EdgeCore', 'Google\Chrome\Application\chrome.exe',
         'BraveSoftware\Brave-Browser\Application\brave.exe'
     foreach ($relatif in $connus) {
         foreach ($dossier in $dossiers) {
             if (-not $dossier) { continue }
             $chemin = Join-Path $dossier $relatif
+            if ($relatif -eq 'Microsoft\EdgeCore') {
+                if (-not (Test-Path -LiteralPath $chemin -PathType Container)) { continue }
+                # Un dossier par version d'Edge : la plus haute qui a son exe.
+                $versions = @(Get-ChildItem -LiteralPath $chemin -Directory | Where-Object {
+                        $_.Name -match '\A\d+(\.\d+){1,3}\z' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'msedge.exe') -PathType Leaf)
+                    } | Sort-Object { [version]$_.Name } -Descending)
+                if ($versions.Count -gt 0) { return (Join-Path $versions[0].FullName 'msedge.exe') }
+                continue
+            }
             if (Test-Path -LiteralPath $chemin -PathType Leaf) { return $chemin }
         }
     }
@@ -275,10 +285,81 @@ function Get-Rendu([string]$fichier, [int]$largeur, [int]$hauteur = 0) {
     if ($hauteur -le 0) { $hauteur = $largeur }
     $taille = "$largeur" + 'x' + "$hauteur"
     $base = [IO.Path]::GetFileNameWithoutExtension($fichier)
-    $page = Join-Path $travail "$base-$taille.html"
-    $image = Join-Path $travail "$base-$taille.png"
     $html = "<!DOCTYPE html><html><head><meta charset=`"utf-8`"><style>html,body{margin:0;background:transparent;overflow:hidden}" +
         "img{display:block;width:${largeur}px;height:${hauteur}px}</style></head><body><img src=`"$fichier`" alt=`"`"></body></html>"
+    return , (Get-Capture $html "$base-$taille" $largeur $hauteur)
+}
+
+# La planche des petites tailles de l'icône. Edge sans fenêtre cale souvent sur une fenêtre de 64 pixels ou moins
+# (#296 : sur la CI, 35 essais ratés sur 260 rendus de 16 à 64 px, aucun sur 208 rendus de 128 px et plus). Les côtés
+# plus petits que $seuilPlanche se rendent donc ensemble, côte à côte dans une fenêtre d'au moins $minimumPlanche
+# pixels de côté, puis se découpent ; les autres se rendent seuls, comme avant.
+$seuilPlanche = 128
+$minimumPlanche = 256
+# L'écart, en pixels, entre deux côtés de la planche : rien d'une image ne touche la suivante.
+$ecartPlanche = 8
+
+# Où chaque côté se pose sur la planche : de gauche à droite, en haut, séparés par $ecart pixels. Rend les places
+# (Cote, X) et la taille de la planche, jamais moins de $minimum pixels de côté. Sans effet de bord : tools\tester.ps1
+# la vérifie.
+function Get-Placement([int[]]$cotes, [int]$ecart, [int]$minimum) {
+    $places = New-Object Collections.Generic.List[object]
+    $x = 0
+    foreach ($cote in $cotes) {
+        $places.Add([pscustomobject]@{ Cote = $cote; X = $x })
+        $x += $cote + $ecart
+    }
+    return [pscustomobject]@{
+        Places  = $places.ToArray()
+        Largeur = [Math]::Max($minimum, $x - $ecart)
+        Hauteur = [Math]::Max($minimum, ($cotes | Measure-Object -Maximum).Maximum)
+    }
+}
+
+# Le morceau ($x, $y, $largeur x $hauteur) d'une image PNG, en PNG 32 bits avec sa transparence. Les pixels sont
+# recopiés tels quels, sans mise à l'échelle.
+function Get-Decoupe([byte[]]$png, [int]$x, [int]$y, [int]$largeur, [int]$hauteur) {
+    Add-Type -AssemblyName System.Drawing
+    $entree = New-Object IO.MemoryStream (, $png)
+    $planche = New-Object Drawing.Bitmap $entree
+    try {
+        $zone = New-Object Drawing.Rectangle $x, $y, $largeur, $hauteur
+        $morceau = $planche.Clone($zone, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        try {
+            $sortie = New-Object IO.MemoryStream
+            $morceau.Save($sortie, [Drawing.Imaging.ImageFormat]::Png)
+            return , $sortie.ToArray()
+        }
+        finally { $morceau.Dispose() }
+    }
+    finally {
+        $planche.Dispose()
+        $entree.Dispose()
+    }
+}
+
+# Rend $fichier à chacun des côtés de $cotes en une seule capture : la planche, puis un découpage par côté. Rend un
+# tableau de PNG, dans l'ordre de $cotes.
+function Get-RenduPlanche([string]$fichier, [int[]]$cotes) {
+    $plan = Get-Placement $cotes $ecartPlanche $minimumPlanche
+    $base = [IO.Path]::GetFileNameWithoutExtension($fichier)
+    $images = ($plan.Places | ForEach-Object {
+            "<img src=`"$fichier`" alt=`"`" style=`"left:$($_.X)px;width:$($_.Cote)px;height:$($_.Cote)px`">"
+        }) -join ''
+    $html = "<!DOCTYPE html><html><head><meta charset=`"utf-8`"><style>html,body{margin:0;background:transparent;overflow:hidden}" +
+        "img{display:block;position:absolute;top:0}</style></head><body>$images</body></html>"
+    $planche = Get-Capture $html "$base-planche" $plan.Largeur $plan.Hauteur
+    $rendus = New-Object Collections.Generic.List[object]
+    foreach ($place in $plan.Places) { $rendus.Add((Get-Decoupe $planche $place.X 0 $place.Cote $place.Cote)) }
+    return , $rendus.ToArray()
+}
+
+# Capture la page $html en $largeur x $hauteur pixels, fond transparent, et renvoie les octets du PNG. $nom nomme la
+# page, l'image et les journaux dans $travail.
+function Get-Capture([string]$html, [string]$nom, [int]$largeur, [int]$hauteur) {
+    $taille = "$largeur" + 'x' + "$hauteur"
+    $page = Join-Path $travail "$nom.html"
+    $image = Join-Path $travail "$nom.png"
     [IO.File]::WriteAllText($page, $html, (New-Object Text.UTF8Encoding $false))
     $adresse = [Uri]::new($page, [UriKind]::Absolute).AbsoluteUri
     # On attend l'image, pas la fin du navigateur : sous Windows, le processus lancé ne rend pas toujours la main une fois
@@ -290,8 +371,8 @@ function Get-Rendu([string]$fichier, [int]$largeur, [int]$hauteur = 0) {
     $journaux = @()
     $prete = $false
     for ($essai = 1; $essai -le $essais -and -not $prete; $essai++) {
-        $profil = Join-Path $travail "profil-$base-$taille-$essai"
-        $journal = Join-Path $travail "navigateur-$base-$taille-$essai.txt"
+        $profil = Join-Path $travail "profil-$nom-$essai"
+        $journal = Join-Path $travail "navigateur-$nom-$essai.txt"
         $journaux += $journal
         if (Test-Path -LiteralPath $image) { Remove-Item -LiteralPath $image -Force }
         $arguments = @(
@@ -334,11 +415,19 @@ function Get-Rendu([string]$fichier, [int]$largeur, [int]$hauteur = 0) {
     return , $octets
 }
 
-$images = @()
-foreach ($taille in $tailles) {
-    Write-Host "Rendu de l'icône en $taille px"
-    $images += , (Get-Rendu 'icone.svg' $taille)
+# Les petites tailles sur une planche, les grandes seules ; $images garde l'ordre de $tailles.
+$petites = @($tailles | Where-Object { $_ -lt $seuilPlanche })
+$parCote = @{}
+if ($petites.Count -gt 0) {
+    Write-Host "Rendu de l'icône en $($petites -join ', ') px, sur une planche"
+    $rendus = Get-RenduPlanche 'icone.svg' $petites
+    for ($i = 0; $i -lt $petites.Count; $i++) { $parCote[$petites[$i]] = $rendus[$i] }
 }
+foreach ($taille in @($tailles | Where-Object { $_ -ge $seuilPlanche })) {
+    Write-Host "Rendu de l'icône en $taille px"
+    $parCote[$taille] = Get-Rendu 'icone.svg' $taille
+}
+$images = @($tailles | ForEach-Object { , $parCote[$_] })
 Write-Host 'Rendu de la cartouche en 512 px'
 $grand = Get-Rendu 'cartouche.svg' 512
 Write-Host "Rendu de l'aperçu GitHub en 1280 x 640 px"

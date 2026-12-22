@@ -129,7 +129,7 @@ function Preparer-Modele {
     $fin = if ($journal.Contains("`r`n")) { "`r`n" } else { "`n" }
     $section = @("## $tag", '', '[à compléter : ce que la version apporte, et si « Monter le socle » suffit]', '',
         '### Ce qui change', '', '| PR | Sujet |', '| --- | --- |') + $lignes + @('', '### À reporter dans les applis', '',
-        '**Socle commun** : reprends les fichiers que `.\tools\verifier-socle.ps1` signale en retard.', '',
+        '**Socle commun** : la PR « Monter le socle » les reprend (décision 0021). Une appli dont le workflow de montée est plus ancien reprend à la main ceux que `.\tools\verifier-socle.ps1` signale en retard.', '',
         '[à compléter : les autres gestes, ou supprime cette ligne]', '', '')
     $aEcrire[$relatif] = $journal.Insert($premiere.Index, ($section -join $fin))
 }
