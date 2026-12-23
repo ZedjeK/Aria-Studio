@@ -14,7 +14,10 @@ Contrôles :
   - il ne garde ni {VERSION}, ni {REPO_URL}, ni marqueur du modèle, ni commentaire HTML du modèle ;
   - il dit de décompresser le zip avant de lancer l'exe ;
   - LICENCES-TIERS.txt ne garde ni « à renseigner » ni « à compléter » ;
-  - avec un Cargo.lock, LICENCES-TIERS.txt porte son empreinte (liste des crates Rust à jour) ;
+  - avec un Cargo.lock, LICENCES-TIERS.txt porte son empreinte (liste des crates Rust à jour), sur une ligne
+    « Cargo.lock (SHA-256, fins de ligne LF) : <empreinte> », quel que soit l'outil qui génère la liste ;
+  - les versions que LICENCES-TIERS.txt cite pour l'interface et pour Rust sont celles que l'appli embarque
+    (tools\licences-versions.ps1) ;
   - aucune ligne du tableau de docs\FICHE.md ne garde « à renseigner ».
 
 À regarder, sans bloquer la version (la vitrine du dépôt) :
@@ -61,7 +64,8 @@ else {
     # Motif écrit « <<STACK\: » : écrit en clair, il serait pris pour un marqueur oublié dans ce fichier même.
     if ($notes -match '\{\{|<<STACK\:') { $problemes.Add("$relatifNotes garde un marqueur du modèle.") }
     if ($notes.Contains('<!--')) { $problemes.Add("$relatifNotes garde un commentaire HTML : celui du modèle est à supprimer.") }
-    if ($notes -notmatch "(?i)d[ée]compresse d'abord") {
+    # Les mots d'une mention peuvent être coupés par une fin de ligne, ici comme dans les contrôles qui suivent.
+    if ($notes -notmatch "(?i)d[ée]compresse\s+d['’]abord") {
         $problemes.Add("$relatifNotes ne dit pas « décompresse d'abord le zip » : c'est obligatoire dans chaque version.")
     }
 }
@@ -69,12 +73,13 @@ else {
 # Licences des composants embarqués
 $licences = Lire 'LICENCES-TIERS.txt'
 if ($null -eq $licences) { $problemes.Add("LICENCES-TIERS.txt n'existe pas.") }
-elseif ($licences -match '(?i)à renseigner|à compléter') {
+elseif ($licences -match '(?i)à\s+(renseigner|compléter)') {
     $problemes.Add("LICENCES-TIERS.txt garde « à renseigner » ou « à compléter ».")
 }
 
-# Avec un Cargo.lock, la liste des crates Rust (générée par tools\licences-rust.ps1) doit porter son empreinte : une
-# liste générée avant la dernière mise à jour des dépendances ne correspond plus à ce que l'exe embarque.
+# Avec un Cargo.lock, la liste des crates Rust (générée par tools\licences-rust.ps1, ou par l'outil de l'appli) doit
+# porter son empreinte : une liste générée avant la dernière mise à jour des dépendances ne correspond plus à ce que
+# l'exe embarque.
 $verrou = Join-Path $racine 'Cargo.lock'
 if ($null -ne $licences -and (Test-Path -LiteralPath $verrou -PathType Leaf)) {
     # Fins de ligne ramenées à LF : la même empreinte sous Windows et sous Linux.
@@ -83,11 +88,23 @@ if ($null -ne $licences -and (Test-Path -LiteralPath $verrou -PathType Leaf)) {
     try { $empreinte = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($texteVerrou)) | ForEach-Object { $_.ToString('x2') }) }
     finally { $sha.Dispose() }
     $ecrite = [regex]::Match($licences, 'Cargo\.lock \(SHA-256, fins de ligne LF\) : ([0-9a-f]{64})')
+    # Le script de la stack n'est nommé que s'il est là : une appli peut générer sa liste avec un autre outil.
+    $commande = 'la commande de licences de ce dépôt'
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'licences-rust.ps1') -PathType Leaf) { $commande = '.\tools\licences-rust.ps1' }
     if (-not $ecrite.Success) {
-        $problemes.Add("LICENCES-TIERS.txt n'a pas la liste des crates Rust : lance .\tools\licences-rust.ps1.")
+        $problemes.Add("LICENCES-TIERS.txt n'a pas la liste des crates Rust : lance $commande.")
     }
     elseif ($ecrite.Groups[1].Value -ne $empreinte) {
-        $problemes.Add("LICENCES-TIERS.txt ne correspond plus à Cargo.lock : relance .\tools\licences-rust.ps1.")
+        $problemes.Add("LICENCES-TIERS.txt ne correspond plus à Cargo.lock : relance $commande.")
+    }
+}
+
+# Les versions citées pour l'interface et pour Rust : une montée de dépendance ne touche pas ce fichier.
+$versionsCitees = Join-Path $PSScriptRoot 'licences-versions.ps1'
+if ($null -ne $licences -and (Test-Path -LiteralPath $versionsCitees -PathType Leaf)) {
+    foreach ($perimee in @(& $versionsCitees)) {
+        $problemes.Add("LICENCES-TIERS.txt cite $($perimee.Nom) $($perimee.Citee), l'appli embarque la $($perimee.Embarquee) : " +
+            'lance .\tools\licences-versions.ps1 -Corriger.')
     }
 }
 
@@ -114,7 +131,7 @@ $readme = Lire 'README.md'
 if ($null -ne $readme) {
     $lignesReadme = @($readme -split "`r?`n")
     # Une mention « à partir de la version qui suivra » décrit ce que cette version fait sortir (contrat, principe 4).
-    if ($readme -match "(?i)à partir de la version qui suivra") {
+    if ($readme -match "(?i)à\s+partir\s+de\s+la\s+version\s+qui\s+suivra") {
         $avertissements.Add("README.md garde « À partir de la version qui suivra… » : réécris ces passages au présent, cette version les fait sortir.")
     }
     # Lignes de plus de 120 caractères, hors blocs de code et hors lignes qui portent une adresse.
@@ -144,9 +161,11 @@ $capture = Join-Path $racine 'docs\capture.png'
 $changelog = Lire 'CHANGELOG.md'
 $section = ''
 if ($null -ne $changelog) {
-    $numero = [regex]::Escape($Tag.Substring(1))
-    $trouvee = [regex]::Match($changelog, "(?ms)^## [^\r\n]*(?:$numero|Non publié)[^\r\n]*\r?\n(.*?)(?=^## |\z)")
-    if ($trouvee.Success) { $section = $trouvee.Groups[1].Value }
+    # La section de la version, « Non publié » seulement à défaut : preparer-version.ps1 en laisse un vide au-dessus d'elle.
+    foreach ($titre in "(?<![\d.])$([regex]::Escape($Tag.Substring(1)))(?![\d.-])", 'Non publié') {
+        $trouvee = [regex]::Match($changelog, "(?ms)^## [^\r\n]*$titre[^\r\n]*\r?\n(.*?)(?=^## |\z)")
+        if ($trouvee.Success) { $section = $trouvee.Groups[1].Value; break }
+    }
 }
 $changeLEcran = $section -match '(?m)^### (Ajouté|Modifié)'
 if (-not (Test-Path -LiteralPath $capture -PathType Leaf)) {

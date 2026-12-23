@@ -19,6 +19,7 @@ enregistré à chaque lancement dans .work\vitrine-avant-<date>.json.
 
     .\tools\vitrine.ps1              affiche le plan et demande confirmation
     .\tools\vitrine.ps1 -Montrer     essai à blanc : le plan et ce qui serait envoyé, sans rien écrire
+    .\tools\vitrine.ps1 -Oui         applique le plan sans question (session sans console)
     .\tools\vitrine.ps1 -Voulu       la vitrine voulue d'après la fiche, sans rien lire sur GitHub
 
 Il a besoin de gh, connecté avec un compte qui administre le dépôt.
@@ -32,6 +33,8 @@ param(
     [string]$Depot,
     # Essai à blanc : le plan et les corps qui seraient envoyés. Rien n'est demandé ni écrit sur GitHub.
     [switch]$Montrer,
+    # Applique le plan sans poser la question, pour une session où elle ne peut pas se poser.
+    [switch]$Oui,
     # Renvoie la vitrine voulue d'après la fiche, sans lire ni écrire sur GitHub (pour les tests).
     [switch]$Voulu
 )
@@ -231,10 +234,14 @@ if ($Montrer) {
     Write-Host "Essai à blanc : rien n'a été modifié." -ForegroundColor Cyan
     exit 0
 }
-$reponse = (Read-Host "Appliquer ? (o/N)").Trim()
-if ($reponse -notmatch '^[oO]') {
-    Write-Host "Rien n'a été modifié."
-    exit 0
+if ($Oui) { Write-Host "-Oui : application sans question." }
+else {
+    try { $reponse = "$(Read-Host 'Appliquer ? (o/N)')".Trim() }
+    catch { throw 'La question ne peut pas se poser ici : relance avec -Oui.' }
+    if ($reponse -notmatch '^[oO]') {
+        Write-Host "Rien n'a été modifié."
+        exit 0
+    }
 }
 
 foreach ($etape in $plan) {

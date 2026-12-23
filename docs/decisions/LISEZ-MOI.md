@@ -10,6 +10,10 @@ Chaque page suit le même plan :
 - **Conséquences** : ce que ça permet, ce que ça coûte ;
 - **À revoir si** : les signes qui doivent faire rouvrir la question.
 
+Une décision propre à une seule appli ne vient pas ici : ce dossier fait partie du socle commun, et la montée du socle
+remplace cette page. Elle va dans `docs/decisions-appli/` de l'appli, avec sa propre numérotation et son propre
+`LISEZ-MOI.md`, à créer s'il manque.
+
 Une décision ne se réécrit pas : une nouvelle page la remplace, et l'ancienne dit par quelle page elle est remplacée.
 
 | N° | Décision |

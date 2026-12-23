@@ -40,6 +40,8 @@ docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md
 tools/connexions.ps1
 tools/essai-profil.ps1
+tools/fusionner.ps1
+tools/licences-versions.ps1
 tools/monter-socle.ps1
 tools/preparer-version.ps1
 tools/proteger-depot.ps1

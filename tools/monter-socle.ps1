@@ -16,7 +16,8 @@ différentes, et les monte ensemble.
   Fichiers reprend les fichiers du socle commun tels qu'ils sont au tag vX.Y.Z du dépôt modèle : la liste
            (tools/socle.txt de ce tag, elle comprise) et chaque fichier qu'elle nomme, octet pour octet, posés dans
            l'index. Un fichier que la liste ne nomme plus reste. Écrit les chemins qui changent ; avec -Montrer, les
-           écrit sans rien poser.
+           écrit sans rien poser. Un de ces fichiers porte une retouche que git n'a pas encore : le script s'arrête
+           avant de rien poser, et la nomme.
 
 Ne touche ni Cargo.lock ni le paquet de l'interface : le workflow s'en charge.
 
@@ -139,14 +140,35 @@ function Lire-ListeSocle([string]$texte) {
     return $chemins.ToArray()
 }
 
+# Les fichiers de la liste dont le contenu sur le disque n'est ni celui du dernier commit, ni celui à reprendre : une
+# retouche que git n'a pas encore, ou un brouillon qu'il ne suit pas. Les reprendre les écraserait sans copie.
+function Chercher-Retouche([string]$racine, [string]$commit, [string[]]$chemins) {
+    $ici = @($chemins | Where-Object { Test-Path -LiteralPath (Join-Path $racine $_) -PathType Leaf })
+    if ($ici.Count -eq 0) { return }
+    # L'empreinte que git donnerait à chaque fichier, dans l'ordre : fins de ligne du dépôt comprises.
+    $empreintes = @(git -C $racine hash-object -- $ici)
+    if ($LASTEXITCODE -ne 0 -or $empreintes.Count -ne $ici.Count) { throw 'git hash-object a échoué sur les fichiers du socle.' }
+    $connus = New-Object Collections.Generic.HashSet[string]
+    foreach ($version in 'HEAD', $commit) {
+        # Chaque entrée : « mode type empreinte<TAB>chemin ».
+        $entrees = @(git -C $racine -c core.quotepath=false --literal-pathspecs ls-tree -r $version -- $ici)
+        if ($LASTEXITCODE -ne 0) { throw "git ls-tree a échoué sur $version." }
+        foreach ($entree in $entrees) { $null = $connus.Add($entree.Split(' ', 3)[2]) }
+    }
+    for ($i = 0; $i -lt $ici.Count; $i++) {
+        if (-not $connus.Contains("$($empreintes[$i])`t$($ici[$i])")) { $ici[$i] }
+    }
+}
+
 # Reprend les fichiers du socle commun au tag vX.Y.Z de la source : la liste de ce tag et les fichiers qu'elle nomme,
 # posés par git (octet pour octet, dans l'index et l'arbre de travail). Rend les chemins qui diffèrent de HEAD ; avec
-# $montrer, les rend sans rien poser.
+# $montrer, les rend sans rien poser. Une retouche que git n'a pas encore arrête la reprise avant qu'elle ne pose rien.
 function Reprendre-FichiersSocle([string]$racine, [string]$source, [string]$vers, [bool]$montrer) {
     if ($vers -notmatch '^\d+\.\d+\.\d+$') { throw "La version à reprendre doit s'écrire X.Y.Z (reçu : « $vers »)." }
     # Sous Windows PowerShell 5.1, un message de git sur sa sortie d'erreur arrêterait le script : seul le code compte.
     $ErrorActionPreference = 'Continue'
-    $sortie = @(git -C $racine fetch --quiet --depth 1 --no-tags -- $source "refs/tags/v$vers" 2>&1)
+    # Sans --depth : git tiendrait ensuite le clone de l'appli pour partiel. L'historique du modèle pèse 3 Mo.
+    $sortie = @(git -C $racine fetch --quiet --no-tags -- $source "refs/tags/v$vers" 2>&1)
     if ($LASTEXITCODE -ne 0) { throw "Le tag v$vers du dépôt modèle ne se lit pas : $($sortie -join ' ')" }
     $commit = "$(git -C $racine rev-parse --verify --quiet 'FETCH_HEAD^{commit}')".Trim()
     if ($LASTEXITCODE -ne 0 -or -not $commit) { throw "Le tag v$vers du dépôt modèle ne mène à aucun commit." }
@@ -167,7 +189,14 @@ function Reprendre-FichiersSocle([string]$racine, [string]$source, [string]$vers
     if ($absents.Count -gt 0) { throw "tools/socle.txt de v$vers nomme des fichiers absents de ce tag : $($absents -join ', ')." }
     $changes = @(git -C $racine -c core.quotepath=false --literal-pathspecs diff --name-only HEAD $commit -- $chemins)
     if ($LASTEXITCODE -ne 0) { throw "git diff a échoué entre HEAD et le tag v$vers." }
-    if ($montrer -or $changes.Count -eq 0) { return $changes }
+    if ($changes.Count -eq 0) { return $changes }
+    $retouches = @(Chercher-Retouche $racine $commit $chemins)
+    if ($retouches.Count -gt 0) {
+        $dit = "la reprise écraserait des retouches que git n'a pas encore : $($retouches -join ', '). Commite-les, ou annule-les."
+        if (-not $montrer) { throw "Rien n'a été repris, $dit" }
+        Write-Warning "Sans -Montrer, $dit"
+    }
+    if ($montrer) { return $changes }
     $sortie = @(git -C $racine --literal-pathspecs checkout $commit -- $chemins 2>&1)
     if ($LASTEXITCODE -ne 0) { throw "Les fichiers du socle de v$vers n'ont pas pu être posés : $($sortie -join ' ')" }
     return $changes

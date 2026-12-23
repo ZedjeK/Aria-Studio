@@ -12,12 +12,16 @@ Entrée seule annule.
     .\tools\publier.ps1 -Version 1.4.0 -Suivre      reprend le suivi d'un tag déjà poussé, sans rien écrire
     .\tools\publier.ps1 -Version 1.4.0 -Publier     contrôle du brouillon et de ses fichiers, publication, relecture
     .\tools\publier.ps1 -Version 1.4.0 -WhatIf      les contrôles seuls, rien n'est écrit
+    .\tools\publier.ps1 -Version 1.4.0 -Commit <sha>   le tag, seulement si la branche est encore à ce commit
     .\tools\publier.ps1 -Version 1.4.0 -Oui         sans la question de confirmation (console non interactive)
 
 Avant le tag, tout est bloquant : dépôt GitHub lisible par gh, branche par défaut propre et identique à celle de
 GitHub, version du dépôt égale à -Version, notes de version complètes, tag absent en local et sur GitHub, check
 « tests » réussi sur le commit. Les cases « Avant le tag » de docs/RECETTE.md sont rappelées : le script ne peut pas
 les vérifier, c'est à toi. Le tag est posé sur ce commit, écrit en entier ; il n'est jamais déplacé ni supprimé.
+Ce que ce commit a de plus que le dernier essai (à blanc, ou version d'essai) est listé : le tag le ferait sortir sans
+que personne l'ait essayé. Dans le dépôt modèle, c'est le résultat du workflow « Essai des applis » sur ce contenu qui
+est dit. Avec -Commit, une branche qui a bougé depuis le commit donné arrête tout.
 
 Une lecture de GitHub qui échoue sans refus de sa part (coupure, délai, erreur 5xx) est refaite trois fois, de plus en
 plus espacée. Un geste qui écrit (tag, push, publication) n'est jamais refait seul. Suivi coupé après le push : relance
@@ -30,10 +34,11 @@ fichiers.txt qui dit exactement ce qu'il contient, et un exe dont Windows accept
 Une appli qui livre exprès un fichier hors de cette liste, ou dans un sous-dossier, le déclare dans
 tools\zip-en-plus.txt (un chemin par ligne, écrit depuis le dossier du zip, « # » pour un commentaire) : le contrôle
 l'accepte, sans l'extraire, et reste strict pour tout le reste.
-Avec -Secrets, l'exe du zip est aussi lancé dans un profil jetable (tools\essai-profil.ps1) et doit rester ouvert.
+Avec -Secrets, l'exe du zip est aussi lancé dans un profil jetable (tools\essai-profil.ps1) : un plantage arrête tout.
 « -Publier -WhatIf » joue tous ces contrôles sans rien publier. Une version d'essai
 (1.4.0-essai.2, décision 0014) part toujours en préversion ; -Prerelease y envoie aussi une version normale, pour
-la tester sans prévenir les utilisateurs.
+la tester sans prévenir les utilisateurs. Relancé ensuite sans -Prerelease, il la rend courante, après les mêmes
+contrôles et la même question.
 
 Avec -AttendreChecks (et -Publier), le script attend d'abord, au plus -AttenteMinutes, les checks du commit du tag que
 le ruleset n'exige pas mais qui peuvent finir après lui : « squelettes » s'il y a ce workflow, et les analyses CodeQL
@@ -59,7 +64,11 @@ param(
     [ValidatePattern('\A\d+\.\d+\.\d+(-essai\.[1-9]\d*)?\z')]
     [string]$Version,
 
-    # Publie le brouillon de cette version au lieu de poser le tag.
+    # Avant le tag : le commit essayé et contrôlé (« -WhatIf » le donne). Une PR fusionnée depuis arrête tout.
+    [ValidatePattern('\A[0-9a-fA-F]{7,40}\z')]
+    [string]$Commit,
+
+    # Publie le brouillon de cette version, ou rend courante sa préversion déjà publiée, au lieu de poser le tag.
     [switch]$Publier,
 
     # Reprend le suivi des runs d'un tag déjà poussé, puis affiche le brouillon. N'écrit rien.
@@ -91,6 +100,7 @@ $ErrorActionPreference = 'Stop'
 if ($Oui -and -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
 
 if ($AttendreChecks -and -not $Publier) { throw '-AttendreChecks ne vaut qu''avec -Publier : avant le tag, le check « tests » est déjà exigé.' }
+if ($Commit -and ($Publier -or $Suivre)) { throw '-Commit ne vaut qu''avant le tag : ensuite, c''est le tag qui dit le commit.' }
 if ($Suivre -and $Publier) { throw '-Suivre et -Publier ne vont pas ensemble : suis d''abord le tag, relis le brouillon, puis publie.' }
 
 $racine = Split-Path -Parent $PSScriptRoot
@@ -127,8 +137,9 @@ function Lancer([string]$programme, [string[]]$arguments, [switch]$PeutEchouer, 
     }
 }
 
+# $quoi dit ce qui est attendu : le même texte sert à la réussite et, annoncé comme manqué, à l'arrêt.
 function Verifier([bool]$condition, [string]$quoi) {
-    if (-not $condition) { throw "Arrêt : $quoi" }
+    if (-not $condition) { throw "Arrêt, contrôle manqué : $quoi" }
     Write-Host "  ok  $quoi"
 }
 
@@ -209,6 +220,59 @@ function Lire-CommitDuTag([string]$depot) {
     return $objet.sha
 }
 
+# Le modèle ne livre pas d'exe : son essai, ce sont les applis qui passent leurs contrôles avec lui (workflow « Essai des
+# applis »). Il vaut pour ce commit s'il a porté sur le même contenu : celui de la PR de version compte, une fois
+# fusionnée. Ne refuse jamais : une appli peut échouer pour une raison à elle, c'est à toi d'en juger.
+function Lire-EssaiDuSocle([string]$depot, [string]$branche, [string]$sha) {
+    if (-not (Test-Path -LiteralPath (Join-Path $racine '.github\workflows\essai-applis.yml') -PathType Leaf)) { return }
+    $contenu = (Lancer git @('rev-parse', "$sha^{tree}"))[0]
+    $adresse = "repos/$depot/actions/workflows/essai-applis.yml/runs?per_page=10"
+    $champs = '.workflow_runs[] | [.head_sha, .status, .conclusion, .html_url] | @tsv'
+    $manque = $null
+    foreach ($ligne in (Lancer gh @('api', $adresse, '--jq', $champs) -Lecture -SiAbsent)) {
+        $tete, $etat, $conclusion, $page = $ligne -split "`t"
+        if ((Lancer gh @('api', "repos/$depot/git/commits/$tete", '--jq', '.tree.sha') -Lecture)[0] -ne $contenu) { continue }
+        if ($conclusion -eq 'success') { Verifier $true "les applis passent leurs contrôles avec ce socle : $page"; return }
+        # Un essai annulé ou manqué puis relancé : une réussite sur ce contenu, plus ancienne ou plus récente, suffit.
+        if (-not $manque) { $manque = "$(if ($etat -eq 'completed') { "a fini par « $conclusion »" } else { "n'est pas fini" }) : $page" }
+    }
+    if ($manque) { Write-Warning "L'essai des applis avec ce socle $manque"; return }
+    Write-Warning ("Aucun essai des applis avec ce socle, et une version publiée ne se reprend pas. Pour le lancer : " +
+        "gh workflow run `"Essai des applis`" --ref $branche")
+}
+
+# Ce que le tag ferait sortir sans que personne l'ait essayé : les commits venus après le dernier essai à blanc, ou après
+# la dernière version d'essai de ce numéro. Une version d'essai est elle-même l'essai : rien à comparer. Ne refuse
+# jamais : une PR de documentation ne demande pas un nouvel essai, c'est à toi d'en juger.
+function Comparer-AvecLEssai([string]$depot, [string]$branche, [string]$sha) {
+    if ($essai) { return }
+    if (Test-Path -LiteralPath (Join-Path $racine 'socle\coeur\Cargo.toml')) { Lire-EssaiDuSocle $depot $branche $sha; return }
+    if (-not (Test-Path -LiteralPath (Join-Path $racine '.github\workflows\release.yml') -PathType Leaf)) { return }
+    $adresse = "repos/$depot/actions/workflows/release.yml/runs?branch=$branche&event=workflow_dispatch&status=success&per_page=1"
+    $essayes = New-Object Collections.Generic.List[string]
+    # Des parenthèses, pas @() : Lancer rend sa liste d'un bloc.
+    foreach ($trouve in (Lancer gh @('api', $adresse, '--jq', '.workflow_runs[].head_sha') -Lecture -SiAbsent)) { $essayes.Add($trouve) }
+    foreach ($nomDeTag in (Lancer git @('tag', '--list', "$tag-essai.*"))) {
+        $essayes.Add((Lancer git @('rev-list', '-n', '1', $nomDeTag))[0])
+    }
+    $dernier = $null
+    $enPlus = 0
+    foreach ($essaye in $essayes) {
+        # Un commit que ce clone ne connaît pas ne se compare pas.
+        $compte = Lancer git @('rev-list', '--count', "$essaye..$sha") -PeutEchouer
+        if ($null -eq $compte) { continue }
+        if ($null -eq $dernier -or [int]$compte[0] -lt $enPlus) { $dernier = $essaye; $enPlus = [int]$compte[0] }
+    }
+    if ($null -eq $dernier) {
+        Write-Warning ("Aucun essai trouvé pour $tag : ni essai à blanc réussi sur $branche (gh workflow run Release --ref $branche), " +
+            'ni version d''essai. Personne n''a lancé l''exe que ce tag ferait sortir.')
+        return
+    }
+    if ($enPlus -eq 0) { Verifier $true 'ce commit est celui du dernier essai'; return }
+    Write-Warning "$enPlus commit(s) depuis le dernier essai : le tag les ferait sortir sans que personne les ait essayés. Pour les lire :"
+    Write-Host "    git log --oneline $dernier..$sha"
+}
+
 function Poser-Tag {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$depot, [int]$attente)
@@ -221,6 +285,7 @@ function Poser-Tag {
     $sha = (Lancer git @('rev-parse', 'HEAD'))[0]
     $distant = (Lancer git @('rev-parse', "origin/$branche"))[0]
     Verifier ($sha -eq $distant) "$branche local identique à GitHub ($sha)"
+    if ($Commit) { Verifier ($sha -like "$Commit*") "$branche est encore au commit $Commit, celui qui a été contrôlé" }
     $versionLue = Lire-Version
     Verifier ($versionLue -eq $Version) "version du dépôt : $versionLue"
     Verifier-NoteDeVersion
@@ -233,9 +298,13 @@ function Poser-Tag {
             ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.name -eq 'tests' } | ForEach-Object { "$($_.conclusion)" })
     Verifier ($tests.Count -gt 0 -and @($tests | Where-Object { $_ -ne 'success' }).Count -eq 0) "check « tests » réussi sur $sha"
 
+    Comparer-AvecLEssai $depot $branche $sha
     Afficher-AvantLeTag
 
-    if (-not $PSCmdlet.ShouldProcess("$depot, commit $sha", "Poser et pousser le tag $tag")) { return }
+    if (-not $PSCmdlet.ShouldProcess("$depot, commit $sha", "Poser et pousser le tag $tag")) {
+        Write-Host "Pour poser le tag sur ce commit et sur aucun autre : .\tools\publier.ps1 -Version $Version -Commit $sha"
+        return
+    }
     if (-not (Confirmer-Version "Poser et pousser le tag $tag sur $sha de $depot")) { return }
 
     $null = Lancer git @('tag', '-a', $tag, '-m', "Version $Version", $sha)
@@ -280,11 +349,9 @@ function Suivre-Tag([string]$depot, [string]$sha, [int]$attente) {
     Write-Host "$(if ($release.draft) { 'Brouillon' } else { 'Déjà publiée' }) : $($release.html_url)"
     foreach ($fichier in $release.assets) { Write-Host ("  {0}  {1:N0} octets" -f $fichier.name, $fichier.size) }
     if (-not $release.draft) { return }
-    Write-Host "Relis-le, puis : .\tools\publier.ps1 -Version $Version -Publier"
+    Write-Host "Relis-le, puis : .\tools\publier.ps1 -Version $Version -Publier$(if (-not $essai) { ' (avec -Prerelease pour l''essayer d''abord)' })"
 }
 
-# Le zip d'une appli : un seul dossier, des fichiers à sa racine, et fichiers.txt qui les liste tous (l'installation et
-# les mises à jour copient exactement cette liste). Renvoie le chemin de l'exe extrait sous -dans.
 # Les chemins que l'appli livre exprès hors de fichiers.txt, déclarés dans tools\zip-en-plus.txt : un par ligne, depuis
 # le dossier du zip. Rien si le fichier n'existe pas. Ces chemins ne servent qu'à comparer, jamais à écrire un fichier.
 function Lire-ZipEnPlus([string]$fichier) {
@@ -302,6 +369,8 @@ function Lire-ZipEnPlus([string]$fichier) {
     return $chemins.ToArray()
 }
 
+# Le zip d'une appli : un seul dossier, des fichiers à sa racine, et fichiers.txt qui les liste tous (l'installation et
+# les mises à jour copient exactement cette liste). Renvoie le chemin de l'exe extrait sous -dans.
 function Verifier-Zip([string]$zip, [string]$dans, [string[]]$enPlus = @()) {
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     $nomZip = Split-Path -Leaf $zip
@@ -392,7 +461,7 @@ function Essayer-Exe([string]$exe, [bool]$lancer) {
     # L'essai écrit dans son profil jetable, -WhatIf compris : il ne publie rien.
     $WhatIfPreference = $false
     & (Join-Path $PSScriptRoot 'essai-profil.ps1') -Exe $exe -Secrets $Secrets
-    Verifier $true "$nom démarre et reste ouvert dans un profil jetable"
+    Verifier $true "$nom démarre sans plantage et se ferme à la demande, dans un profil jetable"
 }
 
 # Le brouillon d'une appli porte son zip, ce que déclare tools\release-en-plus.txt, et rien d'autre (les .sha256
@@ -471,13 +540,23 @@ function Attendre-ChecksDuTag([string]$depot, [int]$attente) {
     foreach ($check in $jugement.Retenus) { Verifier $true "$($check.name) : $($check.conclusion) sur $sha" }
 }
 
+# Ce qu'il reste à faire d'une release : « publier » son brouillon, ou « rendre courante » sa préversion déjà publiée.
+# $null sinon : une version publiée ne change plus.
+function Juger-Release($release, [bool]$enPreversion) {
+    if ($release.draft) { return 'publier' }
+    if ($release.prerelease -and -not $enPreversion) { return 'rendre courante' }
+    return $null
+}
+
 function Publier-Release {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$depot, [bool]$forcerPreversion, [bool]$lancerExe)
     Write-Host "Contrôles avant la publication de $tag"
     $release = Lire-Release $depot
     Verifier ($null -ne $release) "release $tag trouvée"
-    Verifier ([bool]$release.draft) 'elle est encore en brouillon'
+    $preversion = $essai -or $forcerPreversion
+    $geste = Juger-Release $release $preversion
+    Verifier ($null -ne $geste) "elle est encore en brouillon$(if (-not $preversion) { ', ou publiée en préversion' })"
     if ($AttendreChecks) { Attendre-ChecksDuTag $depot $AttenteMinutes }
     $noms = @($release.assets | ForEach-Object { $_.name })
     $livres = @($noms | Where-Object { $_ -notlike '*.sha256' })
@@ -512,12 +591,15 @@ function Publier-Release {
         }
     }
 
-    $preversion = $essai -or $forcerPreversion
-    $action = if ($preversion) { 'Publier en préversion (aucun utilisateur prévenu)' } else { 'Publier : les utilisateurs seront prévenus' }
+    $action = if ($preversion) { 'Publier en préversion (aucun utilisateur prévenu)' }
+    elseif ($geste -eq 'publier') { 'Publier : les utilisateurs seront prévenus' }
+    else { 'Passer la préversion en version courante : les utilisateurs seront prévenus' }
     if (-not $PSCmdlet.ShouldProcess("$depot, release $tag", $action)) { return }
     if (-not (Confirmer-Version "$action ($depot, release $tag)")) { return }
 
-    $options = @('release', 'edit', $tag, '--repo', $depot, '--draft=false')
+    $options = @('release', 'edit', $tag, '--repo', $depot)
+    if ($geste -eq 'rendre courante') { $options += '--prerelease=false', '--latest' }
+    else { $options += '--draft=false' }
     if ($preversion) { $options += '--prerelease' }
     $null = Lancer gh $options
 

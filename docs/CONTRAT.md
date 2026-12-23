@@ -4,7 +4,8 @@ Les règles que toute appli de la famille respecte. Ce fichier fait foi : en cas
 préférence de style, et le code, le README et la fiche projet s'y conforment.
 
 Il est le même dans toutes les applis : il fait partie du socle commun (`tools/socle.txt`). Pour le changer, passe
-par le dépôt modèle. Les décisions d'où viennent ses règles sont dans `docs/decisions/`.
+par le dépôt modèle. Les décisions d'où viennent ses règles sont dans `docs/decisions/`, qui fait aussi partie du
+socle : une décision propre à une appli va dans `docs/decisions-appli/`, que la montée du socle ne touche pas.
 
 ## Principes
 
@@ -89,7 +90,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   | --- | --- |
   | `reglages.json` | les réglages, avec le numéro de leur format |
   | `journal.json` | les 500 dernières opérations |
-  | `recents.json` | les derniers fichiers ouverts, pour une appli à documents qui les garde (module `fichiers`) |
+  | `recents.json` | les derniers fichiers et dossiers ouverts, pour une appli à documents qui les garde (module `fichiers`) |
+  | `windows-origine.json` | les réglages de Windows changés par l'appli, tels qu'ils étaient, tant qu'ils ne sont pas rendus (module `reglages-windows`) |
   | `sauvegardes\` | les sauvegardes ; `sauvegardes\versions\` garde la version précédente du programme |
   | `secrets\` | les secrets, chiffrés par DPAPI, un fichier par secret (si l'appli en garde) |
   | `cache\` | le cache de l'interface |
@@ -125,7 +127,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   une boîte de Windows la dit avant que l'appli s'arrête : jamais une fermeture sans un mot. Un message de panique ne
   contient pas de secret, comme toute ligne du journal. De même, une fenêtre restée vide (une interface qui ne se
   charge pas) se dit : sans « interface montée » au journal 30 s après l'ouverture de la fenêtre, une ligne
-  « plantage » et une boîte de Windows ; les erreurs JavaScript qui suivent vont au journal (cinq par lancement).
+  « plantage » et une boîte de Windows ; les erreurs JavaScript qui suivent vont au journal (cinq par lancement), et
+  avec elles ce que la politique de sécurité de la fenêtre refuse d'afficher.
 
 ### Lancement et présence
 
@@ -227,6 +230,7 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 | Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une appli qui réécrit souvent le même fichier (un éditeur) peut ne garder que ses copies les plus récentes, et sa fiche dit combien : c'est la seule suppression de copies ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
 | Échanges entre applis | sur la boucle locale seulement, avec un jeton (voir « Service local ») ; port fixe noté dans `docs/PORTS.md`, port libre s'il est pris ; port et jeton annoncés dans `%USERPROFILE%\.Aria\echanges\<Nom>.json`, retirés à la fermeture ; `POST` seulement, aucun `Origin` accepté ; en lecture par défaut ; une action qui modifie passe par l'accord de l'utilisateur dans l'appli, refusée sans réponse en une minute, et notée au journal |
 | Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté (seule exception : une bibliothèque qu'une appli élevée en permanence déclare par son nom et son empreinte, décision 0020) ; chaque essai est noté au journal. Si la fiche dit « en permanence » : l'appli s'installe dans `%ProgramFiles%\Aria-<Nom>`, son interface tourne sans droits et un processus élevé qui vit avec elle fait les seules opérations d'une liste fermée, déclarées dans le code et nommées dans la fiche ; chacune reste sans danger quel que soit le demandeur ; chaque demande est notée au journal, une simple lecture ne l'est pas (décisions 0017 à 0020) |
+| Réglages de Windows à rendre | pour ce que l'appli change dans Windows et promet de remettre comme avant, nommé dans la fiche ; la valeur d'origine est gardée avant le changement et oubliée seulement une fois Windows relu ; elle est rendue quand l'appli n'en a plus besoin, à la désinstallation, et au lancement qui suit un arrêt brutal ; un réglage que l'utilisateur ou un autre programme a changé depuis n'est pas touché ; une appli élevée garde ces valeurs dans un dossier réservé aux administrateurs |
 
 ### Réseau et droits
 
@@ -431,7 +435,8 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **Dépendances Rust** : `cargo deny` (`deny.toml`) passe à chaque test : licences d'une liste explicite, aucune
   faille connue, crates.io et le dépôt modèle pour seules origines. La liste des crates de `LICENCES-TIERS.txt` est
   générée par `.\tools\licences-rust.ps1` (cargo-about) ; `verifier-release.ps1` refuse une liste qui ne correspond
-  plus à `Cargo.lock`.
+  plus à `Cargo.lock`. Il refuse de même une version citée qui n'est plus celle de l'interface ou de Rust ;
+  `.\tools\licences-versions.ps1 -Corriger` la corrige, et la préparation d'une version le fait.
 - **Licences des composants embarqués** : tout ce que l'exe embarque (crates, paquets npm, polices, données) est sous
   une licence de la liste de `deny.toml`, ou sous la SIL Open Font License pour les polices. Un moteur lancé à part
   (processus séparé, téléchargé, non lié à l'exe) peut avoir une autre licence : la fiche la nomme et
