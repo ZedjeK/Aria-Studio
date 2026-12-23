@@ -36,7 +36,7 @@
     texteCommande,
   } from '../lib/plateau';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import { ASavoir, Bouton, CarteChoix, Panneau, SousOnglets } from 'aria-interface';
+  import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -324,10 +324,7 @@
       }
     })();
     void relireCommandes();
-    const minuterie = setInterval(() => {
-      if (commandes.some(estActive)) void relireCommandes();
-    }, 1000);
-    return () => clearInterval(minuterie);
+    return repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
   });
 </script>
 

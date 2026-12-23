@@ -50,7 +50,7 @@
     totalChoisi,
     unite,
   } from '../lib/casting';
-  import { ASavoir, Bouton, CarteChoix, Dialogue, Panneau, SousOnglets } from 'aria-interface';
+  import { ASavoir, Bouton, CarteChoix, Dialogue, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
   import MediaCasting from '../lib/composants/MediaCasting.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
 
@@ -262,10 +262,7 @@
 
   onMount(() => {
     void relire();
-    const minuterie = setInterval(() => {
-      if (enCours) void relire();
-    }, 2000);
-    return () => clearInterval(minuterie);
+    return repeterVisible(() => (enCours ? relire() : undefined), 2000);
   });
 </script>
 

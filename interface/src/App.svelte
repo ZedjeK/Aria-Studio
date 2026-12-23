@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { erreurInterface, Fenetre, type Famille, type Outils } from 'aria-interface';
+  import { erreurInterface, Fenetre, repeterVisible, type Famille, type Outils } from 'aria-interface';
   import {
     etatAssistant,
     lireMoteurs,
@@ -121,12 +121,8 @@
         void erreurInterface(`état de l'assistant illisible : ${messageErreur(e)}`).catch(() => {});
       }
     })();
-    // Les pastilles ComfyUI et LLM : une lecture au lancement, puis toutes les 5 secondes tant que la fenêtre est visible.
-    void relireMoteurs();
-    const minuteurMoteurs = setInterval(() => {
-      if (!document.hidden) void relireMoteurs();
-    }, 5000);
-    return () => clearInterval(minuteurMoteurs);
+    // Les pastilles ComfyUI et LLM : une lecture au lancement, puis toutes les 5 secondes tant que la fenêtre se voit.
+    return repeterVisible(relireMoteurs, 5000);
   });
 </script>
 

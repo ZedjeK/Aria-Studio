@@ -41,7 +41,7 @@
   } from '../lib/assistant';
   import { fractionTache, libelleStatut, manquants, texteCarte } from '../lib/moteurs';
   import { estActive } from '../lib/plateau';
-  import { Bouton, Dialogue } from 'aria-interface';
+  import { Bouton, Dialogue, repeterVisible } from 'aria-interface';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
 
   interface Props {
@@ -188,17 +188,17 @@
   }
 
   // Le suivi en direct : l'installation d'un moteur, les téléchargements, l'image d'essai.
-  $effect(() => {
-    const minuterie = setInterval(() => {
-      const suivre = async () => {
+  $effect(() =>
+    repeterVisible(async () => {
+      try {
         if (etape === 1 && installation) await relireMoteurs();
         if (etape === 4 && !suivi.finis) await relireTelechargements();
         if (etape === 5 && essai && estActive(essai)) await relireEssai();
-      };
-      suivre().catch((e: unknown) => (message = messageErreur(e)));
-    }, 1000);
-    return () => clearInterval(minuterie);
-  });
+      } catch (e) {
+        message = messageErreur(e);
+      }
+    }, 1000),
+  );
 
   onMount(() => {
     void (async () => {

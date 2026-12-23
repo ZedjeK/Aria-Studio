@@ -34,7 +34,7 @@
     texteInstaller,
   } from '../lib/moteurs';
   import { fractionVram, texteVram } from '../lib/menu';
-  import { ASavoir, Bouton, Dialogue, Jauge, Panneau, SousOnglets } from 'aria-interface';
+  import { ASavoir, Bouton, Dialogue, Jauge, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import ReglagesLieux from './ReglagesLieux.svelte';
   import ReglagesLlm from './ReglagesLlm.svelte';
@@ -158,12 +158,10 @@
 
   onMount(() => {
     void relire();
-    const minuteurVram = setInterval(() => {
-      if (onglet === 'moteurs' && !document.hidden) void relireVram();
-    }, 5000);
+    const arreterVram = repeterVisible(() => (onglet === 'moteurs' ? relireVram() : undefined), 5000);
     return () => {
       clearTimeout(minuteur);
-      clearInterval(minuteurVram);
+      arreterVram();
     };
   });
 </script>
