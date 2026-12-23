@@ -1,11 +1,14 @@
 //! Ce que Studio démarre et arrête autour de la fenêtre du socle. Le socle (`aria_coeur::fenetre::lancer`) prépare le
 //! dossier de données, tient l'instance unique, propose l'installation, ouvre la fenêtre et l'icône ; Studio y ajoute
 //! un greffon Tauri (`greffon`) qui, avant la fenêtre, lance ses moteurs, la file du Plateau, les téléchargements et
-//! le canal du serveur MCP, puis, à la sortie, les arrête.
+//! le canal du serveur MCP, puis, à la sortie, les arrête. Avant de lancer la version qui la remplace, l'appli arrête
+//! déjà ses moteurs (`avant_de_quitter`).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use studio_coeur::emplacements::Emplacements;
+use studio_coeur::plateau::Plateau;
 use studio_coeur::{Dossier, identite, journal};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Manager, RunEvent, Wry};
@@ -104,9 +107,42 @@ fn demarrer(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Le temps laissé à un moteur pour lâcher la carte avant une relance : le socle en donne quatre à ce rappel.
+const DELAI_MOTEURS: Duration = Duration::from_secs(3);
+
+/// Ce qui travaille est annulé : la file du Plateau, l'écriture du LLM, la mise en place d'un moteur.
+fn annuler_les_travaux(app: &AppHandle) {
+    if let Some(plateau) = app.try_state::<Arc<Plateau>>() {
+        plateau.annuler_tout();
+    }
+    if let Some(moteurs) = app.try_state::<moteurs::Moteurs>() {
+        moteurs::annuler_les_travaux(&moteurs);
+    }
+}
+
+/// Avant que l'appli s'arrête, ou lance la version qui la remplace (`Appli::avant_de_quitter`) : les moteurs d'Aria
+/// s'arrêtent tant qu'elle est encore la seule ouverte.
+pub fn avant_de_quitter(app: &AppHandle) {
+    annuler_les_travaux(app);
+    if let Some(moteurs) = app.try_state::<moteurs::Moteurs>()
+        && !moteurs::arreter_sans_attendre(&moteurs, DELAI_MOTEURS)
+        && let Some(etat) = app.try_state::<aria_coeur::fenetre::Etat>()
+    {
+        journal::noter(
+            &etat.dossier,
+            "Moteurs pas encore arrêtés",
+            "",
+            journal::Resultat::Partiel,
+            Some("un moteur travaille toujours"),
+        );
+    }
+}
+
 /// À la sortie : les moteurs lancés par Aria s'arrêtent avec elle, et le canal MCP se ferme. Le socle écrit ensuite
 /// sa ligne de fin et, si l'appli est désinstallée, confie `programme\` à la copie de fin.
 fn arreter(app: &AppHandle) {
+    // Sans cela, quitter pendant un rendu attendait la fin du rendu pour s'arrêter.
+    annuler_les_travaux(app);
     if let Some(moteurs) = app.try_state::<moteurs::Moteurs>() {
         moteurs::arreter(&moteurs);
     }

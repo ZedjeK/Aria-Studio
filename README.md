@@ -191,7 +191,7 @@ modèle et de chaque LLM proposé est dans [LICENCES-TIERS.txt](LICENCES-TIERS.t
 ### L'icône près de l'horloge
 
 Aria reste dans la zone de notification : la croix de la fenêtre la range dans l'icône, **Quitter** l'arrête vraiment
-(et arrête ComfyUI et llama-server). Un clic droit ouvre un menu aux couleurs d'Aria : *Ouvrir*, *État* (ComfyUI, LLM,
+(et arrête ComfyUI et llama-server ; à partir de la version qui suivra la 3.0.1, ce qui est en cours est annulé d'abord). Un clic droit ouvre un menu aux couleurs d'Aria : *Ouvrir*, *État* (ComfyUI, LLM,
 VRAM utilisée, dernière erreur), *Voir la mise à jour* quand il y en a une, *Agir sans ouvrir* (annuler la génération en
 cours, libérer la carte graphique), *Aller à* une page, *Démarrer avec Windows* et *Quitter*. L'icône est délavée au
 repos, pleine quand un moteur tourne, avec une seule pastille : **orange**, un échec à regarder ; **cyan**, Aria agit ;

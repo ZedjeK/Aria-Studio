@@ -33,7 +33,7 @@
     texteCadre,
     versImage,
   } from '../lib/retouche';
-  import { ASavoir, Bouton, CarteChoix, Panneau } from 'aria-interface';
+  import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -309,13 +309,11 @@
       }
     })();
     void relireCommandes();
-    const minuterie = setInterval(() => {
-      if (commandes.some(estActive)) void relireCommandes();
-    }, 1000);
+    const arreterRelecture = repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
     const auRetour = () => void relireOptions();
     window.addEventListener('focus', auRetour);
     return () => {
-      clearInterval(minuterie);
+      arreterRelecture();
       window.removeEventListener('focus', auRetour);
       for (const adresse of Object.values(vignettes)) URL.revokeObjectURL(adresse);
     };

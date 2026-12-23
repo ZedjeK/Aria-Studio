@@ -43,7 +43,7 @@
     texteCommande,
     texteStepsSuggeres,
   } from '../lib/plateau';
-  import { ASavoir, Bouton, CarteChoix, Panneau } from 'aria-interface';
+  import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -331,14 +331,12 @@
     void relireOptions();
     void relireCommandes();
     void relireVision();
-    const minuterie = setInterval(() => {
-      if (commandes.some(estActive)) void relireCommandes();
-    }, 1000);
+    const arreterRelecture = repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
     // Un modèle déposé à la main pendant que la page est ouverte : relu au retour dans la fenêtre.
     const auRetour = () => void relireOptions();
     window.addEventListener('focus', auRetour);
     return () => {
-      clearInterval(minuterie);
+      arreterRelecture();
       window.removeEventListener('focus', auRetour);
     };
   });

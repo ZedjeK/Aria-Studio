@@ -693,6 +693,7 @@ pub fn mettre_a_la_corbeille(
         })
         .map_err(|e| format!("registre des modèles : {e}"))?;
     }
+    usage_commun::oublier(dossier, modeles_dir, cle);
     let detail = a_la_main.then_some("déposé à la main");
     journal::noter(
         dossier,
@@ -811,6 +812,7 @@ pub fn restaurer(dossier: &Dossier, data: &Path, modeles_dir: &Path, cle: &str) 
     }
     corbeille.remove(cle);
     ecrire_json(&fichier_corbeille(data), &Value::Object(corbeille), 2)?;
+    usage_commun::redeclarer(dossier, modeles_dir, cle);
     supprimer_dossiers_vides(&modeles_dir.join(CORBEILLE));
     journal::noter(dossier, "Modèle restauré", cle, journal::Resultat::Ok, None);
     Ok(())

@@ -39,7 +39,7 @@
     texteBoutonTelechargements,
     texteTelechargement,
   } from '../lib/modeles';
-  import { ASavoir, Bouton, Dialogue, Panneau, SousOnglets } from 'aria-interface';
+  import { ASavoir, Bouton, Dialogue, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import ModelesCollection from './ModelesCollection.svelte';
   import ModelesRechercher from './ModelesRechercher.svelte';
@@ -164,10 +164,7 @@
 
   onMount(() => {
     void relire();
-    const minuterie = setInterval(() => {
-      if (actifs) void suivre();
-    }, 1000);
-    return () => clearInterval(minuterie);
+    return repeterVisible(() => (actifs ? suivre() : undefined), 1000);
   });
 </script>
 

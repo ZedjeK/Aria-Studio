@@ -5,7 +5,7 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -136,19 +136,25 @@ impl Moteurs {
     }
 }
 
-/// Ce verrou reste-t-il pris pendant tout ce délai ?
-fn verrou_tenu<T>(verrou: &Mutex<T>, delai: Duration) -> bool {
+/// Prend ce verrou en l'attendant au plus `delai`. Laissé par un fil qui a paniqué, il se prend aussi : plus personne
+/// ne travaille.
+fn prendre<T>(verrou: &Mutex<T>, delai: Duration) -> Option<MutexGuard<'_, T>> {
     let fin = Instant::now() + delai;
     loop {
         match verrou.try_lock() {
+            Ok(garde) => return Some(garde),
+            Err(TryLockError::Poisoned(e)) => return Some(e.into_inner()),
             Err(TryLockError::WouldBlock) if Instant::now() < fin => {
                 std::thread::sleep(Duration::from_millis(50));
             }
-            Err(TryLockError::WouldBlock) => return true,
-            // Libre, ou laissé par un fil qui a paniqué : plus personne ne travaille.
-            Ok(_) | Err(TryLockError::Poisoned(_)) => return false,
+            Err(TryLockError::WouldBlock) => return None,
         }
     }
+}
+
+/// Ce verrou reste-t-il pris pendant tout ce délai ?
+fn verrou_tenu<T>(verrou: &Mutex<T>, delai: Duration) -> bool {
+    prendre(verrou, delai).is_none()
 }
 
 /// Le ComfyUI de l'utilisateur, s'il en a choisi un (`emplacements.comfyui` de `reglages.json`, comme en v2), ou
@@ -590,6 +596,21 @@ pub fn reprendre(moteurs: &Moteurs) {
     });
 }
 
+/// Demande à ce qui travaille de s'arrêter : l'écriture du LLM et la mise en place d'un moteur.
+pub fn annuler_les_travaux(moteurs: &Moteurs) {
+    moteurs.ecriture_annulee.store(true, Ordering::Relaxed);
+    moteurs.annuler.store(true, Ordering::Relaxed);
+}
+
+/// Comme [`arreter`], sans attendre plus de `delai` qu'un moteur lâche la carte : faux s'il travaille encore.
+pub fn arreter_sans_attendre(moteurs: &Moteurs, delai: Duration) -> bool {
+    let Some(mut orchestrateur) = prendre(&moteurs.orchestrateur, delai) else {
+        return false;
+    };
+    orchestrateur.arreter();
+    true
+}
+
 /// À la fermeture d'Aria : les moteurs qu'elle a lancés s'arrêtent.
 pub fn arreter(moteurs: &Moteurs) {
     if let Ok(mut orchestrateur) = moteurs.orchestrateur.lock() {
@@ -600,6 +621,15 @@ pub fn arreter(moteurs: &Moteurs) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_verrou_libre_se_prend_et_un_verrou_tenu_s_abandonne() {
+        let verrou = Mutex::new(1);
+        let garde = prendre(&verrou, Duration::ZERO).unwrap();
+        assert!(prendre(&verrou, Duration::from_millis(100)).is_none());
+        drop(garde);
+        assert_eq!(*prendre(&verrou, Duration::ZERO).unwrap(), 1);
+    }
 
     #[test]
     fn un_verrou_tenu_se_voit_et_un_verrou_pris_un_instant_ne_compte_pas() {

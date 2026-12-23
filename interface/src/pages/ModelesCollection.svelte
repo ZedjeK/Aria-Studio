@@ -41,7 +41,7 @@
     stepsProposes,
     texteIdentification,
   } from '../lib/modeles';
-  import { ASavoir, Bouton, Dialogue, Panneau } from 'aria-interface';
+  import { ASavoir, Bouton, Dialogue, Panneau, repeterVisible } from 'aria-interface';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -241,8 +241,7 @@
     void etatSources()
       .then((i) => (identification = i))
       .catch((e: unknown) => signaler(messageErreur(e), true));
-    const minuterie = setInterval(() => void suivreSources(), 1000);
-    return () => clearInterval(minuterie);
+    return repeterVisible(suivreSources, 1000);
   });
 </script>
 
