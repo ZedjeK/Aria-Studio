@@ -6,6 +6,8 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+## 3.0.2
+
 ### Modifié
 
 - Le socle commun des applis Aria passe à la 2.20.0 : le menu de l'icône se parcourt au clavier, le contour du focus
@@ -19,7 +21,9 @@ GitHub (pour les précédentes).
 ### Corrigé
 
 - Un modèle mis à la corbeille n'est plus annoncé aux autres applis Aria comme utilisé par Studio.
-- Une installation neuve ne propose plus de « restaurer à la main » un fichier que l'appli a écrit elle-même.
+- La relance qui finit une mise à jour n'ouvre plus deux versions à la fois, et une appli fermée pendant sa mise à jour
+  reste fermée.
+- Une installation acceptée juste après un refus reste entière.
 - Un fichier de réglages tenu un instant par un antivirus ou une sauvegarde ne fait plus revenir les réglages d'usine,
   et il est copié avant d'être réécrit.
 - Une mise à jour ratée ne fait plus perdre la version gardée pour revenir en arrière.
