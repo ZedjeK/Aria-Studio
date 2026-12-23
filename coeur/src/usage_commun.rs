@@ -112,6 +112,39 @@ pub fn declarer_au_lancement(dossier: &Dossier, modeles_dir: &Path) {
     }
 }
 
+/// Le modèle est parti à la corbeille : Studio ne s'en sert plus, et les autres applis ne doivent plus le croire.
+pub fn oublier(dossier: &Dossier, modeles_dir: &Path, cle: &str) {
+    noter_le_registre(dossier, modeles_dir, cle, moteurs::oublier_modele);
+}
+
+/// Le modèle revient de la corbeille : Studio le déclare de nouveau, sans attendre le lancement suivant.
+pub fn redeclarer(dossier: &Dossier, modeles_dir: &Path, cle: &str) {
+    if est_un_modele(Path::new(cle)) {
+        noter_le_registre(dossier, modeles_dir, cle, moteurs::declarer_modele);
+    }
+}
+
+/// Un échec du registre commun se note au journal : la corbeille, elle, a déjà fait son travail.
+fn noter_le_registre(
+    dossier: &Dossier,
+    modeles_dir: &Path,
+    cle: &str,
+    geste: fn(&Commun, &str, &str) -> Result<(), String>,
+) {
+    let Some(commun) = commun_des_modeles(dossier, modeles_dir) else {
+        return;
+    };
+    if let Err(e) = geste(&commun, APPLI, &cle_du_registre(cle)) {
+        journal::noter(
+            dossier,
+            "Registre commun",
+            cle,
+            journal::Resultat::Partiel,
+            Some(&e),
+        );
+    }
+}
+
 /// Les autres applis que Studio qui se servent de ce modèle (`cle` : son chemin relatif dans `modeles\`). Vide si les
 /// modèles de Studio ne sont pas dans le dossier commun.
 pub fn autres_applis(dossier: &Dossier, modeles_dir: &Path, cle: &str) -> Vec<String> {
@@ -218,6 +251,24 @@ mod tests {
         poser(&modeles, "llm/Qwen3.gguf");
         declarer_modeles(&p.dossier, &modeles).unwrap();
         assert!(autres_applis(&p.dossier, &modeles, "llm/Qwen3.gguf").is_empty());
+    }
+
+    #[test]
+    fn un_modele_jete_n_est_plus_dit_utilise_et_le_redevient_restaure() {
+        let p = profil();
+        let modeles = p.commun.modeles();
+        let data = p.dossier.racine().join("data");
+        fs::create_dir_all(&data).unwrap();
+        poser(&modeles, "llm/Seul.gguf");
+        declarer_modeles(&p.dossier, &modeles).unwrap();
+        let utilisateurs = || moteurs::utilisateurs_du_modele(&p.commun, "llm/Seul.gguf").unwrap();
+        assert_eq!(utilisateurs(), vec![APPLI.to_owned()]);
+
+        crate::collection::mettre_a_la_corbeille(&p.dossier, &data, &modeles, "llm/Seul.gguf").unwrap();
+        assert!(utilisateurs().is_empty(), "{:?}", utilisateurs());
+
+        crate::collection::restaurer(&p.dossier, &data, &modeles, "llm/Seul.gguf").unwrap();
+        assert_eq!(utilisateurs(), vec![APPLI.to_owned()]);
     }
 
     #[test]
