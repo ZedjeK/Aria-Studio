@@ -156,10 +156,11 @@ v2.7.0 (décision 0017, sans effet ici : Studio n'est jamais élevée), puis le 
 commandes du socle sont préfixées `socle_` : aucune de Studio n'est masquée), puis le 2026-12-11 à la bascule sur la
 fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, puis le 2026-12-19 vers la v2.16.4 et la v2.17.0, cette dernière par la
 PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-socle.ps1 -Ref v2.17.0`), puis le 2026-12-22 vers la v2.19.0
-(montée faite à la main, relevé ci-dessous).
+(montée faite à la main) et le 2026-12-23 vers la v2.20.0 (« Monter le socle » ; `verifier-socle.ps1 -Ref v2.20.0` :
+45 fichiers identiques). Reprises de la v2.20.0 : `avant_de_quitter`, `repeterVisible`, `moteurs::oublier_modele`.
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.19.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
+  du modèle, épinglé sur le tag `v2.20.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
   `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
   version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
   commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
@@ -231,8 +232,8 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.19.0 (`.\tools\verifier-socle.ps1` ne
-  signale plus rien : 43 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.20.0 (`.\tools\verifier-socle.ps1` ne
+  signale plus rien : 45 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa
   partie générée. Toute mise à jour de `Cargo.lock`, même celle d'une dépendance qui n'est pas dans l'exe, demande donc
