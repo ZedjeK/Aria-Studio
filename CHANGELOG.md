@@ -6,10 +6,13 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+## 3.0.2
+
 ### Modifié
 
 - Le socle commun des applis Aria passe à la 2.20.0 : le menu de l'icône se parcourt au clavier, le contour du focus
-  se voit, une mise à jour montre sa progression et s'annule, et la fenêtre s'ouvre en entier dans l'écran.
+  se voit, la fenêtre s'ouvre en entier dans l'écran, et une mise à jour lancée depuis cette version montre sa
+  progression et s'annule.
 - Quand Windows demande moins d'animations, le fond animé n'est plus coupé : il montre une image fixe.
 - Quitter Aria pendant qu'elle travaille annule le rendu, l'écriture ou la mise en place en cours, au lieu d'attendre
   leur fin. Ses moteurs s'arrêtent aussi avant qu'une mise à jour lance la nouvelle version.
@@ -18,6 +21,13 @@ GitHub (pour les précédentes).
 ### Corrigé
 
 - Un modèle mis à la corbeille n'est plus annoncé aux autres applis Aria comme utilisé par Studio.
+- La relance qui finit une mise à jour n'ouvre plus deux versions à la fois, et une appli fermée pendant sa mise à jour
+  reste fermée.
+- Une installation acceptée juste après un refus reste entière.
+- Un fichier de réglages tenu un instant par un antivirus ou une sauvegarde ne fait plus revenir les réglages d'usine,
+  et il est copié avant d'être réécrit.
+- Une mise à jour ratée ne fait plus perdre la version gardée pour revenir en arrière.
+- La désinstallation nomme les dossiers qu'elle garde.
 
 ## 3.0.1
 
