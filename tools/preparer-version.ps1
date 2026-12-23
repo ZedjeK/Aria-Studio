@@ -6,16 +6,19 @@ Prépare les fichiers d'une version : numéro, verrous, licences, notes et journ
 Fichier du socle commun : le même dans toutes les applis et dans le dépôt modèle.
 
 Dans une appli : le numéro dans [workspace.package] de Cargo.toml (là où tools\version.ps1 le lit), les crates de
-l'appli dans Cargo.lock, LICENCES-TIERS.txt (tools\licences-rust.ps1), docs\releases\vX.Y.Z.md tiré de
-.github\release-notes.md avec les lignes « Non publié » du CHANGELOG, et le bloc « Non publié » qui devient la version.
+l'appli dans Cargo.lock, LICENCES-TIERS.txt (crates par tools\licences-rust.ps1, versions de l'interface et de Rust par
+tools\licences-versions.ps1), docs\releases\vX.Y.Z.md tiré de .github\release-notes.md avec les lignes « Non publié »
+du CHANGELOG, et le bloc « Non publié » qui devient la version.
 Puis verifier-release.ps1 liste ce qui reste à faire. Les notes gardent le commentaire du modèle : la version reste
-refusée tant que tu ne les as pas relues et ce commentaire supprimé.
+refusée tant que tu ne les as pas relues et ce commentaire supprimé. Une appli qui génère ses licences avec un autre
+outil n'a pas licences-rust.ps1 : le script le dit, et c'est à toi de lancer cet outil avant de committer.
 
 Dans le dépôt modèle : les deux versions du socle, leurs verrous (squelette compris) et la section de
 docs\MODELE-JOURNAL.md, avec une ligne par PR depuis le dernier tag et des « [à compléter] » à remplir : publier.ps1
 refuse le tag tant qu'il en reste un.
 
-Une version d'essai (X.Y.Z-essai.N) ne touche pas au CHANGELOG.
+Une version d'essai (X.Y.Z-essai.N) ne touche pas au CHANGELOG. La version actuelle d'une appli se prépare aussi, tant
+qu'elle n'a pas ses notes : c'est la première release d'une appli neuve.
 
 Rien n'est commité ni poussé. Le dépôt doit être propre au départ : « git restore . » puis « git clean -n » annulent.
 
@@ -141,7 +144,11 @@ function Preparer-Appli {
     $trouve = if ($null -ne $cargo) { [regex]::Match($cargo, $motif) } else { $null }
     if ($null -eq $trouve -or -not $trouve.Success) { throw 'Version introuvable dans [workspace.package] de Cargo.toml.' }
     $ancienne = $trouve.Groups['numero'].Value
-    Verifier-Ordre $ancienne
+    $relatifNotes = "docs\releases\$tag.md"
+    $notesPretes = $null -ne (Lire $relatifNotes)
+    # Une appli neuve porte déjà le numéro de sa première release : il se prépare tel quel, tant qu'il n'a pas ses notes.
+    if ($ancienne -cne $Version) { Verifier-Ordre $ancienne }
+    elseif ($notesPretes) { throw "Le dépôt est déjà en version $Version, et $relatifNotes existe : donne la version suivante." }
     Remplacer-Numero 'Cargo.toml' $motif 1
 
     $verrou = Lire 'Cargo.lock'
@@ -172,9 +179,8 @@ function Preparer-Appli {
         }
     }
 
-    $relatif = "docs\releases\$tag.md"
-    if ($null -ne (Lire $relatif)) {
-        Write-Warning "$relatif existe déjà : gardé tel quel."
+    if ($notesPretes) {
+        Write-Warning "$relatifNotes existe déjà : gardé tel quel."
         return
     }
     $modele = Lire '.github\release-notes.md'
@@ -190,7 +196,7 @@ function Preparer-Appli {
         $contenu = $section.Groups[1]
         $notes = $notes.Remove($contenu.Index, $contenu.Length).Insert($contenu.Index, "$fin$($nouveautes -join $fin)$fin$fin")
     }
-    $aEcrire[$relatif] = $notes
+    $aEcrire[$relatifNotes] = $notes
 }
 
 $modifs = Lancer-Git @('status', '--porcelain')
@@ -201,18 +207,31 @@ if (-not $Montrer -and $modifs.Count -gt 0) {
 
 $dansLeModele = Test-Path -LiteralPath (Join-Path $racine 'socle\coeur\Cargo.toml') -PathType Leaf
 if ($dansLeModele) { Preparer-Modele } else { Preparer-Appli }
+# Un numéro préparé tel quel laisse Cargo.toml et Cargo.lock comme ils sont.
+foreach ($relatif in @($aEcrire.Keys)) { if ($aEcrire[$relatif] -ceq (Lire $relatif)) { $aEcrire.Remove($relatif) } }
 
 Write-Host "Version $Version, fichiers $(if ($Montrer) { 'qui changeraient' } else { 'préparés' }) :"
 foreach ($relatif in $aEcrire.Keys) { Write-Host "  $relatif" }
+$versionsCitees = Join-Path $PSScriptRoot 'licences-versions.ps1'
+$perimees = @(if (-not $dansLeModele -and (Test-Path -LiteralPath $versionsCitees -PathType Leaf)) { & $versionsCitees })
+foreach ($perimee in $perimees) {
+    Write-Host "  LICENCES-TIERS.txt ($($perimee.Nom) $($perimee.Citee) devient $($perimee.Embarquee))"
+}
 $licences = Join-Path $PSScriptRoot 'licences-rust.ps1'
-$avecLicences = -not $dansLeModele -and (Test-Path -LiteralPath $licences) -and (Test-Path -LiteralPath (Join-Path $racine 'Cargo.lock'))
+$avecVerrou = -not $dansLeModele -and (Test-Path -LiteralPath (Join-Path $racine 'Cargo.lock'))
+$avecLicences = $avecVerrou -and (Test-Path -LiteralPath $licences)
 if ($avecLicences) { Write-Host '  LICENCES-TIERS.txt (tools\licences-rust.ps1)' }
+elseif ($avecVerrou) {
+    Write-Warning ('LICENCES-TIERS.txt n''est pas régénéré : ce dépôt n''a pas tools\licences-rust.ps1. ' +
+        'Lance sa propre commande de licences avant de committer.')
+}
 if ($Montrer) {
     Write-Host 'Essai à blanc : rien n''est écrit.'
     exit 0
 }
 
 foreach ($relatif in $aEcrire.Keys) { Ecrire $relatif $aEcrire[$relatif] }
+if ($perimees.Count -gt 0) { $null = & $versionsCitees -Corriger }
 
 if ($avecLicences) {
     try { & $licences }

@@ -108,4 +108,5 @@ Paramètres, « Désinstaller » : l'appli retire le démarrage avec Windows (s'
 pointe vers elle, puis `programme\` une fois fermée. Tes données restent dans `%USERPROFILE%\.Aria-<Nom>`, sauf si tu
 coches « Supprimer aussi mes données » : ce dossier est alors effacé une fois l'appli fermée (réglages, journal,
 sauvegardes et secrets compris, sans retour possible). Le dossier commun `%USERPROFILE%\.Aria`, partagé par les applis
-Aria, reste dans tous les cas. Si le dossier de l'appli est encore là après la fermeture, supprime-le à la main.
+Aria, reste dans tous les cas. Si le dossier de l'appli est encore là après la fermeture, supprime-le à la main, sauf
+les dossiers que l'appli te dit garder (des modèles, par exemple).
