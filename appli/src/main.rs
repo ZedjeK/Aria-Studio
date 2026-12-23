@@ -288,6 +288,7 @@ fn appli() -> Appli {
     )
     // Moteurs, Plateau, téléchargements et canal MCP, avant la fenêtre ; leur arrêt à la sortie.
     .preparer(|constructeur| constructeur.plugin(lancement::greffon()))
+    .avant_de_quitter(lancement::avant_de_quitter)
     .menu_icone(icone::MENU_ICONE)
     .sur_menu(icone::sur_menu)
     // Les modèles ne partent jamais avec « Supprimer aussi mes données », où qu'ils soient rangés.

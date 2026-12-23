@@ -1303,6 +1303,15 @@ impl Plateau {
         }
         Ok(commande.clone())
     }
+
+    /// Tout annuler, à la fermeture d'Aria. La plus récente d'abord : ce qui attend s'en va avant le rendu en cours, et
+    /// la file ne repart pas.
+    pub fn annuler_tout(&self) {
+        for commande in self.commandes() {
+            // Une commande que la file ne connaît plus n'a rien à annuler.
+            let _ = self.annuler(&commande.id);
+        }
+    }
 }
 
 fn boucle(
@@ -2278,6 +2287,25 @@ mod tests {
         // Les commandes, la plus récente en premier.
         let ids: Vec<String> = plateau.commandes().into_iter().map(|c| c.id).collect();
         assert_eq!(ids, vec![seconde.id, premiere.id]);
+    }
+
+    #[test]
+    fn annuler_tout_arrete_le_rendu_et_vide_la_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, KREA);
+        let (generateur, recus) = faux(None, Duration::from_secs(10));
+        let plateau = Plateau::demarrer(ctx, generateur);
+        let premiere = plateau.commander(&demande("a fox")).unwrap();
+        let seconde = plateau.commander(&demande("a cat")).unwrap();
+        let fin = Instant::now() + Duration::from_secs(10);
+        while recus.lock().unwrap().is_empty() && Instant::now() < fin {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        plateau.annuler_tout();
+        assert_eq!(attendre(&plateau, &premiere.id).etat, EtatCommande::Annule);
+        assert_eq!(attendre(&plateau, &seconde.id).etat, EtatCommande::Annule);
+        // La seconde n'est jamais partie vers ComfyUI.
+        assert_eq!(recus.lock().unwrap().len(), 1);
     }
 
     #[test]
