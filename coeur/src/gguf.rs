@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek};
 use std::path::Path;
 
 /// Types que le llama.cpp officiel épinglé (catalogue/moteurs.yaml, b11734) sait lire : de 0 à 42.
@@ -58,9 +58,9 @@ impl<R: Read + Seek> Lecteur<R> {
 
     fn sauter(&mut self, octets: u64) -> Result<(), String> {
         let octets = i64::try_from(octets).map_err(|_| "GGUF illisible".to_owned())?;
+        // `seek` viderait le tampon de `BufReader` à chaque saut : le même mégaoctet serait relu sans cesse.
         self.entree
-            .seek(SeekFrom::Current(octets))
-            .map(|_| ())
+            .seek_relative(octets)
             .map_err(|e| format!("GGUF illisible : {e}"))
     }
 
@@ -185,7 +185,7 @@ pub(crate) mod essai {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
+    use std::io::{Cursor, SeekFrom};
 
     #[test]
     fn lit_les_types_des_tenseurs() {
@@ -203,6 +203,37 @@ mod tests {
         assert!(types_inconnus(&standard).unwrap().is_empty());
         assert_eq!(types_inconnus(&ternaire).unwrap(), vec![142, 143]);
         assert!(types_inconnus(&temp.path().join("absent.gguf")).is_err());
+    }
+
+    /// Compte ce qui est réellement lu du fichier.
+    struct Compteur(Cursor<Vec<u8>>, std::rc::Rc<std::cell::Cell<usize>>);
+
+    impl Read for Compteur {
+        fn read(&mut self, tampon: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.0.read(tampon)?;
+            self.1.set(self.1.get() + n);
+            Ok(n)
+        }
+    }
+
+    impl Seek for Compteur {
+        fn seek(&mut self, ou: SeekFrom) -> std::io::Result<u64> {
+            self.0.seek(ou)
+        }
+    }
+
+    #[test]
+    fn un_saut_garde_le_tampon_deja_lu() {
+        let octets = essai::gguf(&[1; 200]);
+        let taille = octets.len();
+        let lus = std::rc::Rc::new(std::cell::Cell::new(0));
+        let compteur = Compteur(Cursor::new(octets), lus.clone());
+        types_tenseurs_de(BufReader::with_capacity(1 << 16, compteur)).unwrap();
+        assert!(
+            lus.get() <= taille,
+            "{} octets lus pour un fichier de {taille}",
+            lus.get()
+        );
     }
 
     #[test]
