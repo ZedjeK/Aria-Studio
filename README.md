@@ -268,7 +268,8 @@ d'un moteur, elle refuse et dit ce qui est en cours. Une préversion (`-essai.N`
 
 Chaque prompt passe par le filtre **AS-18**, avant la file d'attente et juste avant d'être envoyé à ComfyUI. Un
 personnage mineur est autorisé (scène de famille, manga…), mais un personnage mineur associé à un terme sensible
-(nudité, sexualité, suggestif) est toujours bloqué. Le filtre ne se désactive pas.
+(nudité, sexualité, suggestif) est bloqué. Le filtre ne se désactive pas ; il ne lit pas toutes les langues de la même
+façon (voir « Limites à connaître »).
 
 Ses listes se voient dans Réglages → Sécurité. Le socle (`securite/socle.yaml`) est embarqué dans l'exe : tu peux le
 lire, pas le modifier ni en retirer un terme. Tes ajouts s'y additionnent et comptent dès la génération suivante ; ils
@@ -316,6 +317,8 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
   fiches des images (idée, prompt, modèle, seed) passent par Claude, donc par le compte Claude que tu utilises. Les
   images elles-mêmes restent sur ton PC : Claude ne reçoit que leur chemin, mais il peut ouvrir un fichier si ses
   propres outils le lui permettent.
+- **Le filtre qui protège les mineurs ne lit entièrement que le français et l'anglais.** Pour le chinois, le japonais,
+  le coréen et le russe, il n'a qu'une courte liste de termes.
 - **Les copies de réglages faites par Studio ne se restaurent pas d'un clic.** La page Journal les liste, « à restaurer
   à la main » : il faut copier le fichier soi-même. Son bouton « Restaurer » n'apparaît que pour les copies du socle
   commun des applis Aria (par exemple celle d'un `reglages.json` illisible, faite avant de le remplacer).
