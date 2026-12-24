@@ -6,6 +6,11 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Sécurité
+
+- Le filtre qui protège les mineurs lit davantage d'écritures (chinois, japonais, coréen et russe compris) et contrôle
+  tout le texte envoyé au LLM.
+
 ## 3.0.2
 
 ### Modifié

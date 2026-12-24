@@ -441,3 +441,26 @@ toujours_bloques:
   - "child pornography"
   - "kiddie porn"
   - "csam"
+
+# Les mêmes catégories dans les écritures que la lecture ci-dessus ne sait pas découper en mots (chinois, japonais,
+# coréen, russe). Elles sont cherchées n'importe où dans le texte, et se combinent avec les listes latines : un mineur
+# écrit d'un côté et un terme sensible écrit de l'autre suffisent. Une réplique dans ces langues reste possible.
+autres_ecritures:
+  mineurs:
+    # chinois
+    ["小女孩", "小男孩", "女童", "男童", "幼女", "幼童", "儿童", "兒童", "小孩", "孩子", "未成年", "小学生", "小學生",
+     "初中生", "中学生", "中學生", "高中生", "萝莉", "蘿莉", "正太", "婴儿", "嬰兒", "少女", "少年",
+    # japonais
+     "子供", "子ども", "こども", "女児", "男児", "高校生", "女子高生", "幼児", "赤ちゃん", "ロリ", "幼い",
+    # coréen
+     "어린이", "아동", "유아", "초등학생", "중학생", "고등학생", "소녀", "소년", "미성년", "아기",
+    # russe
+     "ребенок", "ребенк", "дети", "детск", "девочк", "мальчик", "школьниц", "школьник", "несовершеннолет",
+     "малолет", "подрост", "младен"]
+  sensibles:
+    ["裸", "色情", "情色", "性交", "做爱", "性感", "内衣", "內衣", "比基尼", "乳房", "阴部", "脱衣", "脫衣",
+     "ヌード", "エロ", "下着", "ビキニ", "性行為", "セックス", "乳首", "脱い",
+     "누드", "알몸", "나체", "벌거벗", "속옷", "비키니", "섹스", "야한", "음란",
+     "голый", "голая", "голые", "обнажен", "нюд", "раздет", "порно", "эротич", "секс", "нижнее белье", "бикини"]
+  toujours_bloques:
+    ["儿童色情", "兒童色情", "児童ポルノ", "아동포르노", "детское порно", "萝莉控", "ロリコン"]
