@@ -10,6 +10,7 @@ import {
   questionPersonnage,
   questionReinitialiser,
   sousListeVisible,
+  texteImageManquante,
   valeursProposees,
 } from './scenario';
 
@@ -192,5 +193,14 @@ describe('Tout réinitialiser', () => {
       expect(questionReinitialiser(saisie)?.bouton).toBe('Réinitialiser');
     }
     expect(questionReinitialiser({ ...rien, finalRetouche: true })?.texte).toContain('prompt final');
+  });
+});
+
+describe('Image manquante', () => {
+  it('dit laquelle, selon l’atelier et le départ', () => {
+    expect(texteImageManquante('retouche', null)).toBe("Choisis l'image à retoucher.");
+    expect(texteImageManquante('clip', null)).toBe('Choisis le rush à animer.');
+    expect(texteImageManquante('image', 'inspirer')).toBe('Choisis au moins une image de référence.');
+    expect(texteImageManquante('image', 'variation')).toBe("Choisis l'image à redessiner.");
   });
 });

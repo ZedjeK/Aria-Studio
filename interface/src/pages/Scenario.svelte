@@ -83,6 +83,7 @@
     questionPersonnage,
     questionReinitialiser,
     sousListeVisible,
+    texteImageManquante,
     valeursProposees,
     type Question,
   } from '../lib/scenario';
@@ -1220,7 +1221,7 @@
   {/if}
   <div class="actions">
     {#if imageManquante}
-      <span class="discret">{atelier === 'retouche' ? "Choisis l'image à retoucher." : 'Choisis le rush à animer.'}</span>
+      <span class="discret">{texteImageManquante(atelier, departImage)}</span>
     {/if}
     {#if atelier === 'image'}
       <Bouton desactive={!peutEnvoyer} onclick={() => envoyerFinal()}>→ Envoyer au Plateau</Bouton>

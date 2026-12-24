@@ -235,3 +235,10 @@ export function questionReinitialiser(saisie: {
     bouton: 'Réinitialiser',
   };
 }
+
+/** Ce qu'il manque quand l'atelier attend une image. */
+export function texteImageManquante(atelier: 'image' | 'retouche' | 'clip', depart: 'inspirer' | 'variation' | null): string {
+  if (atelier === 'retouche') return "Choisis l'image à retoucher.";
+  if (atelier === 'clip') return 'Choisis le rush à animer.';
+  return depart === 'variation' ? "Choisis l'image à redessiner." : 'Choisis au moins une image de référence.';
+}
