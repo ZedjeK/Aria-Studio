@@ -55,7 +55,8 @@
 
   /** L'assistant de premier lancement : ouvert tout seul tant qu'il manque de quoi générer, ou depuis Réglages. */
   let assistant = $state(false);
-  /** Change quand l'assistant a fini : les pages relisent leurs listes (favoris, moteurs). */
+  /** Change à chaque fermeture de l'assistant : la page dessous se recrée et relit ses listes (favoris, moteurs, modèles),
+   * « Plus tard » compris, des moteurs ayant pu s'installer. */
   let apresAssistant = $state(0);
   /** Un prompt écrit au Scénario, en route vers le Plateau. */
   let versPlateau = $state<EnvoiPlateau | null>(null);
@@ -128,85 +129,85 @@
 
 <Fenetre {logo} {familles} {pastilles} accueil="plateau" ouvrirAssistant={() => (assistant = true)}>
   {#snippet contenu(page, outils)}
-    {#if page === 'scenario'}
-      <Scenario
-        signaler={outils.signaler}
-        envoyer={(envoi) => {
-          versPlateau = envoi;
-          outils.ouvrir('plateau');
-        }}
-        versMontage={(id) => {
-          versMontage = id;
-          outils.ouvrir('montage');
-        }}
-        recuSequence={versScenario}
-        recuLu={() => (versScenario = null)}
-        envoyerRetouche={(envoi) => {
-          versRetouche = envoi;
-          outils.ouvrir('retouche');
-        }}
-        envoyerClip={(envoi) => {
-          versClip = envoi;
-          outils.ouvrir('montage');
-        }}
-      />
-    {:else if page === 'plateau'}
-      {#key reprisePage}
-        <Plateau
+    {#key apresAssistant}
+      {#if page === 'scenario'}
+        <Scenario
           signaler={outils.signaler}
-          recu={versPlateau}
-          recuLu={() => (versPlateau = null)}
-          ouvrirScenario={() => outils.ouvrir('scenario')}
-          ouvrirModeles={() => outils.ouvrir('modeles')}
-          versPage={(action, rush) => depuisRush(outils, action, rush)}
-        />
-      {/key}
-    {:else if page === 'retouche'}
-      {#key reprisePage}
-        <Retouche
-          signaler={outils.signaler}
-          recu={versRetouche}
-          recuLu={() => (versRetouche = null)}
-          ouvrirScenario={() => outils.ouvrir('scenario')}
-        />
-      {/key}
-    {:else if page === 'montage'}
-      {#key reprisePage}
-        <Montage
-          signaler={outils.signaler}
-          ouvrirScenario={() => outils.ouvrir('scenario')}
-          ouvrirModeles={() => outils.ouvrir('modeles')}
-          recu={versMontage}
-          recuLu={() => (versMontage = null)}
-          recuClip={versClip}
-          recuClipLu={() => (versClip = null)}
-          retravailler={(s) => {
-            versScenario = s;
-            outils.ouvrir('scenario');
+          envoyer={(envoi) => {
+            versPlateau = envoi;
+            outils.ouvrir('plateau');
+          }}
+          versMontage={(id) => {
+            versMontage = id;
+            outils.ouvrir('montage');
+          }}
+          recuSequence={versScenario}
+          recuLu={() => (versScenario = null)}
+          envoyerRetouche={(envoi) => {
+            versRetouche = envoi;
+            outils.ouvrir('retouche');
+          }}
+          envoyerClip={(envoi) => {
+            versClip = envoi;
+            outils.ouvrir('montage');
           }}
         />
-      {/key}
-    {:else if page === 'modeles'}
-      <Modeles signaler={outils.signaler} />
-    {:else if page === 'casting'}
-      <Casting signaler={outils.signaler} />
-    {:else if page === 'reglages'}
-      {#key apresAssistant}
+      {:else if page === 'plateau'}
+        {#key reprisePage}
+          <Plateau
+            signaler={outils.signaler}
+            recu={versPlateau}
+            recuLu={() => (versPlateau = null)}
+            ouvrirScenario={() => outils.ouvrir('scenario')}
+            ouvrirModeles={() => outils.ouvrir('modeles')}
+            versPage={(action, rush) => depuisRush(outils, action, rush)}
+          />
+        {/key}
+      {:else if page === 'retouche'}
+        {#key reprisePage}
+          <Retouche
+            signaler={outils.signaler}
+            recu={versRetouche}
+            recuLu={() => (versRetouche = null)}
+            ouvrirScenario={() => outils.ouvrir('scenario')}
+          />
+        {/key}
+      {:else if page === 'montage'}
+        {#key reprisePage}
+          <Montage
+            signaler={outils.signaler}
+            ouvrirScenario={() => outils.ouvrir('scenario')}
+            ouvrirModeles={() => outils.ouvrir('modeles')}
+            recu={versMontage}
+            recuLu={() => (versMontage = null)}
+            recuClip={versClip}
+            recuClipLu={() => (versClip = null)}
+            retravailler={(s) => {
+              versScenario = s;
+              outils.ouvrir('scenario');
+            }}
+          />
+        {/key}
+      {:else if page === 'modeles'}
+        <Modeles signaler={outils.signaler} />
+      {:else if page === 'casting'}
+        <Casting signaler={outils.signaler} />
+      {:else if page === 'reglages'}
         <PageReglages
           signaler={outils.signaler}
           ouvrirAssistant={() => (assistant = true)}
           ouvrirModeles={() => outils.ouvrir('modeles')}
         />
-      {/key}
-    {/if}
+      {/if}
+    {/key}
   {/snippet}
 </Fenetre>
 
 {#if assistant}
   <DialogueAssistant
-    fermer={(termine) => {
+    fermer={() => {
       assistant = false;
-      if (termine) apresAssistant += 1;
+      apresAssistant += 1;
     }}
   />
 {/if}
