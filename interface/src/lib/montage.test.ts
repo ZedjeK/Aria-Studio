@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EstimationTournage, QualiteVideo } from './api';
-import { dureeLisible, estimationClips, questionJeterVoix, texteEstimation } from './montage';
+import { dureeLisible, estimationClips, formulaireComplet, questionJeterVoix, texteEstimation } from './montage';
 
 const compromis: QualiteVideo = {
   cle: 'compromis',
@@ -51,5 +51,21 @@ describe('Voix', () => {
   it('demande avant de jeter une voix gardée ou un essai', () => {
     expect(questionJeterVoix({ nom: 'Maya' })?.texte).toContain('« Maya »');
     expect(questionJeterVoix({ nom: null })?.texte).toContain('cet essai');
+  });
+});
+
+describe('Tourner un clip', () => {
+  const complet = { prompt: 'A fox', seed: null, nombre: 1, nombreMax: 4, modele: 'h3.safetensors', mode: 'texte' as const, sources: 0 };
+
+  it('attend un prompt, une seed lisible et le rush à animer', () => {
+    expect(formulaireComplet(complet)).toBe(true);
+    expect(formulaireComplet({ ...complet, prompt: ' ' })).toBe(false);
+    expect(formulaireComplet({ ...complet, seed: undefined })).toBe(false);
+    expect(formulaireComplet({ ...complet, mode: 'animer' })).toBe(false);
+  });
+
+  it('attend un nombre de clips permis et un checkpoint validé', () => {
+    for (const nombre of [null, 0, 1.5, 5]) expect(formulaireComplet({ ...complet, nombre })).toBe(false);
+    expect(formulaireComplet({ ...complet, modele: '' })).toBe(false);
   });
 });

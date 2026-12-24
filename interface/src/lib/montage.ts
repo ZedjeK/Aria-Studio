@@ -52,3 +52,25 @@ export function questionJeterVoix(voix: Pick<VoixBibliotheque, 'nom'>): Question
     bouton: 'Jeter',
   };
 }
+
+/** Le formulaire « Tourner un clip » est-il complet ? */
+export function formulaireComplet(f: {
+  prompt: string;
+  seed: number | null | undefined;
+  nombre: number | null;
+  nombreMax: number;
+  modele: string;
+  mode: 'animer' | 'texte';
+  sources: number;
+}): boolean {
+  return (
+    f.prompt.trim() !== '' &&
+    f.seed !== undefined &&
+    f.nombre !== null &&
+    Number.isInteger(f.nombre) &&
+    f.nombre >= 1 &&
+    f.nombre <= f.nombreMax &&
+    f.modele !== '' &&
+    (f.mode === 'texte' || f.sources === 1)
+  );
+}

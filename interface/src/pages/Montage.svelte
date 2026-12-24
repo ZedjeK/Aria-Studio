@@ -47,7 +47,7 @@
     type Sequence,
   } from '../lib/api';
   import { lignesPour, lorasChoisies, type LigneLora } from '../lib/loras';
-  import { dureeLisible, estimationClips, texteEstimation } from '../lib/montage';
+  import { dureeLisible, estimationClips, formulaireComplet, texteEstimation } from '../lib/montage';
   import {
     estActive,
     lireSeed,
@@ -163,9 +163,15 @@
   const peutTourner = $derived(
     !envoi &&
       workflow !== undefined &&
-      prompt.trim() !== '' &&
-      seed !== undefined &&
-      (mode === 'texte' || source.length === 1),
+      formulaireComplet({
+        prompt,
+        seed,
+        nombre,
+        nombreMax: options?.nombreMax ?? 1,
+        modele,
+        mode,
+        sources: source.length,
+      }),
   );
 
   function choisirDepart(d: Depart) {
