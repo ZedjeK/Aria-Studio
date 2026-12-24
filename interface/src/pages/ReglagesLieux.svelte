@@ -20,6 +20,7 @@
   } from '../lib/api';
   import { octetsLisibles } from '../lib/jauge';
   import { ASavoir, Bouton, Dialogue, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -29,6 +30,7 @@
 
   let lieux = $state<EtatLieux | null>(null);
   let cles = $state<EtatCle[]>([]);
+  let lectureEchouee = $state(false);
   let chemin = $state('');
   let saisies = $state<Record<string, string>>({});
   let tests = $state<Record<string, { ok: boolean; message: string }>>({});
@@ -38,10 +40,12 @@
   const ORIGINES = { aria: 'enregistrée', variable: "variable d'environnement" };
 
   async function relire() {
+    lectureEchouee = false;
     try {
       [lieux, cles] = await Promise.all([etatEmplacements(), etatCles()]);
       chemin = lieux.modelesChoisi ?? '';
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -150,36 +154,38 @@
       <p class="attention">Au prochain lancement : <span class="code">{lieux.modelesProchain}</span>.</p>
     {/if}
   </Panneau>
-{/if}
 
-<Panneau titre="🔑 Clés d'accès">
-  {#each cles as c (c.source)}
-    <div class="cle">
-      <div class="ligne">
-        <strong class="nom-cle">{c.nom}</strong>
-        <input
-          type="password"
-          class="saisie"
-          autocomplete="off"
-          placeholder="Colle ta clé"
-          aria-label={`Clé ${c.nom}`}
-          bind:value={saisies[c.source]}
-        />
-        <span class="puce" class:cyan={c.origine !== null}>{c.origine ? ORIGINES[c.origine] : 'aucune'}</span>
-        <Bouton petit desactive={(saisies[c.source] ?? '').trim() === ''} onclick={() => void enregistrer(c.source)}>Enregistrer</Bouton>
-        <Bouton genre="discret" petit desactive={c.origine === null} onclick={() => void tester(c.source)}>Tester</Bouton>
-        {#if c.origine === 'aria'}
-          <Bouton genre="discret" petit onclick={() => (aSupprimer = c)}>Supprimer</Bouton>
+  <Panneau titre="🔑 Clés d'accès">
+    {#each cles as c (c.source)}
+      <div class="cle">
+        <div class="ligne">
+          <strong class="nom-cle">{c.nom}</strong>
+          <input
+            type="password"
+            class="saisie"
+            autocomplete="off"
+            placeholder="Colle ta clé"
+            aria-label={`Clé ${c.nom}`}
+            bind:value={saisies[c.source]}
+          />
+          <span class="puce" class:cyan={c.origine !== null}>{c.origine ? ORIGINES[c.origine] : 'aucune'}</span>
+          <Bouton petit desactive={(saisies[c.source] ?? '').trim() === ''} onclick={() => void enregistrer(c.source)}>Enregistrer</Bouton>
+          <Bouton genre="discret" petit desactive={c.origine === null} onclick={() => void tester(c.source)}>Tester</Bouton>
+          {#if c.origine === 'aria'}
+            <Bouton genre="discret" petit onclick={() => (aSupprimer = c)}>Supprimer</Bouton>
+          {/if}
+        </div>
+        <p class="discret">{c.aide}. Repli : la variable d'environnement {c.variable}.</p>
+        {#if tests[c.source]}
+          <p class:bon={tests[c.source]?.ok} class:ko={!tests[c.source]?.ok}>{tests[c.source]?.message}</p>
         {/if}
       </div>
-      <p class="discret">{c.aide}. Repli : la variable d'environnement {c.variable}.</p>
-      {#if tests[c.source]}
-        <p class:bon={tests[c.source]?.ok} class:ko={!tests[c.source]?.ok}>{tests[c.source]?.message}</p>
-      {/if}
-    </div>
-  {/each}
-  <p class="discret">Les clés sont chiffrées par Windows pour ton compte, dans le dossier de données : elles ne sont jamais renvoyées à l'interface.</p>
-</Panneau>
+    {/each}
+    <p class="discret">Les clés sont chiffrées par Windows pour ton compte, dans le dossier de données : elles ne sont jamais renvoyées à l'interface.</p>
+  </Panneau>
+{:else}
+  <ReglagesLecture echec={lectureEchouee} {relire} />
+{/if}
 
 {#if aSupprimer}
   <Dialogue titre={`Supprimer la clé ${aSupprimer.nom} ?`} fermer={() => (aSupprimer = null)}>
