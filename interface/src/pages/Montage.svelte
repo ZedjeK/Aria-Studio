@@ -5,7 +5,11 @@
   enchaînés et assemblés en un film) et la bibliothèque des voix de référence.
 -->
 <script module lang="ts">
+  import { boite } from '../lib/livraisons';
   import { memoire } from '../lib/saisies';
+
+  /** La page est détruite quand on la quitte : le prompt de clip qu'écrit le LLM attend ici la suivante. */
+  const redaction = boite<true, import('../lib/api').PromptEcrit>();
 
   /** Ce que le Montage retrouve quand on y revient. */
   interface Saisies {
@@ -43,6 +47,7 @@
     type Creation,
     type EstimationTournage,
     type OptionsMontage,
+    type PromptEcrit,
     type EnvoiClip,
     type Sequence,
   } from '../lib/api';
@@ -104,7 +109,7 @@
   let choixRush = $state(false);
   /** « Écrire avec le LLM » : le prompt d'avant, que « Retrouver mon texte » remet ; le LLM écrit en ce moment. */
   let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
-  let ecriture = $state(false);
+  let ecriture = $state(redaction.enCours() !== null);
   let options = $state<OptionsMontage | null>(null);
   /** Pourquoi les options n'ont pas pu être lues : sans elles, la page le dit au lieu d'attendre sans fin. */
   let echecLecture = $state('');
@@ -305,6 +310,7 @@
   async function ecrire() {
     if (!workflow || !proposes || ecriture || prompt.trim() === '') return;
     ecriture = true;
+    const livrer = redaction.commencer(true);
     try {
       const ecrit = await ecrirePromptScenario({
         atelier: 'clip',
@@ -316,15 +322,20 @@
         role: mode === 'animer' ? 'animer' : null,
         duree,
       });
-      texteOrigine = prompt;
-      prompt = ecrit.prompt;
-      const coupes = ecrit.alertes.length > 0 ? ` · ⚠ ${ecrit.alertes.join(' ')}` : '';
-      signaler(`Prompt écrit par ${ecrit.llm} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il sera tourné tel quel.${coupes}`, ecrit.alertes.length > 0);
+      livrer(ecrit);
     } catch (e) {
       signaler(estAnnulation(e) ? 'Écriture annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = false;
+      redaction.finir();
     }
+  }
+
+  /** Le prompt que le LLM vient d'écrire prend la place du texte, ici ou à la page rouverte. */
+  function poserPromptEcrit(ecrit: PromptEcrit) {
+    texteOrigine = prompt;
+    prompt = ecrit.prompt;
+    const coupes = ecrit.alertes.length > 0 ? ` · ⚠ ${ecrit.alertes.join(' ')}` : '';
+    signaler(`Prompt écrit par ${ecrit.llm} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il sera tourné tel quel.${coupes}`, ecrit.alertes.length > 0);
   }
 
   /** ↩ Retrouver mon texte : le prompt d'avant l'écriture revient. */
@@ -363,6 +374,7 @@
   });
 
   onMount(() => {
+    const arreterReception = redaction.recevoir(poserPromptEcrit, () => (ecriture = false));
     if (recu) {
       sequenceAOuvrir = recu;
       onglet = 'sequences';
@@ -376,6 +388,8 @@
         recuClipLu();
         onglet = 'tourner';
         choisirMode(envoi.mode);
+        // Une écriture encore en cours portait sur l'ancien prompt.
+        redaction.oublier();
         texteOrigine = null;
         prompt = envoi.prompt;
         source = envoi.source ? [envoi.source] : [];
@@ -384,7 +398,11 @@
       }
     })();
     void relireCommandes();
-    return repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
+    const arreterRelecture = repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
+    return () => {
+      arreterReception();
+      arreterRelecture();
+    };
   });
 </script>
 

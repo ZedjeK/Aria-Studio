@@ -4,7 +4,11 @@
   retenir les meilleures (nouveauté de la v3). Le bouton orange (Créer) agit sur le panneau accentué.
 -->
 <script module lang="ts">
+  import { boite } from '../lib/livraisons';
   import { memoire } from '../lib/saisies';
+
+  /** La page est détruite quand on la quitte : le prompt qu'écrit le LLM attend ici la suivante. */
+  const redaction = boite<true, { ecrit: import('../lib/api').PromptEcrit; nom: string }>();
 
   /** Ce que le Plateau retrouve quand on y revient. */
   interface Saisies {
@@ -51,6 +55,7 @@
     type EnvoiPlateau,
     type ModeReference,
     type OptionsPlateau,
+    type PromptEcrit,
   } from '../lib/api';
   import {
     estActive,
@@ -126,7 +131,7 @@
   let choixRush = $state(false);
   /** « Écrire avec le LLM » : l'idée d'avant, que « Retrouver mon texte » remet ; le LLM écrit en ce moment. */
   let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
-  let ecriture = $state(false);
+  let ecriture = $state(redaction.enCours() !== null);
   let liberte = $state(gardees ? gardees.liberte : LIBERTE.defaut);
   let optionsInspirer = $state<OptionsPlateau | null>(null);
   let stepsSaisis = $state<Record<string, number>>(gardees ? gardees.stepsSaisis : {});
@@ -198,6 +203,8 @@
         envoiTraite = recu;
         // Un rush pris comme référence n'apporte pas de prompt : l'idée reste à écrire, et le LLM la réécrira.
         if (recu.prompt !== '') {
+          // Une écriture encore en cours portait sur l'ancien prompt.
+          redaction.oublier();
           prompt = recu.prompt;
           reecrire = false;
           texteOrigine = null;
@@ -241,6 +248,8 @@
   async function ecrire() {
     if (!workflow || ecriture || prompt.trim() === '') return;
     ecriture = true;
+    const livrer = redaction.commencer(true);
+    const { nom } = workflow;
     try {
       const ecrit = await ecrirePromptScenario({
         atelier: 'image',
@@ -251,15 +260,20 @@
         images: modeReference ? references : [],
         role: modeReference,
       });
-      texteOrigine = prompt;
-      prompt = ecrit.prompt;
-      reecrire = false;
-      signaler(`Prompt écrit par ${ecrit.llm} pour ${workflow.nom} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il partira tel quel.`);
+      livrer({ ecrit, nom });
     } catch (e) {
       signaler(estAnnulation(e) ? 'Écriture annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = false;
+      redaction.finir();
     }
+  }
+
+  /** Le prompt que le LLM vient d'écrire prend la place de l'idée, ici ou à la page rouverte. */
+  function poserPromptEcrit({ ecrit, nom }: { ecrit: PromptEcrit; nom: string }) {
+    texteOrigine = prompt;
+    prompt = ecrit.prompt;
+    reecrire = false;
+    signaler(`Prompt écrit par ${ecrit.llm} pour ${nom} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il partira tel quel.`);
   }
 
   /** ↩ Retrouver mon texte : l'idée d'avant l'écriture revient, et le LLM la réécrira à la création. */
@@ -390,6 +404,7 @@
   });
 
   onMount(() => {
+    const arreterReception = redaction.recevoir(poserPromptEcrit, () => (ecriture = false));
     void relireOptions();
     void relireCommandes();
     void relireVision();
@@ -398,6 +413,7 @@
     const auRetour = () => void relireOptions();
     window.addEventListener('focus', auRetour);
     return () => {
+      arreterReception();
       arreterRelecture();
       window.removeEventListener('focus', auRetour);
     };
