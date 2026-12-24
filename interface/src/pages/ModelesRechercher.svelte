@@ -23,7 +23,17 @@
     type TypeRecherche,
   } from '../lib/api';
   import { octetsLisibles } from '../lib/jauge';
-  import { TYPES, compte, conseil, dossierDeFamille, libelleSource, libelleVram, sources, tris } from '../lib/rechercher';
+  import {
+    TYPES,
+    compte,
+    conseil,
+    dossierDeFamille,
+    fichePreparee,
+    libelleSource,
+    libelleVram,
+    sources,
+    tris,
+  } from '../lib/rechercher';
   import { Bouton, Panneau } from 'aria-interface';
   import VignetteModele from '../lib/composants/VignetteModele.svelte';
 
@@ -72,7 +82,9 @@
   /** Le dossier choisi pour un fichier sans dossier deviné, par lien. */
   let choix = $state<Record<string, string>>({});
   let lien = $state('');
-  let proposition = $state<PropositionLien | null>(null);
+  /** Ce que « Préparer » a lu, avec son lien. */
+  let preparee = $state<(PropositionLien & { lien: string }) | null>(null);
+  const proposition = $derived(fichePreparee(preparee, lien));
 
   const aide = $derived(TYPES.find((t) => t.id === type)?.aide ?? '');
   const dossiersFamilles = $derived(
@@ -158,9 +170,10 @@
   async function lireLien() {
     if (occupe || lien.trim() === '') return;
     occupe = true;
-    proposition = null;
+    preparee = null;
+    const demande = lien.trim();
     try {
-      proposition = await preparerLien(lien.trim());
+      preparee = { ...(await preparerLien(demande)), lien: demande };
     } catch (e) {
       signaler(messageErreur(e), true);
     } finally {
@@ -403,7 +416,8 @@
         {#if proposition.dossier}
           <span class="discret">Dossier : <span class="code">{proposition.dossier}</span></span>
         {:else}
-          <select bind:value={choix[lien.trim()]} aria-label="Dossier de destination">
+          {@const adresse = proposition.lien}
+          <select bind:value={choix[adresse]} aria-label="Dossier de destination">
             <option value="">Choisis le dossier…</option>
             {#each dossiersFamilles as d (d)}
               <option value={d}>{d}</option>
@@ -414,7 +428,9 @@
           genre="secondaire"
           petit
           desactive={occupe}
-          onclick={() => void telecharger(lien.trim(), dossierDe(lien.trim(), proposition?.dossier ?? null), f.nom)}
+          onclick={() => {
+            if (proposition) void telecharger(proposition.lien, dossierDe(proposition.lien, proposition.dossier), f.nom);
+          }}
         >
           Télécharger
         </Bouton>

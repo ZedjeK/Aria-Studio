@@ -59,6 +59,14 @@ export function libelleVram(vram: FichierTrouve['vram']): string {
   return vram ? VERDICTS[vram] : '';
 }
 
+/**
+ * La fiche lue par « Préparer », tant que le champ porte encore le lien dont elle vient : un lien changé depuis ne doit
+ * pas se télécharger sous la fiche d'un autre.
+ */
+export function fichePreparee<T extends { lien: string }>(prepare: T | null, saisie: string): T | null {
+  return prepare && prepare.lien === saisie.trim() ? prepare : null;
+}
+
 /** Un compte court : 950, 12,3 k, 1,2 M. */
 export function compte(n: number): string {
   const virgule = (x: number) => x.toFixed(1).replace('.', ',').replace(',0', '');
