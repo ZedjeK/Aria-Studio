@@ -231,19 +231,19 @@
   function effacerMasque() {
     const ctx = canevas?.getContext('2d');
     if (ctx && canevas) ctx.clearRect(0, 0, canevas.width, canevas.height);
+    masque.garder(null);
     peint = false;
   }
 
-  /** Le masque suit le canevas : reposé quand il apparaît, gardé quand la page le détruit. */
+  /** Le masque suit le canevas, que « Agrandir » et un changement de page détruisent : gardé, puis reposé sur la même
+   * image ; « peint » ne dit vrai que s'il y est. */
   function suivreMasque(noeud: HTMLCanvasElement) {
     return untrack(() => {
       const garde = masque.lire();
-      if (garde && garde.source === source?.id) {
-        noeud.getContext('2d')?.putImageData(garde.points, 0, 0);
-        peint = true;
-      }
-      const image = source?.id;
+      peint = garde !== null && garde.source === source?.id;
+      if (peint && garde) noeud.getContext('2d')?.putImageData(garde.points, 0, 0);
       return () => {
+        const image = untrack(() => source?.id);
         const points = peint ? noeud.getContext('2d')?.getImageData(0, 0, noeud.width, noeud.height) : undefined;
         masque.garder(points && image ? { source: image, points } : null);
       };
