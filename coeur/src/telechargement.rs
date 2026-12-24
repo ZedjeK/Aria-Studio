@@ -354,7 +354,16 @@ impl Telechargeur {
         let deja = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
         // Place inconnue (lecture refusée, lecteur réseau) : pas un disque plein. Le téléchargement le dira.
         let libre = (self.contexte.espace_libre)(&premier_existant(&self.contexte.modeles));
-        if libre.is_some_and(|l| l.saturating_sub(fiche.taille.saturating_sub(deja)) < MARGE_DISQUE) {
+        // Ce que la file doit encore écrire prend aussi sa place.
+        let attendus: u64 = self
+            .partage
+            .taches()
+            .iter()
+            .filter(|t| actifs.contains(&t.etat.as_str()))
+            .map(|t| t.taille.saturating_sub(t.recu))
+            .sum();
+        let a_ecrire = attendus.saturating_add(fiche.taille.saturating_sub(deja));
+        if libre.is_some_and(|l| l.saturating_sub(a_ecrire) < MARGE_DISQUE) {
             return Err("Espace disque insuffisant".to_owned());
         }
         let tache = Tache {
@@ -861,6 +870,24 @@ mod tests {
         let tache = t.ajouter(fiche("long.gguf", &octets), "llm").unwrap();
         let fin = attendre(&t, &tache.id);
         assert_eq!(fin.etat, "termine", "{:?}", fin.erreur);
+    }
+
+    #[test]
+    fn la_place_des_fichiers_deja_en_file_est_comptee() {
+        let temp = tempfile::tempdir().unwrap();
+        let rendez_vous = Arc::new(std::sync::Barrier::new(2));
+        let reseau = Retenu {
+            faux: Faux::default(),
+            a_la_fin: false,
+            rendez_vous: Arc::clone(&rendez_vous),
+        };
+        // De la place pour un fichier de 1 000 octets, pas pour deux.
+        let t = Telechargeur::demarrer(contexte(&temp, MARGE_DISQUE + 1500), reseau);
+        t.ajouter(fiche("un.gguf", &[1; 1000]), "llm").unwrap();
+        rendez_vous.wait();
+        let refus = t.ajouter(fiche("deux.gguf", &[2; 1000]), "llm").unwrap_err();
+        assert_eq!(refus, "Espace disque insuffisant");
+        rendez_vous.wait();
     }
 
     #[test]
