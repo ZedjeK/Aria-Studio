@@ -15,7 +15,7 @@ use studio_coeur::expliquer::{self, DemandeExplication, Explication, Situation};
 use studio_coeur::listes::{self, Assemblage, DemandeAssemblage, Structure, Sujet};
 use studio_coeur::llama::{self, Lancement};
 use studio_coeur::moteurs::Statut;
-use studio_coeur::orchestrateur::Actif;
+use studio_coeur::orchestrateur::{Actif, Orchestrateur};
 use studio_coeur::personnages::{self, Personnage};
 use studio_coeur::plateau::{EcritureAnnulable, Generateur, Plateau};
 use studio_coeur::scenario::{self, DemandeEcriture, Ecrit};
@@ -101,10 +101,18 @@ impl Generateur for Ecriture {
 }
 
 pub(crate) fn ecriture(moteurs: &Moteurs) -> Ecriture {
+    ecriture_de(
+        Arc::clone(&moteurs.orchestrateur),
+        Arc::clone(&moteurs.ecriture_annulee),
+    )
+}
+
+/// [`ecriture`] pour qui n'a pas les [`Moteurs`] sous la main (le serveur MCP).
+pub(crate) fn ecriture_de(orchestrateur: Arc<Mutex<Orchestrateur>>, annule: Arc<AtomicBool>) -> Ecriture {
     Ecriture {
         ecriture: EcritureAnnulable {
-            orchestrateur: Arc::clone(&moteurs.orchestrateur),
-            annule: Arc::clone(&moteurs.ecriture_annulee),
+            orchestrateur,
+            annule,
         },
         depart: partir(&SUITE),
     }
