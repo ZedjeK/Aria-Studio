@@ -7,8 +7,8 @@
 //! ComfyUI, image enregistrée dans `data\creations\` avec la fiche de la v2. Le filtre AS-18 relit l'idée et le
 //! prompt au moment de générer, et `Workflow::preparer` relit encore le prompt.
 //!
-//! ✕ Annuler : une commande en attente ne part pas ; celle en cours s'arrête (ComfyUI interrompt la sienne ; une
-//! réécriture en cours va jusqu'au bout, puis rien ne part vers ComfyUI). Les images déjà enregistrées restent.
+//! ✕ Annuler : une commande en attente ne part pas ; celle en cours s'arrête (l'attente de la carte, la réécriture et
+//! la génération de ComfyUI). Les images déjà enregistrées restent.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -388,7 +388,8 @@ impl Generateur for Arc<Mutex<Orchestrateur>> {
         let mut orchestrateur = self
             .lock()
             .map_err(|_| "orchestrateur des moteurs indisponible".to_owned())?;
-        orchestrateur.llm(lancement)?.generer(demande)
+        let annule = garde::annulation();
+        orchestrateur.llm(lancement)?.generer_annulable(demande, &annule)
     }
 
     fn televerser(&mut self, nom: &str, octets: &[u8]) -> Result<String, String> {

@@ -176,6 +176,15 @@ impl Drop for ServeurLlama {
 }
 
 #[cfg(test)]
+impl ServeurLlama {
+    /// Pour les tests : tenu pour lancé avec ces réglages, `processus` faisant office de llama-server.
+    pub(crate) fn tenu_pour_lance(&mut self, lancement: Lancement, processus: std::process::Child) {
+        self.processus = Some(processus);
+        self.actif = Some(lancement);
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::{BufRead, Read, Write};

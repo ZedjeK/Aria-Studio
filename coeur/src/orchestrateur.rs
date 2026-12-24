@@ -322,4 +322,87 @@ mod tests {
             .expect("✕ Annuler n'arrête pas l'attente de la carte");
         assert_eq!(resultat.unwrap_err(), crate::comfy_serveur::ANNULEE);
     }
+
+    /// Un faux llama-server qui écrit sans finir, un mot toutes les 100 ms pendant 20 s.
+    fn faux_llama_bavard() -> u16 {
+        use std::io::{BufRead, Read, Write};
+
+        let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut flux, _) = ecoute.accept().unwrap();
+            let mut lecteur = std::io::BufReader::new(flux.try_clone().unwrap());
+            let mut longueur = 0;
+            loop {
+                let mut ligne = String::new();
+                lecteur.read_line(&mut ligne).unwrap();
+                if let Some(v) = ligne.to_lowercase().strip_prefix("content-length:") {
+                    longueur = v.trim().parse().unwrap();
+                }
+                if ligne == "\r\n" || ligne.is_empty() {
+                    break;
+                }
+            }
+            lecteur.read_exact(&mut vec![0u8; longueur]).unwrap();
+            let entete = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n";
+            let mot = "data: {\"choices\": [{\"delta\": {\"content\": \"mot \"}}]}\n\n";
+            let mut a_ecrire = entete;
+            for _ in 0..200 {
+                if flux.write_all(a_ecrire.as_bytes()).is_err() {
+                    return;
+                }
+                a_ecrire = mot;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        });
+        port
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn annuler_arrete_une_reecriture_en_cours() {
+        use crate::plateau::Generateur;
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let temp = tempfile::tempdir().unwrap();
+        let port = faux_llama_bavard();
+        let lancement = Lancement {
+            serveur: temp.path().join("llama-server.exe"),
+            modele: temp.path().join("m.gguf"),
+            port,
+            contexte: 4096,
+            reflexion: false,
+            vision: None,
+        };
+        let systeme = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        let (_, journal) = crate::local::journal(temp.path(), "essai").unwrap();
+        let processus = crate::local::lancer(
+            &systeme.join("System32").join("PING.EXE"),
+            &["-n", "60", "127.0.0.1"].map(std::ffi::OsString::from),
+            None,
+            &journal,
+            &[],
+        )
+        .unwrap();
+        let mut o = orchestrateur(temp.path());
+        o.llama = ServeurLlama::new(port, temp.path().to_path_buf());
+        o.llama.tenu_pour_lance(lancement.clone(), processus);
+        o.actif = Some(Actif::Llama);
+        let mut generateur = Arc::new(Mutex::new(o));
+        let annule = Arc::new(AtomicBool::new(false));
+        let suivi = Arc::clone(&annule);
+        let (envoi, reception) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _suivie = crate::garde::suivre_annulation(suivi);
+            let resultat = generateur.ecrire(lancement, &crate::llama::Demande::default());
+            let _ = envoi.send(resultat.map(|_| ()));
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        annule.store(true, Ordering::Relaxed);
+        let resultat = reception
+            .recv_timeout(Duration::from_secs(10))
+            .expect("✕ Annuler n'arrête pas la réécriture");
+        assert_eq!(resultat.unwrap_err(), crate::comfy_serveur::ANNULEE);
+    }
 }
