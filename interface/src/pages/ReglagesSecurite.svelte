@@ -16,6 +16,7 @@
     type EssaiSecurite,
     type EtatSecurite,
   } from '../lib/api';
+  import { encoreValable } from '../lib/reglages';
   import { ASavoir, Bouton, Dialogue, Panneau } from 'aria-interface';
 
   interface Props {
@@ -26,7 +27,10 @@
 
   let etat = $state<EtatSecurite | null>(null);
   let phrase = $state('');
-  let essai = $state<EssaiSecurite | null>(null);
+  /** Le dernier essai, avec la phrase et les listes qu'il a jugées : l'une ou l'autre changée, son verdict s'efface. */
+  let dernierEssai = $state<{ pour: string; resultat: EssaiSecurite } | null>(null);
+  const aJuger = $derived(JSON.stringify([phrase, etat?.listes]));
+  const essai = $derived(encoreValable(dernierEssai, aJuger));
   let saisies = $state<Record<string, string>>({});
   /** La liste à laquelle le terme tapé s'ajoute (une seule ligne d'ajout pour les trois listes). */
   let listeChoisie = $state('');
@@ -44,8 +48,9 @@
   }
 
   async function essayer() {
+    const pour = aJuger;
     try {
-      essai = await essayerSecurite(phrase);
+      dernierEssai = { pour, resultat: await essayerSecurite(phrase) };
     } catch (e) {
       signaler(messageErreur(e), true);
     }

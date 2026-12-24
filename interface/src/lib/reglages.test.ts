@@ -10,6 +10,7 @@ import {
   texteChangements,
   valeurAffichee,
   changerCible,
+  encoreValable,
 } from './reglages';
 
 function param(changes: Partial<ParamReglage>): ParamReglage {
@@ -125,5 +126,14 @@ describe('changerCible', () => {
     expect(versB.repris).toBe(vide);
     const retour = changerCible(versB.brouillons, 'b', { saisies: {} }, 'a', vide);
     expect(retour.repris).toEqual(saisiA);
+  });
+});
+
+describe('encoreValable', () => {
+  it('ne montre le verdict d’un essai que pour ce qu’il a essayé', () => {
+    const essai = { pour: 'phrase et listes', resultat: 'Elle passe.' };
+    expect(encoreValable(essai, 'phrase et listes')).toBe('Elle passe.');
+    expect(encoreValable(essai, 'phrase changée')).toBeNull();
+    expect(encoreValable(null, 'phrase et listes')).toBeNull();
   });
 });

@@ -36,6 +36,11 @@ export function changerCible<B>(
   return { brouillons: gardes, repris: gardes[choisie] ?? neuf };
 }
 
+/** Le résultat d'un essai, tant que ce qu'il a essayé n'a pas changé ; après, il ne dit plus rien de vrai. */
+export function encoreValable<R>(essai: { pour: string; resultat: R } | null, pour: string): R | null {
+  return essai && essai.pour === pour ? essai.resultat : null;
+}
+
 /** La valeur à montrer dans un champ : la saisie en cours, ou celle d'origine si on y revient, ou celle en vigueur. */
 export function valeurAffichee(p: ParamReglage, saisies: Saisies): number | boolean | string {
   if (!(p.cle in saisies)) return p.valeur;

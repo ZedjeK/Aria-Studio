@@ -77,6 +77,8 @@
     try {
       cles = await enregistrerCle(source, saisies[source] ?? '');
       saisies[source] = '';
+      // Le résultat affiché jugeait l'ancienne clé.
+      delete tests[source];
       signaler('Clé enregistrée, chiffrée dans le dossier de données.');
     } catch (e) {
       signaler(messageErreur(e), true);
