@@ -601,7 +601,8 @@
 
   onMount(() => {
     relireBrouillon();
-    if (recuSequence) atelier = 'sequence';
+    // Comme un clic sur l'onglet Séquence : l'atelier quitté garde son idée et son prompt final.
+    if (recuSequence) poserAteliers(passerAtelier(etatAteliers(), 'sequence'));
     const arreterReception = llmScenario.recevoir(recevoirDuLlm, () => (ecriture = null));
     void (async () => {
       try {

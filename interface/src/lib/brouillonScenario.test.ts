@@ -26,4 +26,10 @@ describe('Brouillon du Scénario', () => {
     expect(passerAtelier(apres, 'image').courant).toEqual({ idee: 'un renard', final: 'A red fox', finalRetouche: true });
     expect(poserFinal(ateliers, 'image', 'A fox').courant.final).toBe('A fox');
   });
+
+  it('garde l’idée d’image quand on passe à la Séquence et qu’on revient', () => {
+    const sequence = passerAtelier(ateliers, 'sequence');
+    expect(passerAtelier(sequence, 'image').courant).toEqual(ateliers.courant);
+    expect(passerAtelier(ateliers, 'image')).toBe(ateliers);
+  });
 });
