@@ -375,6 +375,15 @@
   });
 </script>
 
+{#snippet sansModele(incomplets: string[])}
+  <Panneau titre="Aucun modèle vidéo prêt">
+    <p>Télécharge MiniMax H3 dans Modèles, et valide les steps de son checkpoint dans Ma collection.</p>
+    {#if incomplets.length > 0}
+      <p class="discret">Incomplets : {incomplets.join(', ')}</p>
+    {/if}
+  </Panneau>
+{/snippet}
+
 <h1>Montage</h1>
 <p class="sous-titre">Tourne des clips avec le son, assemble des séquences, garde tes voix.</p>
 <SousOnglets onglets={ONGLETS} bind:actif={onglet} />
@@ -401,12 +410,7 @@
 
 {#if onglet === 'tourner'}
   {#if options && !workflow}
-    <Panneau titre="Aucun modèle vidéo prêt">
-      <p>Télécharge MiniMax H3 dans Modèles, et valide les steps de son checkpoint dans Ma collection.</p>
-      {#if proposes && proposes.incomplets.length > 0}
-        <p class="discret">Incomplets : {proposes.incomplets.join(', ')}</p>
-      {/if}
-    </Panneau>
+    {@render sansModele(proposes?.incomplets ?? [])}
   {:else if options && workflow}
     <div bind:this={formulaire}></div>
     <div class="deux-groupes" role="radiogroup" aria-label="Départ du clip">
@@ -560,6 +564,8 @@
       bind:ouvrir={sequenceAOuvrir}
       {retravailler}
     />
+  {:else if options}
+    {@render sansModele(options.animer.incomplets)}
   {/if}
 </div>
 
