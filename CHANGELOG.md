@@ -6,6 +6,8 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+## 3.0.3
+
 ### Modifié
 
 - Supprimer ou écraser un personnage, jeter une voix ou un essai, supprimer un dossier de Rushes ou de Bobines et « Tout

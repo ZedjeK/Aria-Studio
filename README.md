@@ -210,8 +210,8 @@ l'exe à l'ouverture de ta session, sans ouvrir la fenêtre (`--silencieux`) : s
 « Aria Studio » sous la clé `Run` de ton compte Windows, que décocher retire.
 
 **Notifications** : quand une image, une retouche, un clip, une séquence ou un casting se termine, Windows te le dit si
-la fenêtre d'Aria n'est pas devant toi (Paramètres → Notifications). Pour que la notification porte le nom d'Aria Studio,
-Aria s'inscrit auprès de Windows à la première (clé `HKCU\Software\Classes\AppUserModelId\Aria.Studio`), et
+la fenêtre d'Aria n'est pas devant toi (Paramètres → Notifications). Pour que la notification porte le nom d'Aria
+Studio, Aria s'inscrit auprès de Windows à la première (clé `HKCU\Software\Classes\AppUserModelId\Aria.Studio`), et
 « Désinstaller » retire cette inscription.
 
 ### Piloter Aria depuis Claude (MCP)
@@ -249,7 +249,8 @@ pas été vérifié.
 
 Paramètres → Installation → « Désinstaller ». Aria retire le démarrage avec Windows et le raccourci du Bureau
 (chacun seulement s'il lance ou pointe vers cette appli) et son inscription aux notifications de Windows, puis
-`%USERPROFILE%\.Aria-Studio\programme` dès qu'elle est fermée (« Fermer l'appli » : une copie de l'exe attend sa fermeture et vide le dossier). Le dialogue dit chaque étape.
+`%USERPROFILE%\.Aria-Studio\programme` dès qu'elle est fermée (« Fermer l'appli » : une copie de l'exe attend sa
+fermeture et vide le dossier). Le dialogue dit chaque étape.
 Tes données restent dans `%USERPROFILE%\.Aria-Studio`, ainsi que ta version 2 si elle était gardée
 (`programme.precedent`). Pour effacer tes données, coche « Supprimer aussi mes données » : le dossier part une fois Aria
 fermée, moteurs compris s'ils y sont (le dialogue le dit), sans retour possible. Tes modèles restent toujours, dans ce
@@ -319,14 +320,14 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
   fiches des images (idée, prompt, modèle, seed) passent par Claude, donc par le compte Claude que tu utilises. Les
   images elles-mêmes restent sur ton PC : Claude ne reçoit que leur chemin, mais il peut ouvrir un fichier si ses
   propres outils le lui permettent.
-- **Le filtre qui protège les mineurs ne lit entièrement que le français et l'anglais.** À partir de la version qui
-  suivra la 3.0.2, il a une courte liste de termes pour le chinois, le japonais, le coréen et le russe.
+- **Le filtre qui protège les mineurs ne lit entièrement que le français et l'anglais.** Pour le chinois, le japonais,
+  le coréen et le russe, il n'a qu'une courte liste de termes.
 - **Les copies de réglages faites par Studio ne se restaurent pas d'un clic.** La page Journal les liste, « à restaurer
   à la main » : il faut copier le fichier soi-même. Son bouton « Restaurer » n'apparaît que pour les copies du socle
   commun des applis Aria (par exemple celle d'un `reglages.json` illisible, faite avant de le remplacer).
-- **L'attente de la carte graphique ne se voit pas.** Un moteur attend que les autres applis rendent la carte, sans le
-  dire à l'écran et sans bouton pour forcer. À partir de la version qui suivra la 3.0.2, l'attente dure au plus deux
-  minutes et finit sur un message qui dit quoi fermer ; « ✕ Annuler » arrête une création ou une écriture qui attend.
+- **L'attente de la carte graphique ne se voit pas.** Un moteur attend jusqu'à deux minutes que les autres applis
+  rendent la carte, sans le dire à l'écran et sans bouton pour forcer. « ✕ Annuler » arrête une création ou une
+  écriture qui attend ; sinon l'attente finit sur un message qui dit quoi fermer.
 - **On ne peut pas glisser un fichier image dans la fenêtre.** La Retouche prend ses images dans les Rushes ou par
   import.
 - **La corbeille garde la place.** Un modèle, une séquence ou un rush supprimé part à la corbeille d'Aria et se
