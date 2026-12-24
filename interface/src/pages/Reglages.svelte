@@ -71,7 +71,6 @@
   let vram = $state<Vram | null>(null);
   /** Ce qu'on demande de confirmer : installer, réinstaller ou revenir, pour un moteur. */
   let demande = $state<{ action: 'installer' | 'reinstaller' | 'revenir'; moteur: EtatMoteur } | null>(null);
-  let minuteur: ReturnType<typeof setTimeout> | undefined;
   /** « J'ai déjà ComfyUI » : le lancement d'essai en cours. */
   let verification = $state(false);
 
@@ -88,7 +87,6 @@
   }
 
   async function relire() {
-    clearTimeout(minuteur);
     try {
       etat = await lireMoteurs();
       lectureEchouee = false;
@@ -97,8 +95,6 @@
       signaler(messageErreur(e), true);
     }
     await relireVram();
-    // Pendant une installation, l'avancement se relit chaque seconde.
-    if (etat?.tache && !etat.tache.fini) minuteur = setTimeout(() => void relire(), 1000);
   }
 
   async function confirmer() {
@@ -162,9 +158,11 @@
 
   onMount(() => {
     void relire();
+    // Pendant une installation, l'avancement se relit chaque seconde ; la page quittée, plus rien ne tourne.
+    const arreterSuivi = repeterVisible(() => (enCours ? relire() : undefined), 1000);
     const arreterVram = repeterVisible(() => (onglet === 'moteurs' ? relireVram() : undefined), 5000);
     return () => {
-      clearTimeout(minuteur);
+      arreterSuivi();
       arreterVram();
     };
   });
