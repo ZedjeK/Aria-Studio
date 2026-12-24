@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EstimationTournage, QualiteVideo } from './api';
-import { dureeLisible, estimationClips, texteEstimation } from './montage';
+import { dureeLisible, estimationClips, questionJeterVoix, texteEstimation } from './montage';
 
 const compromis: QualiteVideo = {
   cle: 'compromis',
@@ -44,5 +44,12 @@ describe('Montage', () => {
     expect(dureeLisible(45)).toBe('45 s');
     expect(dureeLisible(954)).toBe('16 min');
     expect(dureeLisible(3900)).toBe('1 h 05');
+  });
+});
+
+describe('Voix', () => {
+  it('demande avant de jeter une voix gardée ou un essai', () => {
+    expect(questionJeterVoix({ nom: 'Maya' })?.texte).toContain('« Maya »');
+    expect(questionJeterVoix({ nom: null })?.texte).toContain('cet essai');
   });
 });

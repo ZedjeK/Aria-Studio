@@ -15,8 +15,9 @@
     type OptionsVoix,
     type VoixBibliotheque,
   } from '../lib/api';
+  import { questionJeterVoix } from '../lib/montage';
   import { lireSeed } from '../lib/plateau';
-  import { Bouton, Panneau } from 'aria-interface';
+  import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
 
@@ -39,6 +40,9 @@
   let noms = $state<Record<string, string>>({});
   let nomImport = $state('');
   let ecoutee = $state<string | null>(null);
+  /** La voix qu'on demande à jeter, en attente de confirmation. */
+  let aJeter = $state<VoixBibliotheque | null>(null);
+  const question = $derived(aJeter ? questionJeterVoix(aJeter) : null);
 
   const seed = $derived(lireSeed(seedTexte));
   /** Le dernier essai pas encore gardé : il se garde dans le panneau de l'essai, sous un nom. */
@@ -83,6 +87,12 @@
     } catch (e) {
       signaler(messageErreur(e), true);
     }
+  }
+
+  function confirmerJet() {
+    const v = aJeter;
+    aJeter = null;
+    if (v) void supprimer(v);
   }
 
   function importer(e: Event) {
@@ -161,7 +171,7 @@
           <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Voix de Maya, version calme" bind:value={noms[brouillon.id]} />
         </label>
         <Bouton genre="principal" onclick={() => void garder(brouillon)}>✓ Garder</Bouton>
-        <Bouton genre="discret" petit onclick={() => void supprimer(brouillon)}>✕ Jeter</Bouton>
+        <Bouton genre="discret" petit onclick={() => (aJeter = brouillon)}>✕ Jeter</Bouton>
       </div>
     </div>
   {/if}
@@ -190,7 +200,7 @@
             <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Nom" bind:value={noms[v.id]} />
             <Bouton petit onclick={() => void garder(v)}>Garder</Bouton>
           {/if}
-          <Bouton genre="discret" petit onclick={() => void supprimer(v)}>✕ Corbeille</Bouton>
+          <Bouton genre="discret" petit onclick={() => (aJeter = v)}>✕ Corbeille</Bouton>
         </div>
       </li>
     {:else}
@@ -206,6 +216,16 @@
     <span class="discret">{options?.formats.join(', ') ?? 'wav, mp3, flac, ogg'}, {options?.dureeMin ?? 3} s au moins</span>
   </div>
 </Panneau>
+
+{#if question}
+  <Dialogue titre={question.titre} fermer={() => (aJeter = null)}>
+    <p>{question.texte}</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (aJeter = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={confirmerJet}>{question?.bouton}</Bouton>
+    {/snippet}
+  </Dialogue>
+{/if}
 
 <style>
   .grille {
