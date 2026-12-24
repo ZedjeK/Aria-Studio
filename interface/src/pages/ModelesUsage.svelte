@@ -15,10 +15,12 @@
     type ChoixLlm,
     type LicenceModele,
     type SpecialisteUsage,
+    type Telechargement,
     type UsageModeles,
     type WorkflowUsage,
   } from '../lib/api';
   import { octetsLisibles } from '../lib/jauge';
+  import { actionLlm, actionUsage } from '../lib/modeles';
   import { repereVision } from '../lib/plateau';
   import { attentes, natureDe, nomLlm, puces } from '../lib/usages';
   import { Bouton, Panneau } from 'aria-interface';
@@ -27,6 +29,9 @@
     usage: UsageModeles;
     llmDefaut: string;
     llmChoix: ChoixLlm[];
+    /** La file des téléchargements, et de quoi l'ouvrir. */
+    taches: Telechargement[];
+    ouvrirFile: () => void;
     signaler: (texte: string, erreur?: boolean) => void;
     /** Relit les usages après un changement. */
     relire: () => Promise<void>;
@@ -38,7 +43,8 @@
     versCollection: () => void;
   }
 
-  let { usage, llmDefaut, llmChoix, signaler, relire, demander, chercher, versCollection }: Props = $props();
+  let { usage, llmDefaut, llmChoix, taches, ouvrirFile, signaler, relire, demander, chercher, versCollection }: Props =
+    $props();
 
   let occupe = $state(false);
 
@@ -189,6 +195,8 @@
         >
           Utiliser pour ce workflow
         </Bouton>
+      {:else if actionLlm(s, taches) === 'en_file'}
+        <Bouton genre="discret" petit onclick={ouvrirFile}>⏳ En cours de téléchargement</Bouton>
       {:else}
         <Bouton genre="secondaire" petit onclick={() => installer(s)}>⬇ Installer ({octetsLisibles(s.aTelecharger)})</Bouton>
       {/if}
@@ -207,6 +215,7 @@
 
 {#each classes as wf (wf.id)}
   {@const defaut = wf.favoriPour.length > 0}
+  {@const action = actionUsage(wf, taches)}
   <Panneau titre={defaut ? `${wf.nom} · ★ Par défaut` : wf.nom} accentue={wf.id === premierDefaut}>
     <div class="ligne">
       <span class="puce" class:ambre={!wf.pret}>{wf.pret ? 'complet' : 'incomplet'}</span>
@@ -221,9 +230,15 @@
         {#if wf.manquants.length > 0}
           <span class="discret">{wf.manquants.map((f) => `${f.dossier}/${f.nom}`).join(', ')}</span>
         {/if}
-        <Bouton genre="secondaire" petit onclick={() => demander('workflow', wf.id, wf.nom, wf.licence, wf.aTelecharger)}>
-          ⬇ Télécharger ce qui manque
-        </Bouton>
+        {#if action.genre === 'en_file'}
+          <Bouton genre="secondaire" petit onclick={ouvrirFile}>
+            ⏳ {action.fichiers} fichier{action.fichiers > 1 ? 's' : ''} en cours de téléchargement
+          </Bouton>
+        {:else}
+          <Bouton genre="secondaire" petit onclick={() => demander('workflow', wf.id, wf.nom, wf.licence, wf.aTelecharger)}>
+            ⬇ Télécharger ce qui manque
+          </Bouton>
+        {/if}
       </div>
     {/if}
     {#if wf.possibles.length > 0}

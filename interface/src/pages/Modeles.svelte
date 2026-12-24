@@ -208,6 +208,8 @@
       usage={usageOuvert}
       llmDefaut={usages.llmDefaut}
       llmChoix={usages.llmChoix}
+      taches={etat?.taches ?? []}
+      ouvrirFile={() => (fileOuverte = true)}
       {signaler}
       {relire}
       {demander}

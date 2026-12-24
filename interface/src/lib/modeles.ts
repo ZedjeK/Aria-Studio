@@ -184,12 +184,34 @@ export function actionWorkflow(
   return { genre: 'telecharger' };
 }
 
-/** Ce que montre la ligne d'un LLM du catalogue : installé, « Installer », ou son GGUF est déjà dans la file. */
+/** Le même bouton dans un onglet d'usage, où un workflow ne liste que ce qui lui manque. */
+export function actionUsage(
+  w: { pret: boolean; manquants: { nom: string; dossier: string }[] },
+  taches: Telechargement[],
+): ActionWorkflow {
+  return actionWorkflow({ pret: w.pret, fichiers: w.manquants.map((f) => ({ ...f, manque: true })) }, taches);
+}
+
+/** Un fichier joint à un LLM (projecteur d'images, consigne) : le nom du GGUF sans sa quantification, puis le sien. */
+function fichierJoint(nom: string, gguf: string): boolean {
+  const radical = gguf.replace(/\.gguf$/i, '').replace(/[.-][^.-]*$/, '');
+  return nom.startsWith(radical) && /^[.-](mmproj|consigne\.txt)/i.test(nom.slice(radical.length));
+}
+
+/** Ce que montre la ligne d'un LLM du catalogue : installé, « Installer », ou ce qui lui manque est déjà dans la file. */
 export type ActionLlm = 'installe' | 'installer' | 'en_file';
 
-export function actionLlm(l: { fichier: string; installe: boolean }, taches: Telechargement[]): ActionLlm {
+export function actionLlm(
+  l: { fichier: string; installe: boolean; aTelecharger: number },
+  taches: Telechargement[],
+): ActionLlm {
   if (l.installe) return 'installe';
-  return enFile(taches, 'llm', l.fichier) ? 'en_file' : 'installer';
+  const enRoute = taches.filter(
+    (t) => telechargementActif(t) && t.dossier === 'llm' && (t.nom === l.fichier || fichierJoint(t.nom, l.fichier)),
+  );
+  // La page ne connaît pas les noms de ce qui manque, seulement leur poids : une part hors de la file laisse le bouton.
+  const poids = enRoute.reduce((somme, t) => somme + t.taille, 0);
+  return enRoute.length > 0 && poids >= l.aTelecharger ? 'en_file' : 'installer';
 }
 
 /** Le message d'après un clic sur « Télécharger » : ce qui est parti, ou pourquoi rien n'est parti. */

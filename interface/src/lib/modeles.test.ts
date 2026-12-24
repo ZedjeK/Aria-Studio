@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Telechargement } from './api';
 import {
   actionLlm,
+  actionUsage,
   actionWorkflow,
   dateLisible,
   enFile,
@@ -189,15 +190,15 @@ describe('actionWorkflow : tant que quelque chose manque, il y a un bouton', () 
 });
 
 describe('actionLlm', () => {
-  const absent = { fichier: 'Bonsai.gguf', installe: false };
+  const absent = { fichier: 'Bonsai.gguf', installe: false, aTelecharger: 2_000_000_000 };
 
   it('un LLM installé n’a pas de bouton', () => {
-    expect(actionLlm({ fichier: 'Bonsai.gguf', installe: true }, [])).toBe('installe');
+    expect(actionLlm({ fichier: 'Bonsai.gguf', installe: true, aTelecharger: 0 }, [])).toBe('installe');
   });
 
   it('un LLM absent du catalogue, généraliste ou spécialiste, propose de l’installer', () => {
     expect(actionLlm(absent, [])).toBe('installer');
-    expect(actionLlm({ fichier: 'Qwen-Image-2.1-PE-T2I.Q5_K_M.gguf', installe: false }, [])).toBe('installer');
+    expect(actionLlm({ fichier: 'Qwen-Image-2.1-PE-T2I.Q5_K_M.gguf', installe: false, aTelecharger: 1 }, [])).toBe('installer');
   });
 
   it('un LLM dont le GGUF est dans la file ouvre la file', () => {
@@ -208,7 +209,38 @@ describe('actionLlm', () => {
 
   it('un LLM installé à qui il manque encore son projecteur propose de l’installer', () => {
     // Le cœur dit « installé » seulement avec tout ce qui l’accompagne : sans projecteur, installe est faux.
-    expect(actionLlm({ fichier: 'Bonsai.gguf', installe: false }, [])).toBe('installer');
+    expect(actionLlm(absent, [])).toBe('installer');
+  });
+
+  // Les noms et les tailles du catalogue (catalogue/llm.yaml).
+  const bonsai = { fichier: 'Ternary-Bonsai-2-27B-PTQ1_0.gguf', installe: false, aTelecharger: 629_246_976 };
+  const projecteur = tache({ id: 't2', nom: 'Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf', dossier: 'llm', taille: 629_246_976 });
+  const retouche = { fichier: 'Qwen-Image-2.1-PE-I2I.Q5_K_M.gguf', installe: false, aTelecharger: 18_344 + 921_704_608 };
+  const vision = tache({ id: 't3', nom: 'Qwen-Image-2.1-PE-I2I.mmproj-bf16.gguf', dossier: 'llm', taille: 921_704_608 });
+  const consigne = tache({ id: 't4', nom: 'Qwen-Image-2.1-PE-I2I.consigne.txt', dossier: 'llm', taille: 18_344 });
+
+  it('le GGUF arrivé, ses fichiers joints encore en file : le bouton ouvre la file', () => {
+    expect(actionLlm(bonsai, [projecteur])).toBe('en_file');
+    expect(actionLlm(retouche, [vision, consigne])).toBe('en_file');
+  });
+
+  it('un des fichiers qui manquent n’est plus en file : « Installer » revient', () => {
+    expect(actionLlm(retouche, [vision, { ...consigne, etat: 'erreur' }])).toBe('installer');
+  });
+
+  it('les fichiers d’un autre LLM ne comptent pas', () => {
+    const creation = { fichier: 'Qwen-Image-2.1-PE-T2I.Q5_K_M.gguf', installe: false, aTelecharger: 10_045 };
+    expect(actionLlm(creation, [vision, consigne])).toBe('installer');
+  });
+});
+
+describe('actionUsage : le bouton d’un onglet d’usage suit la file', () => {
+  const wf = { pret: false, manquants: [{ nom: 'v.safetensors', dossier: VAE }] };
+
+  it('propose de télécharger, puis ouvre la file, puis n’a plus de bouton', () => {
+    expect(actionUsage(wf, [])).toEqual({ genre: 'telecharger' });
+    expect(actionUsage(wf, [tache({ nom: 'v.safetensors', dossier: VAE })])).toEqual({ genre: 'en_file', fichiers: 1 });
+    expect(actionUsage({ pret: true, manquants: [] }, [])).toEqual({ genre: 'pret' });
   });
 });
 
