@@ -110,8 +110,9 @@
 </script>
 
 <ASavoir>
-  Tout vit dans le dossier d’Aria de ton profil ; le dossier des modèles peut aller ailleurs.
-  Les clés sont chiffrées par Windows pour ton compte, et ne quittent jamais l'appli.
+  Les données d'Aria Studio vivent dans le dossier .Aria-Studio de ton profil. Les modèles vont dans le dossier commun
+  .Aria\modeles, ou là où tu le choisis ; ceux d'une ancienne installation restent où ils sont. Les clés sont chiffrées
+  par Windows pour ton compte ; chacune ne part que vers sa source, Civitai ou Hugging Face.
 </ASavoir>
 
 {#if lieux}
