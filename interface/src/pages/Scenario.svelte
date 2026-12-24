@@ -52,6 +52,7 @@
     sousListeVisible,
     valeursProposees,
   } from '../lib/scenario';
+  import { finalDuBrouillon } from '../lib/brouillonScenario';
   import { motsPourDuree } from '../lib/decoupage';
   import { repereVision, rushesMax, workflowsPour } from '../lib/plateau';
   import { etatVide, versIdee, type EtatDirections } from '../lib/directions';
@@ -262,6 +263,8 @@
           repliqueClip,
           musiqueClip,
           formatImage,
+          final,
+          finalRetouche,
         }),
       );
       brouillonGarde = true;
@@ -304,6 +307,7 @@
       if ('toutes' in d && typeof d.toutes === 'boolean') toutes = d.toutes;
       if ('workflowId' in d && typeof d.workflowId === 'string') workflowId = d.workflowId;
       if ('idee' in d && typeof d.idee === 'string') idee = d.idee;
+      ({ final, finalRetouche } = finalDuBrouillon(d));
       if ('precisions' in d && typeof d.precisions === 'string') precisions = d.precisions;
       if (
         'traduction' in d &&
@@ -488,6 +492,7 @@
       final = r.prompt;
       finalRetouche = true;
       alertesFinal = r.alertes;
+      garder();
       const coupes = r.alertes.length > 0 ? ` · ⚠ ${r.alertes.join(' ')}` : '';
       signaler(`Prompt écrit par ${r.llm} en ${r.dureeS} s.${coupes}`, r.alertes.length > 0);
     } catch (e) {
@@ -554,11 +559,13 @@
   function retoucherFinal(valeur: string) {
     final = valeur;
     finalRetouche = valeur !== (assemblage?.prompt ?? '');
+    garder();
   }
 
   function reprendreAssemblage() {
     finalRetouche = false;
     final = assemblage?.prompt ?? '';
+    garder();
   }
 
   onMount(() => {
@@ -815,6 +822,7 @@
           final = p;
           finalRetouche = true;
           alertesFinal = alertes;
+          garder();
           const coupes = alertes.length > 0 ? ` · ⚠ ${alertes.join(' ')}` : '';
           signaler(
             `${atelier === 'retouche' ? 'Consigne de la conversation posée dans la consigne finale' : 'Prompt de la conversation posé dans le prompt final'}.${coupes}`,
