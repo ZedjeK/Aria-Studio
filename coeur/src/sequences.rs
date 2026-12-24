@@ -659,7 +659,8 @@ fn nouvel_id() -> Result<String, String> {
 fn dossier_bobines(data: &Path, titre: &str) -> Result<String, String> {
     let nom: String = format!("Séquence {titre}")
         .chars()
-        .filter(|c| c.is_alphanumeric() || " .'’-_".contains(*c))
+        // Ce qu'accepte un nom de dossier des Bobines : « ² » ou « ½ » le feraient refuser.
+        .filter(|c| c.is_alphabetic() || c.is_ascii_digit() || " .'’-_".contains(*c))
         .take(40)
         .collect();
     let nom = nom.trim().to_owned();
@@ -1717,6 +1718,16 @@ mod tests {
         assert_eq!(public["a_assembler"], json!(true));
         tourner(&ctx, &id, &[], None).unwrap();
         assert_ne!(champ(&lire(&ctx.data, &id).unwrap(), "film"), film);
+    }
+
+    #[test]
+    fn un_titre_avec_un_exposant_ou_une_fraction_cree_sa_sequence() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let mut d = demande(&["texte"]);
+        d["titre"] = json!("Salle de 12 m² à ½ prix");
+        let s = creer(&ctx, &d).unwrap();
+        assert_eq!(s["dossier"], "Séquence Salle de 12 m à  prix");
     }
 
     fn sequence(v: Value) -> Sequence {
