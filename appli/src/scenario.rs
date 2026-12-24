@@ -121,6 +121,11 @@ pub(crate) fn ecriture_de(orchestrateur: Arc<Mutex<Orchestrateur>>, annule: Arc<
 /// ✕ Annuler : l'écriture en cours s'arrête (le LLM cesse d'écrire, la connexion est coupée).
 #[tauri::command]
 pub fn annuler_ecriture(moteurs: State<'_, Moteurs>) {
+    annuler_les_ecritures(&moteurs);
+}
+
+/// Toutes les écritures parties s'arrêtent : ✕ Annuler, ou Aria qu'on quitte.
+pub(crate) fn annuler_les_ecritures(moteurs: &Moteurs) {
     arreter(&SUITE, &moteurs.ecriture_annulee);
 }
 

@@ -598,7 +598,8 @@ pub fn reprendre(moteurs: &Moteurs) {
 
 /// Demande à ce qui travaille de s'arrêter : l'écriture du LLM et la mise en place d'un moteur.
 pub fn annuler_les_travaux(moteurs: &Moteurs) {
-    moteurs.ecriture_annulee.store(true, Ordering::Relaxed);
+    // Compté comme un ✕ : une écriture encore en attente ne rabaissera pas le drapeau.
+    crate::scenario::annuler_les_ecritures(moteurs);
     moteurs.annuler.store(true, Ordering::Relaxed);
 }
 
