@@ -1,5 +1,7 @@
 // La page Retouche : ancrages, tailles d'agrandissement, pinceau du masque.
 
+import type { GenreCommande } from './api';
+
 /** Les ancrages d'un agrandissement, dans l'ordre de la grille 3 × 3, avec leur flèche (comme en v2). */
 export const ANCRAGES: { id: string; fleche: string; titre: string }[] = [
   { id: 'haut-gauche', fleche: '↖', titre: 'En haut à gauche' },
@@ -78,4 +80,9 @@ export function pointsDuTrait(
     const t = (i + 1) / nombre;
     return { x: depart.x + (arrivee.x - depart.x) * t, y: depart.y + (arrivee.y - depart.y) * t };
   });
+}
+
+/** Les commandes dont la Retouche compare le résultat à l'original : ses retouches et ses agrandissements. */
+export function commandesDeRetouche<C extends { type: GenreCommande }>(commandes: C[]): C[] {
+  return commandes.filter((c) => c.type === 'retouche' || c.type === 'agrandissement');
 }

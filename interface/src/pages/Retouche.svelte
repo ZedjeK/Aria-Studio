@@ -54,6 +54,7 @@
   import { estActive, lireSeed, llmInitial, modeleInitial, nomCheckpoint, repereVision, texteAvancement, texteCommande } from '../lib/plateau';
   import {
     ANCRAGES,
+    commandesDeRetouche,
     FONDU_AGRANDISSEMENT,
     FONDU_MAX,
     FONDU_RETOUCHE,
@@ -133,7 +134,7 @@
   let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   const seed = $derived(lireSeed(seedTexte));
   const probleme = $derived(source && mode === 'agrandissement' ? problemeTaille(source, largeur, hauteur) : null);
-  const resultats = $derived(commandes.filter((c) => c.type !== 'creation'));
+  const resultats = $derived(commandesDeRetouche(commandes));
   const dernierResultat = $derived(resultats.find((c) => c.images.length > 0));
   /** La variante comparée à l'original : celle qu'on a cliquée, sinon la première du dernier résultat. */
   const resultatId = $derived(
