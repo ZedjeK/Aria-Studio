@@ -91,6 +91,8 @@
   const gardees = saisies.lire();
 
   let etat = $state<EtatSequences | null>(null);
+  /** Pourquoi les séquences n'ont pas pu être lues. */
+  let echecLecture = $state('');
   let courante = $state<Sequence | null>(gardees ? gardees.courante : null);
   let modifiee = $state(gardees ? gardees.modifiee : false);
   let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
@@ -150,13 +152,15 @@
   }
 
   async function relire() {
+    echecLecture = '';
     try {
       etat = await lireSequences();
       const ouverte = courante?.id ? etat.sequences.find((s) => s.id === courante?.id) : undefined;
       if (!courante) afficher(etat.sequences[0] ?? sequenceVide(etat.options.modeleDefaut));
       else if (ouverte && !nonEnregistree) afficher(ouverte); // les plans tournés depuis
     } catch (e) {
-      signaler(messageErreur(e), true);
+      echecLecture = messageErreur(e);
+      signaler(echecLecture, true);
     }
   }
 
@@ -392,7 +396,10 @@
 
 <div bind:this={cadre}></div>
 <Panneau titre="Séquence" accentue>
-  {#if !etat || !courante || !opts}
+  {#if !etat && echecLecture}
+    <p class="alerte">Lecture impossible : {echecLecture}</p>
+    <Bouton petit onclick={() => void relire()}>Réessayer</Bouton>
+  {:else if !etat || !courante || !opts}
     <p class="discret">Lecture…</p>
   {:else}
     <div class="ligne">

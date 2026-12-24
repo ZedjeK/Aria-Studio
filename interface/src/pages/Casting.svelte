@@ -76,6 +76,8 @@
   const gardees = saisies.lire();
 
   let etat = $state<EtatCasting | null>(null);
+  /** Pourquoi les castings n'ont pas pu être lus. */
+  let echecLecture = $state('');
   let sousOnglet = $state(gardees ? gardees.sousOnglet : 'lancer');
   let tache = $state<TacheCasting>(gardees ? gardees.tache : 'texte_vers_image');
   /** Les candidats décochés, par identifiant (les complets sont cochés d'office). */
@@ -120,6 +122,7 @@
   const enCours = $derived(actif !== null && (actif.etat === 'attente' || actif.etat === 'en_cours'));
 
   async function relire() {
+    echecLecture = '';
     try {
       etat = await lireCastings();
       remarquerFin();
@@ -128,7 +131,8 @@
       if (affiche) casting = await lireCasting(affiche);
       else casting = null;
     } catch (e) {
-      signaler(messageErreur(e), true);
+      echecLecture = messageErreur(e);
+      signaler(echecLecture, true);
     }
   }
 
@@ -290,7 +294,10 @@
 <SousOnglets {onglets} bind:actif={sousOnglet} />
 <ASavoir>{COMMENTAIRES[sousOnglet] ?? ''}</ASavoir>
 
-{#if sousOnglet === 'lancer'}
+{#if !etat && echecLecture}
+  <p class="alerte">Lecture impossible : {echecLecture}</p>
+  <Bouton petit onclick={() => void relire()}>Réessayer</Bouton>
+{:else if sousOnglet === 'lancer'}
   {#if etat}
     <Panneau titre="Une tâche, des candidats" accentue>
       <div class="cartes" role="radiogroup" aria-label="Tâche du casting">

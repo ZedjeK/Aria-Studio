@@ -103,6 +103,8 @@
   let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
   let ecriture = $state(false);
   let options = $state<OptionsMontage | null>(null);
+  /** Pourquoi les options n'ont pas pu être lues : sans elles, la page le dit au lieu d'attendre sans fin. */
+  let echecLecture = $state('');
   let mode = $state<'animer' | 'texte'>(gardees ? gardees.mode : 'animer');
   let source = $state<string[]>(gardees ? gardees.source : []);
   let prompt = $state(gardees ? gardees.prompt : '');
@@ -192,6 +194,7 @@
   }
 
   async function relireOptions() {
+    echecLecture = '';
     try {
       options = await optionsMontage();
       // La première fois, les valeurs par défaut ; ensuite, tes choix s'ils sont encore proposés.
@@ -200,7 +203,8 @@
       preparerWorkflow();
       if (workflow?.modeles.includes(avant)) modele = avant;
     } catch (e) {
-      signaler(messageErreur(e), true);
+      echecLecture = messageErreur(e);
+      signaler(echecLecture, true);
     }
   }
 
@@ -390,6 +394,15 @@
   </Panneau>
 {/snippet}
 
+{#snippet lecture()}
+  {#if echecLecture}
+    <p class="alerte">Lecture impossible : {echecLecture}</p>
+    <Bouton petit onclick={() => void relireOptions()}>Réessayer</Bouton>
+  {:else}
+    <p class="discret">Lecture…</p>
+  {/if}
+{/snippet}
+
 <h1>Montage</h1>
 <p class="sous-titre">Tourne des clips avec le son, assemble des séquences, garde tes voix.</p>
 <SousOnglets onglets={ONGLETS} bind:actif={onglet} />
@@ -555,7 +568,7 @@
       </Panneau>
     {/if}
   {:else}
-    <p class="discret">Lecture…</p>
+    {@render lecture()}
   {/if}
 {/if}
 
@@ -572,6 +585,8 @@
     />
   {:else if options}
     {@render sansModele(options.animer.incomplets)}
+  {:else}
+    {@render lecture()}
   {/if}
 </div>
 
