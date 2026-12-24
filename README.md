@@ -296,6 +296,8 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par accident :
 
+- **Même lancée depuis l'aperçu du zip, Aria écrit une ligne.** Elle s'arrête aussitôt sans s'installer, mais note le
+  lancement dans `%USERPROFILE%\.Aria-Studio\journal.json`, et crée le dossier s'il n'existe pas.
 - **L'exe n'est pas signé.** La signature de code n'est pas gratuite : Windows SmartScreen affiche un avertissement au
   premier lancement, et rien ne prouve à Windows qui a fabriqué l'exe. Sur un PC où le Contrôle intelligent des
   applications est actif, Windows refuse un exe non signé, sans exception possible pour une seule appli : tant qu'Aria
