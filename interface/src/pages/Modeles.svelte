@@ -128,6 +128,12 @@
     onglet = 'rechercher';
   }
 
+  /** Changer d'onglet relit : Ma collection ou le dossier des modèles ont pu changer depuis la dernière lecture. */
+  function ouvrirOnglet(id: string) {
+    onglet = id;
+    void relire();
+  }
+
   async function suivre() {
     if (!etat) return;
     try {
@@ -179,10 +185,13 @@
   {/if}
 {/snippet}
 
+<!-- Au retour de la fenêtre : un fichier a pu être ajouté ou retiré dans l'Explorateur. -->
+<svelte:window onfocus={() => void relire()} />
+
 <h1>Modèles</h1>
 <p class="sous-titre">Ce qu'Aria utilise pour écrire et pour dessiner, et d'où ça vient.</p>
 <div class="rangee">
-  <SousOnglets {onglets} bind:actif={onglet} />
+  <SousOnglets {onglets} bind:actif={() => onglet, ouvrirOnglet} />
   <div class="droite">
     <Bouton genre="secondaire" petit onclick={() => (fileOuverte = true)}>{texteBoutonTelechargements(enCours)}</Bouton>
   </div>
