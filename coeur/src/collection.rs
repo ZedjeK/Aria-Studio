@@ -22,7 +22,7 @@ use serde_json::{Map, Value, json};
 
 use crate::decouvrir::{self, EntetesDe};
 use crate::modeles::{self, DOSSIER_LLM};
-use crate::telechargement::{Reseau, modifier_registre, registre};
+use crate::telechargement::{Reseau, lire_pour_reecrire, modifier_registre, registre};
 use crate::{Dossier, fiches, journal, llm, reglages, usage_commun, workflows};
 
 /// Le dossier de la corbeille, dans le dossier des modèles.
@@ -645,7 +645,10 @@ pub fn mettre_a_la_corbeille(
             autres.join(", ")
         ));
     }
-    let fiche = registre(data).get(cle).cloned();
+    // Lus avant de rien déplacer : illisibles, rien ne bouge.
+    let fiche = lire_pour_reecrire(&data.join("modeles.json"))
+        .map_err(|e| e.to_string())?
+        .remove(cle);
     let a_la_main = fiche.is_none();
     if a_la_main {
         verifier_depose(modeles_dir, cle)?;
@@ -653,7 +656,7 @@ pub fn mettre_a_la_corbeille(
     if est_un_lien(&modeles_dir.join(CORBEILLE)) {
         return Err("La corbeille des modèles est un lien : supprime-le à la main".to_owned());
     }
-    let mut corbeille = lire_json(&fichier_corbeille(data));
+    let mut corbeille = lire_pour_reecrire(&fichier_corbeille(data)).map_err(|e| e.to_string())?;
     if fichier.is_file() {
         let nom = fichier
             .file_name()
@@ -761,7 +764,7 @@ fn supprimer_dossiers_vides(dossier: &Path) {
 /// Pas à la corbeille, dans la corbeille d'un ancien dossier des modèles, déjà présent (retéléchargé), effacé à la
 /// main, ou que Windows refuse de déplacer.
 pub fn restaurer(dossier: &Dossier, data: &Path, modeles_dir: &Path, cle: &str) -> Result<(), String> {
-    let mut corbeille = lire_json(&fichier_corbeille(data));
+    let mut corbeille = lire_pour_reecrire(&fichier_corbeille(data)).map_err(|e| e.to_string())?;
     let entree = corbeille
         .get(cle)
         .cloned()
@@ -783,7 +786,8 @@ pub fn restaurer(dossier: &Dossier, data: &Path, modeles_dir: &Path, cle: &str) 
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    if cible.exists() || registre(data).contains_key(cle) {
+    let registre = lire_pour_reecrire(&data.join("modeles.json")).map_err(|e| e.to_string())?;
+    if cible.exists() || registre.contains_key(cle) {
         return Err(format!(
             "{nom} est déjà présent (retéléchargé ?) : la copie de la corbeille n'est pas restaurée, vide la corbeille \
              pour libérer la place"
@@ -822,9 +826,9 @@ pub fn restaurer(dossier: &Dossier, data: &Path, modeles_dir: &Path, cle: &str) 
 /// nombre de modèles effacés et les octets libérés.
 ///
 /// # Errors
-/// Le fichier de la corbeille ne s'écrit pas.
+/// Le fichier de la corbeille est illisible ou ne s'écrit pas.
 pub fn vider_corbeille(dossier: &Dossier, data: &Path, modeles_dir: &Path) -> Result<(usize, u64), String> {
-    let corbeille = lire_json(&fichier_corbeille(data));
+    let corbeille = lire_pour_reecrire(&fichier_corbeille(data)).map_err(|e| e.to_string())?;
     let mut effaces = 0;
     let mut liberes = 0;
     let mut restes = Map::new();
@@ -991,6 +995,28 @@ mod tests {
         assert!(regler_lora(&b.dossier, &b.data, &b.modeles, "llm/x.gguf", "x", 1.0).is_err());
         let r = oublier_reglage_lora(&b.dossier, &b.data, &b.modeles, &cle).unwrap();
         assert_eq!((r.declencheurs.as_str(), r.regle), ("neon", false));
+    }
+
+    #[test]
+    fn un_suivi_illisible_n_est_pas_reecrit_et_rien_ne_bouge() {
+        for fichier in ["modeles.json", "corbeille_modeles.json"] {
+            let b = banc();
+            poser(&b, "llm/mistral.gguf", b"poids", true);
+            let chemin = b.data.join(fichier);
+            fs::write(&chemin, "{ abime").unwrap();
+            let erreur =
+                mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").unwrap_err();
+            assert!(erreur.contains(&format!("{fichier} est illisible")), "{erreur}");
+            assert!(b.modeles.join("llm/mistral.gguf").is_file(), "{fichier}");
+            assert_eq!(fs::read_to_string(&chemin).unwrap(), "{ abime");
+        }
+        let b = banc();
+        fs::create_dir_all(&b.data).unwrap();
+        let chemin = b.data.join("corbeille_modeles.json");
+        fs::write(&chemin, "{ abime").unwrap();
+        assert!(restaurer(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
+        assert!(vider_corbeille(&b.dossier, &b.data, &b.modeles).is_err());
+        assert_eq!(fs::read_to_string(&chemin).unwrap(), "{ abime");
     }
 
     #[test]

@@ -132,19 +132,35 @@ pub fn registre(data: &Path) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
+/// Un fichier de suivi (un objet JSON) qu'on va réécrire : absent, il est vide ; illisible, rien ne doit le remplacer
+/// (le lire comme vide effacerait tout ce qu'il note).
+pub(crate) fn lire_pour_reecrire(chemin: &Path) -> io::Result<Map<String, Value>> {
+    let illisible = |e: &dyn std::fmt::Display| {
+        io::Error::other(format!(
+            "{} est illisible ({e}) : rien n'a été réécrit. Répare-le, ou renomme-le pour repartir d'une liste vide",
+            chemin.display()
+        ))
+    };
+    match fs::read_to_string(chemin) {
+        Ok(texte) => serde_json::from_str(&texte).map_err(|e| illisible(&e)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(e) => Err(illisible(&e)),
+    }
+}
+
 /// Un seul fil à la fois modifie le registre : la file, la corbeille, Retrouver les sources.
 static VERROU_REGISTRE: Mutex<()> = Mutex::new(());
 
 /// Modifie le registre sous verrou : relu, modifié, réécrit d'un coup.
 ///
 /// # Errors
-/// Le registre ne s'écrit pas.
+/// Le registre est illisible (il reste tel quel) ou ne s'écrit pas.
 pub fn modifier_registre<T>(
     data: &Path,
     modifier: impl FnOnce(&mut Map<String, Value>) -> T,
 ) -> io::Result<T> {
     let _verrou = VERROU_REGISTRE.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut r = registre(data);
+    let mut r = lire_pour_reecrire(&data.join("modeles.json"))?;
     let sortie = modifier(&mut r);
     ecrire_registre(data, &r)?;
     Ok(sortie)
@@ -794,6 +810,20 @@ mod tests {
                 Box::new(Pause(corps, Some(Arc::clone(&self.rendez_vous)))),
             ))
         }
+    }
+
+    #[test]
+    fn un_registre_illisible_n_est_pas_reecrit() {
+        let temp = tempfile::tempdir().unwrap();
+        let chemin = temp.path().join("modeles.json");
+        fs::write(&chemin, "{ \"llm/a.gguf\": {").unwrap();
+        let erreur = modifier_registre(temp.path(), |r| {
+            r.insert("llm/b.gguf".to_owned(), json!({}));
+        })
+        .unwrap_err()
+        .to_string();
+        assert!(erreur.contains("modeles.json est illisible"), "{erreur}");
+        assert_eq!(fs::read_to_string(&chemin).unwrap(), "{ \"llm/a.gguf\": {");
     }
 
     #[test]
