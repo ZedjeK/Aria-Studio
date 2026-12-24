@@ -272,4 +272,40 @@ mod tests {
         assert!(erreur.starts_with("ComfyUI introuvable"), "{erreur}");
         assert_eq!(o.actif(), None);
     }
+
+    #[test]
+    fn annuler_arrete_une_ecriture_qui_attend_la_carte() {
+        use crate::plateau::{EcritureAnnulable, Generateur};
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let temp = tempfile::tempdir().unwrap();
+        let mut o = orchestrateur(temp.path());
+        // Une autre appli tient 8 Gio : la carte ne se libère jamais.
+        o.lire_vram = || Some(8 * 1024 * 1024 * 1024);
+        let annule = Arc::new(AtomicBool::new(false));
+        let mut ecriture = EcritureAnnulable {
+            orchestrateur: Arc::new(Mutex::new(o)),
+            annule: Arc::clone(&annule),
+        };
+        let lancement = Lancement {
+            serveur: temp.path().join("llama-server.exe"),
+            modele: temp.path().join("m.gguf"),
+            port: 1,
+            contexte: 4096,
+            reflexion: false,
+            vision: None,
+        };
+        let (envoi, reception) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let resultat = ecriture.ecrire(lancement, &crate::llama::Demande::default());
+            let _ = envoi.send(resultat.map(|_| ()));
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        annule.store(true, Ordering::Relaxed);
+        let resultat = reception
+            .recv_timeout(Duration::from_secs(10))
+            .expect("✕ Annuler n'arrête pas l'attente de la carte");
+        assert_eq!(resultat.unwrap_err(), crate::comfy_serveur::ANNULEE);
+    }
 }

@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::comfy_serveur::{ANNULEE, Fichier};
+use crate::garde;
 use crate::llama::{self, Lancement};
 use crate::llm::{self, Lieux};
 use crate::orchestrateur::Orchestrateur;
@@ -443,6 +444,8 @@ impl Generateur for EcritureAnnulable {
             .lock()
             .map_err(|_| "orchestrateur des moteurs indisponible".to_owned())?;
         self.verifier()?;
+        // Lu aussi pendant l'attente de la carte.
+        let _suivie = garde::suivre_annulation(Arc::clone(&self.annule));
         let serveur = orchestrateur.llm(lancement)?;
         self.verifier()?;
         serveur.generer_annulable(demande, &self.annule)
@@ -919,7 +922,7 @@ struct File {
 pub(crate) struct Partage {
     file: Mutex<File>,
     /// ✕ Annuler sur la commande en cours.
-    annule: AtomicBool,
+    annule: Arc<AtomicBool>,
 }
 
 impl Partage {
@@ -1321,6 +1324,8 @@ fn boucle(
     reception: &Receiver<String>,
     fin: &impl Fn(&Commande),
 ) {
+    // ✕ Annuler arrête aussi une attente de la carte.
+    let _suivie = garde::suivre_annulation(Arc::clone(&partage.annule));
     for id in reception {
         let commande = {
             let mut file = partage.file();
