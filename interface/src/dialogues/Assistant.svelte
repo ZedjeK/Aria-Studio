@@ -245,7 +245,7 @@
         l'assistant (Réglages) avant de télécharger.
       </p>
     {:else}
-      <p class="discret">Pour mettre les modèles ailleurs : Réglages → Emplacements, avant de télécharger.</p>
+      <p class="discret">Pour mettre les modèles ailleurs : Réglages → Emplacements et clés, avant de télécharger.</p>
     {/if}
   {:else if etape === 1}
     <ul class="liste">
