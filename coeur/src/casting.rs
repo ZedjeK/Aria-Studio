@@ -10,8 +10,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -722,7 +722,7 @@ fn derouler(
         return Err(format!("VRAM déjà occupée : {} Go", go(b)).replace('.', ","));
     }
     r.insert("vram_base_go".to_owned(), json!(base.map(go)));
-    ecrire(&contexte.data, &r)?;
+    enregistrer_mesures(&contexte.data, &mut r)?;
     let essais: Vec<Essai> = serde_json::from_value(r.get("prompts").cloned().unwrap_or_default())
         .map_err(|e| format!("Casting illisible : {e}"))?;
     let seeds: Vec<u64> = serde_json::from_value(r.get("seeds").cloned().unwrap_or_default())
@@ -800,7 +800,7 @@ fn derouler(
                 {
                     w.insert("generations".to_owned(), Value::Array(gens.clone()));
                 }
-                ecrire(&contexte.data, &r)?;
+                enregistrer_mesures(&contexte.data, &mut r)?;
                 fait += 1;
                 suivi.fait(fait);
             }
@@ -839,7 +839,7 @@ fn derouler(
             w.insert("liberation".to_owned(), liberation);
             w.insert("resume".to_owned(), resume);
         }
-        ecrire(&contexte.data, &r)?;
+        enregistrer_mesures(&contexte.data, &mut r)?;
     }
     suivi.etape("");
     Ok(())
@@ -889,6 +889,31 @@ fn ecrire(data: &Path, r: &Map<String, Value>) -> Result<(), String> {
         .map_err(|e| format!("casting {id} : {e}"))
 }
 
+/// Le casting en cours réécrit ses résultats pendant que la page les note ou les révèle : lire, changer et écrire un
+/// `resultats.json` se fait sous ce verrou.
+static VERROU: Mutex<()> = Mutex::new(());
+
+fn verrou() -> MutexGuard<'static, ()> {
+    VERROU.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Ce que l'utilisateur écrit dans les résultats pendant que le casting tourne.
+const A_L_UTILISATEUR: [&str; 3] = ["notes", "revele", "favori"];
+
+/// Enregistre ce que le casting a mesuré, en gardant ce que l'utilisateur a noté, révélé ou choisi entre-temps.
+fn enregistrer_mesures(data: &Path, r: &mut Map<String, Value>) -> Result<(), String> {
+    let _verrou = verrou();
+    let id = r.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+    if let Ok(sur_disque) = charger_sous_verrou(data, &id) {
+        for cle in A_L_UTILISATEUR {
+            if let Some(v) = sur_disque.get(cle) {
+                r.insert(cle.to_owned(), v.clone());
+            }
+        }
+    }
+    ecrire(data, r)
+}
+
 fn workflows_de(r: &Map<String, Value>) -> Map<String, Value> {
     r.get("workflows")
         .and_then(Value::as_object)
@@ -912,6 +937,12 @@ fn revele(r: &Map<String, Value>) -> bool {
 /// # Errors
 /// Casting inconnu ou illisible.
 pub fn charger(data: &Path, id: &str) -> Result<Map<String, Value>, String> {
+    let _verrou = verrou();
+    charger_sous_verrou(data, id)
+}
+
+/// [`charger`], le verrou des résultats déjà tenu.
+fn charger_sous_verrou(data: &Path, id: &str) -> Result<Map<String, Value>, String> {
     let f = fichier(data, id)?;
     let mut r = match serde_json::from_str::<Value>(&fs::read_to_string(&f).map_err(|e| e.to_string())?) {
         Ok(Value::Object(r)) => r,
@@ -1106,7 +1137,8 @@ pub fn noter(data: &Path, id: &str, cle: &str, fichier_image: &str, note: u8) ->
     if !(1..=5).contains(&note) {
         return Err("La note va de 1 à 5".to_owned());
     }
-    let mut r = charger(data, id)?;
+    let _verrou = verrou();
+    let mut r = charger_sous_verrou(data, id)?;
     let image = format!("{}/{fichier_image}", workflow_de(&r, cle)?);
     let connue = workflows_de(&r)
         .values()
@@ -1125,7 +1157,8 @@ pub fn noter(data: &Path, id: &str, cle: &str, fichier_image: &str, note: u8) ->
 /// # Errors
 /// Casting inconnu, ou fichier qui ne s'écrit pas.
 pub fn reveler(data: &Path, id: &str) -> Result<(), String> {
-    let mut r = charger(data, id)?;
+    let _verrou = verrou();
+    let mut r = charger_sous_verrou(data, id)?;
     r.insert("revele".to_owned(), json!(true));
     ecrire(data, &r)
 }
@@ -1147,7 +1180,8 @@ fn peut_etre_par_defaut(tache: &str, workflow: &Value) -> bool {
 /// # Errors
 /// Casting pas encore révélé, modèle inconnu, témoin d'un Casting LLM, ou fichiers qui ne s'écrivent pas.
 pub fn choisir_favori(contexte: &Contexte, id: &str, workflow: &str) -> Result<(), String> {
-    let mut r = charger(&contexte.data, id)?;
+    let garde = verrou();
+    let mut r = charger_sous_verrou(&contexte.data, id)?;
     if !revele(&r) {
         return Err("Révèle d'abord les modèles".to_owned());
     }
@@ -1165,6 +1199,7 @@ pub fn choisir_favori(contexte: &Contexte, id: &str, workflow: &str) -> Result<(
     }
     r.insert("favori".to_owned(), json!(workflow));
     ecrire(&contexte.data, &r)?;
+    drop(garde);
     let (section, cle, valeur) = if tache == "reecriture" {
         let fichier = workflows_de(&r)
             .get(workflow)
@@ -1387,7 +1422,7 @@ fn executer_llm(
                 "pic_vram_go": go(pic),
             }));
             poser_champ(r, cle, "generations", Value::Array(gens.clone()));
-            ecrire(&contexte.data, r)?;
+            enregistrer_mesures(&contexte.data, r)?;
             fait += 1;
             suivi.fait(fait);
         }
@@ -1404,7 +1439,7 @@ fn executer_llm(
         };
         poser_champ(r, cle, "generations", Value::Array(gens));
         poser_champ(r, cle, "resume", resume);
-        ecrire(&contexte.data, r)?;
+        enregistrer_mesures(&contexte.data, r)?;
     }
 
     // 2. Le rendu : ComfyUI prend la carte (llama-server s'arrête) et tourne chaque prompt avec la même seed.
@@ -1436,7 +1471,7 @@ fn executer_llm(
                 );
             }
             poser_champ(r, cle, "generations", Value::Array(gens.clone()));
-            ecrire(&contexte.data, r)?;
+            enregistrer_mesures(&contexte.data, r)?;
             fait += 1;
             suivi.fait(fait);
         }
@@ -1807,6 +1842,77 @@ mod tests {
             self.a_soi = 0;
             Ok(())
         }
+    }
+
+    /// La page pendant le casting : à la deuxième génération, l'utilisateur note la première image, révèle les
+    /// modèles et choisit son favori.
+    struct Curieux {
+        faux: Faux,
+        ctx: Contexte,
+        banc: String,
+    }
+
+    impl Generateur for Curieux {
+        fn ecrire(
+            &mut self,
+            lancement: crate::llama::Lancement,
+            demande: &crate::llama::Demande,
+        ) -> Result<crate::llama::Reponse, String> {
+            self.faux.ecrire(lancement, demande)
+        }
+
+        fn televerser(&mut self, nom: &str, octets: &[u8]) -> Result<String, String> {
+            self.faux.televerser(nom, octets)
+        }
+
+        fn generer(
+            &mut self,
+            api: &Value,
+            progression: &mut dyn FnMut(u64, u64),
+            annule: &AtomicBool,
+        ) -> Result<Vec<crate::comfy_serveur::Fichier>, String> {
+            if self.faux.graphes == 1 {
+                let data = &self.ctx.data;
+                let r = charger(data, &self.banc)?;
+                let image = workflows_de(&r)
+                    .values()
+                    .flat_map(generations)
+                    .map(|g| texte(&g, "image"))
+                    .next()
+                    .unwrap();
+                let (wid, fichier) = image.split_once('/').unwrap();
+                reveler(data, &self.banc)?;
+                noter(data, &self.banc, wid, fichier, 5)?;
+                choisir_favori(&self.ctx, &self.banc, wid)?;
+            }
+            self.faux.generer(api, progression, annule)
+        }
+
+        fn liberer(&mut self) -> Result<(), String> {
+            self.faux.liberer()
+        }
+    }
+
+    #[test]
+    fn noter_et_reveler_pendant_le_casting_ne_sont_pas_ecrases() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        texte_vers_image_complet(&ctx);
+        let c = commande(&ctx, "texte_vers_image", &[], "c1".to_owned()).unwrap();
+        let banc = c.banc.clone().unwrap();
+        let partage = plateau::Partage::default();
+        partage.ajouter(c.clone());
+        let mut curieux = Curieux {
+            faux: faux_au_repos(),
+            ctx: ctx.clone(),
+            banc: banc.clone(),
+        };
+        executer(&ctx, &mut curieux, &Suivi::de(&partage, "c1"), &c).unwrap();
+        let r = charger(&ctx.data, &banc).unwrap();
+        assert_eq!(r["revele"], json!(true));
+        assert_eq!(notes(&r).len(), 1);
+        assert!(r["favori"].is_string());
+        assert_eq!(total(&r), c.nombre as usize, "les mesures sont là aussi");
     }
 
     /// Les fichiers des workflows texte vers image posés, et leurs checkpoints validés.
