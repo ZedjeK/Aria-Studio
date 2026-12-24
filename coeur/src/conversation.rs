@@ -22,6 +22,9 @@ pub const ECRIRE: &str = "ÉCRIS LE PROMPT";
 /// Les échanges d'une conversation, au plus, et la longueur d'un échange.
 pub const ECHANGES_MAX: usize = 60;
 pub const LONGUEUR_ECHANGE: usize = 4000;
+/// Une réponse du LLM renvoyée au tour suivant : son JSON dépasse vite un message tapé (jusqu'à quelques milliers de
+/// tokens), et le refuser bloquerait la conversation.
+const LONGUEUR_REPONSE: usize = 20_000;
 /// Les valeurs montrées par rubrique du guide : de quoi proposer des choix sans noyer la consigne.
 const VALEURS_GUIDE_MAX: usize = 8;
 /// En dessous de ce contexte, le catalogue ne garde que les noms de rubriques.
@@ -548,7 +551,12 @@ fn verifier_demande(d: &DemandeConversation) -> Result<(), String> {
     }
     let derniere_de_l_utilisateur = d.echanges.last().is_some_and(|e| e.role == "user");
     let valides = d.echanges.iter().all(|e| {
-        (e.role == "user" || e.role == "assistant") && e.content.chars().count() <= LONGUEUR_ECHANGE
+        let max = match e.role.as_str() {
+            "user" => LONGUEUR_ECHANGE,
+            "assistant" => LONGUEUR_REPONSE,
+            _ => return false,
+        };
+        e.content.chars().count() <= max
     });
     if !derniere_de_l_utilisateur || d.echanges.len() > ECHANGES_MAX || !valides {
         return Err("Conversation invalide ou trop longue : recommence-la".to_owned());
@@ -1095,6 +1103,16 @@ mod tests {
             .starts_with("ERREUR AS-18")
         );
         assert!(faux.demandes.is_empty());
+    }
+
+    #[test]
+    fn une_longue_reponse_du_llm_ne_bloque_pas_la_suite() {
+        let reponse = format!("{{\"prompt\": \"{}\"}}", "x".repeat(2 * LONGUEUR_ECHANGE));
+        let d = demande(&[("user", "un renard"), ("assistant", &reponse), ("user", ECRIRE)]);
+        assert_eq!(verifier_demande(&d), Ok(()));
+        // Ce que tape l'utilisateur reste borné.
+        let trop = "x".repeat(LONGUEUR_ECHANGE + 1);
+        assert!(verifier_demande(&demande(&[("user", &trop)])).is_err());
     }
 
     #[test]
