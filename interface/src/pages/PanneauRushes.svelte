@@ -41,6 +41,7 @@
     type VersPage,
   } from '../lib/rushes';
   import { badgeMeilleure, badgeVerification, peutChoisir, texteChoix } from '../lib/vision';
+  import { questionSupprimerDossier } from '../lib/dossiers';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import VerificationCreation from '../lib/composants/VerificationCreation.svelte';
@@ -79,6 +80,9 @@
   let nouveauNom = $state('');
   let renommage = $state(false);
   let confirmerVidage = $state(false);
+  /** Le dossier qu'on demande à supprimer, en attente de confirmation. */
+  let aSupprimer = $state<string | null>(null);
+  const question = $derived(aSupprimer === null ? null : questionSupprimerDossier(aSupprimer, genre));
   let occupe = $state(false);
   /** La fiche ouverte, et le menu du clic droit. */
   let fiche = $state<string | null>(null);
@@ -202,7 +206,8 @@
   }
 
   async function supprimer() {
-    const nom = onglet.dossier;
+    const nom = aSupprimer;
+    aSupprimer = null;
     if (!nom) return;
     try {
       const liberes = await supprimerDossier(nom, genre);
@@ -393,7 +398,7 @@
             </Bouton>
           {:else}
             · <button type="button" class="lien" onclick={() => ((renommage = true), (nouveauNom = onglet.dossier ?? ''))}>✎ Renommer</button>
-            · <button type="button" class="lien" onclick={() => void supprimer()}>✕ Supprimer le dossier</button>
+            · <button type="button" class="lien" onclick={() => (aSupprimer = onglet.dossier)}>✕ Supprimer le dossier</button>
           {/if}
         </div>
       {/if}
@@ -536,6 +541,16 @@
         </Bouton>
       {/if}
       <Bouton genre="discret" onclick={() => (fiche = null)}>✕ Fermer</Bouton>
+    {/snippet}
+  </Dialogue>
+{/if}
+
+{#if question}
+  <Dialogue titre={question.titre} fermer={() => (aSupprimer = null)}>
+    <p>{question.texte}</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (aSupprimer = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={() => void supprimer()}>{question?.bouton}</Bouton>
     {/snippet}
   </Dialogue>
 {/if}
