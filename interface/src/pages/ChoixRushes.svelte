@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { imageCreation, lireRushes, messageErreur, type Creation } from '../lib/api';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     max: number;
@@ -20,6 +21,14 @@
   /** `null` tant que la première lecture n'a pas répondu : « aucun rush » ne se dit qu'une fois qu'on le sait. */
   let rushes = $state<Creation[] | null>(null);
   let vignettes = $state<Record<string, string>>({});
+  /** La première lecture a raté : la grille le dit et la relance, au lieu d'annoncer « aucun rush ». */
+  let lectureEchouee = $state(false);
+  let essai = $state(0);
+
+  function relire() {
+    lectureEchouee = false;
+    essai += 1;
+  }
 
   function basculer(id: string) {
     if (selection.includes(id)) {
@@ -37,6 +46,7 @@
 
   $effect(() => {
     void version;
+    void essai;
     let annule = false;
     const creees: string[] = [];
     void (async () => {
@@ -44,6 +54,7 @@
         const lues = (await lireRushes('tous', null)).slice(0, 48);
         if (annule) return;
         rushes = lues;
+        lectureEchouee = false;
         for (const r of lues) {
           try {
             const octets = await imageCreation(r.id);
@@ -57,7 +68,7 @@
         }
       } catch (e) {
         if (!annule) {
-          rushes ??= [];
+          lectureEchouee = rushes === null;
           signaler(messageErreur(e), true);
         }
       }
@@ -70,7 +81,7 @@
 </script>
 
 {#if rushes === null}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {:else if rushes.length === 0}
   <p class="discret">Aucun rush pour l'instant : crée d'abord une image, ou prends-en une sur ton disque avec le bouton orange.</p>
 {:else}

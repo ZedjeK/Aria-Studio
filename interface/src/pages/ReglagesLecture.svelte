@@ -1,5 +1,5 @@
 <!--
-  Ce qu'une page (Réglages, Ma collection) montre tant que sa lecture n'est pas arrivée : « Lecture… », ou, quand elle a
+  Ce qu'une page ou une liste montre tant que sa lecture n'est pas arrivée : « Lecture… », ou, quand elle a
   échoué, de quoi relire sans changer de page.
 -->
 <script lang="ts">
