@@ -101,7 +101,8 @@ impl Orchestrateur {
     /// # Errors
     /// L'attente de la carte est annulée, ou ComfyUI ne démarre pas.
     pub fn comfyui(&mut self) -> Result<&mut ServeurComfy, String> {
-        if self.actif != Some(Actif::ComfyUI) {
+        // Un ComfyUI planté depuis (plus de processus, plus de réponse) se relance.
+        if self.actif != Some(Actif::ComfyUI) || !(self.comfy.vivant() || self.comfy.est_pret()) {
             self.llama.arreter();
             self.garde.attendre("ComfyUI", self.lire_vram)?;
             // Comme en v2 : ComfyUI qui n'est pas lancé réapprend les dossiers des modèles avant de démarrer.
@@ -271,6 +272,19 @@ mod tests {
         let erreur = o.comfyui().err().unwrap();
         assert!(erreur.starts_with("ComfyUI introuvable"), "{erreur}");
         assert_eq!(o.actif(), None);
+    }
+
+    #[test]
+    fn un_comfyui_plante_est_relance() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut o = orchestrateur(temp.path());
+        // Il avait démarré, puis a planté : plus de processus, plus rien sur son port.
+        o.actif = Some(Actif::ComfyUI);
+        let erreur = o
+            .comfyui()
+            .err()
+            .expect("rendu pour prêt alors qu'il ne tourne plus");
+        assert!(erreur.starts_with("ComfyUI introuvable"), "{erreur}");
     }
 
     #[test]
