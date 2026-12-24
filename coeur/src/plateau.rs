@@ -100,6 +100,9 @@ pub struct Demande {
     pub idee: Option<String>,
 }
 
+/// La longueur maximale de l'idée d'origine gardée avec une relance, en caractères.
+const LONGUEUR_IDEE_GARDEE: usize = 20_000;
+
 const fn liberte_defaut() -> f64 {
     LIBERTE_DEFAUT
 }
@@ -790,6 +793,13 @@ pub fn valider(contexte: &Contexte, demande: &Demande) -> Result<Validee, String
     let prompt = demande.prompt.trim().to_owned();
     if prompt.is_empty() {
         return Err("Écris ton idée".to_owned());
+    }
+    if demande
+        .idee
+        .as_ref()
+        .is_some_and(|i| i.chars().count() > LONGUEUR_IDEE_GARDEE)
+    {
+        return Err(format!("Idée de {LONGUEUR_IDEE_GARDEE} caractères au plus"));
     }
     let avec_references = !demande.references.is_empty();
     let id = if avec_references {
@@ -2523,5 +2533,17 @@ mod tests {
         assert_eq!(f["mode_reference"], json!("variation"));
         assert_eq!(f["liberte"], json!(0.4));
         assert_eq!(f["format"], json!(crate::retouche::FORMAT_IMAGE));
+    }
+
+    #[test]
+    fn une_idee_demesuree_est_refusee() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, KREA);
+        let demande = Demande {
+            idee: Some("a".repeat(LONGUEUR_IDEE_GARDEE + 1)),
+            ..demande("a red fox")
+        };
+        let refus = valider(&ctx, &demande).unwrap_err();
+        assert!(refus.starts_with("Idée de"), "{refus}");
     }
 }
