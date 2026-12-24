@@ -418,6 +418,10 @@ fn telecharger(
         fs::remove_file(part).map_err(|e| disque(part, &e))?;
         deja = 0;
     }
+    // Déjà tout là : redemander la suite ferait répondre 416 à chaque essai. L'empreinte tranche ensuite.
+    if deja > 0 && deja == archive.taille {
+        return Ok(());
+    }
     let (statut, mut corps) = reseau
         .ouvrir(&archive.adresse(), deja)
         .map_err(|e| format!("Téléchargement de {} impossible : {e}", archive.fichier))?;
@@ -873,6 +877,10 @@ mod tests {
                 return Ok((404, Box::new(Cursor::new(Vec::new()))));
             };
             let debut = usize::try_from(depuis).unwrap();
+            // Comme GitHub : rien à envoyer à partir de la fin du fichier.
+            if debut > 0 && debut >= octets.len() {
+                return Ok((416, Box::new(Cursor::new(Vec::new()))));
+            }
             let mut corps = octets[debut.min(octets.len())..].to_vec();
             if let Some(n) = self.coupure {
                 corps.truncate(n);
@@ -1099,6 +1107,23 @@ moteurs:
         let erreur = obtenir(archive, &archives, &reseau, &mut sans_suite).unwrap_err();
         assert!(erreur.contains("SHA-256 de serveur.zip invalide"), "{erreur}");
         assert_eq!(fs::read_dir(&archives).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn un_part_deja_complet_est_verifie_sans_redemander() {
+        let temp = tempfile::tempdir().unwrap();
+        let archives = temp.path().join(DOSSIER_ARCHIVES);
+        fs::create_dir_all(&archives).unwrap();
+        let serveur = zip(&[("llama-server.exe", "serveur")]);
+        let runtime = zip(&[("cudart64_13.dll", "cuda")]);
+        let cat = catalogue(&serveur, &runtime, None);
+        let archive = &cat.moteur("llama").unwrap().archives[0];
+        // Aria fermée après le dernier octet, avant la vérification.
+        fs::write(archives.join("serveur.zip.part"), &serveur).unwrap();
+        let reseau = github(&serveur, &runtime);
+        let chemin = obtenir(archive, &archives, &reseau, &mut sans_suite).unwrap();
+        assert_eq!(fs::read(chemin).unwrap(), serveur);
+        assert!(reseau.demandes.borrow().is_empty());
     }
 
     #[test]
