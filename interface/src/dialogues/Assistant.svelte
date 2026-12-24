@@ -32,6 +32,7 @@
     bilanPlan,
     choixInitial,
     demandesDesPacks,
+    echecInstallation,
     etatTelechargement,
     go,
     mentionMoteur,
@@ -73,6 +74,7 @@
   /** Ce que l'étape Moteurs dit d'installer : les obligatoires, et ceux qu'un pack coché demande. */
   const aInstaller = $derived(moteurs ? moteursAInstaller(moteurs.moteurs, demandes) : []);
   const installation = $derived(moteurs?.tache && !moteurs.tache.fini ? moteurs.tache : null);
+  const echec = $derived(echecInstallation(moteurs?.tache ?? null));
   const bilan = $derived(bilanPlan(packs, choisis, plan));
   const aAccepter = $derived(packs.filter((p) => choisis.includes(p.id)));
   const suivi = $derived(suiviTelechargements(suivis));
@@ -256,6 +258,7 @@
         </li>
       {/each}
     </ul>
+    {#if echec}<p class="ko" role="alert">L'installation a échoué. {echec}</p>{/if}
     {#if installation}
       <p class="discret">{installation.nom} : {installation.etape}</p>
       <progress max="1" value={fractionTache(installation) ?? 0}></progress>

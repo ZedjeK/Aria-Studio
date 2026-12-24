@@ -1,7 +1,7 @@
 // L'assistant de premier lancement, comme en v2 (web/assistant.js) : les étapes, et ce qui permet de passer à la
 // suivante, d'après ce que rend le cœur (studio_coeur::assistant).
 
-import type { EtatMoteur, Pack, PlanAssistant, Telechargement } from './api';
+import type { EtatMoteur, Pack, PlanAssistant, TacheMoteur, Telechargement } from './api';
 
 /** Les six étapes, dans l'ordre. */
 export const ETAPES = ['Ta machine', 'Moteurs', 'Ce que tu veux faire', 'Licences', 'Téléchargement', "C'est prêt"];
@@ -33,6 +33,11 @@ export function mentionMoteur(moteur: EtatMoteur, demandes: Map<string, string[]
   if (!moteur.facultatif) return '';
   const packs = demandes.get(moteur.nom);
   return moteur.statut === 'absent' && packs ? ` · pour « ${packs.join(' », « ')} »` : ' · facultatif';
+}
+
+/** Pourquoi la dernière installation d'un moteur a échoué, ou rien : en cours, réussie, ou aucune. */
+export function echecInstallation(tache: TacheMoteur | null): string | null {
+  return tache?.fini && tache.erreur ? `${tache.nom} : ${tache.erreur}` : null;
 }
 
 /** Des octets en gigaoctets ronds, comme la v2 : « 23 Go ». */

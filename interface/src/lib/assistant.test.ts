@@ -4,6 +4,7 @@ import {
   bilanPlan,
   choixInitial,
   demandesDesPacks,
+  echecInstallation,
   etatTelechargement,
   go,
   mentionMoteur,
@@ -95,6 +96,16 @@ describe("l'assistant de premier lancement", () => {
     // Pack décoché : le moteur facultatif n'est plus demandé. Installé : plus rien à en dire.
     expect(moteursAInstaller(moteurs, demandesDesPacks(packs, ['images'])).map((m) => m.nom)).toEqual(['ComfyUI']);
     expect(moteursAInstaller([moteur('PrismML', { facultatif: true, statut: 'a_jour' })], demandes)).toEqual([]);
+  });
+
+  it('dit pourquoi la dernière installation d’un moteur a échoué', () => {
+    const tache = { id: 'comfyui', nom: 'ComfyUI', etape: 'Téléchargement', fait: 1, total: 2, erreur: null, fini: false };
+    expect(echecInstallation(null)).toBeNull();
+    expect(echecInstallation(tache)).toBeNull();
+    expect(echecInstallation({ ...tache, fini: true })).toBeNull();
+    expect(echecInstallation({ ...tache, fini: true, erreur: 'Espace disque insuffisant' })).toBe(
+      'ComfyUI : Espace disque insuffisant',
+    );
   });
 
   it('dit ce que coûte la sélection', () => {
