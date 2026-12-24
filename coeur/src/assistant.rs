@@ -535,17 +535,25 @@ fn poser(liste: &mut Vec<(String, String, String)>, section: &str, cle: &str, va
     }
 }
 
-/// Règle les favoris sur ce qui est installé (packs dans l'ordre du catalogue, un pack plus bas l'emporte) et note
-/// la fin de l'assistant. Rend le récapitulatif : chaque usage avec son modèle, réglé ou pas encore là.
+/// Règle les favoris sur ce qui est installé (packs dans l'ordre du catalogue, un pack plus bas l'emporte ; un favori
+/// déjà réglé et installé reste) et note la fin de l'assistant. Rend le récapitulatif : chaque usage avec son modèle, réglé ou pas encore là.
 ///
 /// # Errors
 /// Pack inconnu, aucun pack, ou `reglages.json` qui ne s'écrit pas.
 pub fn terminer(dossier: &Dossier, modeles_dir: &Path, ids: &[String]) -> Result<Fin, String> {
     let choisis = choisis(ids)?;
     let (mut regles, mut manquants) = (Vec::new(), Vec::new());
+    let actuels = reglages::section(dossier, "favoris").unwrap_or_default();
     for (_, p) in &choisis {
         for (section, valeurs) in &p.favoris.0 {
             for (cle, valeur) in &valeurs.0 {
+                // Choisi à la main, peut-être : les packs déjà installés sont renvoyés à chaque passage.
+                let valeur = actuels
+                    .get(section)
+                    .and_then(|s| s.get(cle))
+                    .and_then(Value::as_str)
+                    .filter(|v| pret(modeles_dir, section, v))
+                    .unwrap_or(valeur);
                 let cible = if pret(modeles_dir, section, valeur) {
                     &mut regles
                 } else {
@@ -629,6 +637,7 @@ pub fn demande_essai(dossier: &Dossier, modeles_dir: &Path) -> Result<(Demande, 
         loras: Vec::new(),
         dossier: None,
         verifier: false,
+        idee: None,
     };
     let mut imposees = Map::new();
     imposees.insert("steps".to_owned(), json!(10));
@@ -835,5 +844,39 @@ mod tests {
         assert!(!demande.reecrire && demande.prompt == PROMPT_ESSAI);
         assert_eq!(demande.workflow.as_deref(), Some("qwen_image_2_1"));
         assert_eq!(imposees["steps"], 10);
+    }
+
+    #[test]
+    fn un_favori_regle_et_installe_n_est_pas_remplace() {
+        let temp = tempfile::tempdir().unwrap();
+        let (dossier, modeles) = lieux(&temp);
+        let poser_fichier = |d: &str, nom: &str| {
+            let chemin = modeles::destination(&modeles, d, nom).unwrap();
+            fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+            fs::write(&chemin, b"x").unwrap();
+        };
+        for f in fichiers(&catalogue().unwrap()[0].1).unwrap() {
+            poser_fichier(&f.dossier, &f.nom);
+        }
+        let krea = workflows::obtenir("krea2_turbo").unwrap();
+        for f in krea.manquants(&modeles) {
+            poser_fichier(f["dossier"].as_str().unwrap(), f["nom"].as_str().unwrap());
+        }
+        reglages::modifier_section(&dossier, "favoris", |favoris| {
+            // Choisi à la main et installé ; l'autre ne l'est plus.
+            favoris.insert(
+                "generation".to_owned(),
+                json!({"texte_vers_image": "krea2_turbo", "retouche": "disparu"}),
+            );
+        })
+        .unwrap();
+        let fin = terminer(&dossier, &modeles, &ids(&["images"])).unwrap();
+        let favoris = reglages::section(&dossier, "favoris").unwrap();
+        assert_eq!(favoris["generation"]["texte_vers_image"], "krea2_turbo");
+        assert_eq!(favoris["generation"]["retouche"], "qwen_image_2_1_edit");
+        assert_eq!(
+            fin.favoris.get("generation.texte_vers_image"),
+            Some(&json!("krea2_turbo"))
+        );
     }
 }

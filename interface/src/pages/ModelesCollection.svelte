@@ -42,6 +42,7 @@
     texteIdentification,
   } from '../lib/modeles';
   import { ASavoir, Bouton, Dialogue, Panneau, repeterVisible } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -50,6 +51,7 @@
   let { signaler }: Props = $props();
 
   let collection = $state<Collection | null>(null);
+  let lectureEchouee = $state(false);
   let corbeille = $state<CorbeilleModeles | null>(null);
   let lieux = $state<EtatLieux | null>(null);
   /** Les steps saisis pour chaque checkpoint à valider, par clé. */
@@ -74,6 +76,7 @@
   async function relire() {
     try {
       const [c, k, l] = await Promise.all([collectionModeles(), corbeilleModeles(), etatEmplacements()]);
+      lectureEchouee = false;
       collection = c;
       corbeille = k;
       lieux = l;
@@ -84,6 +87,7 @@
         }
       }
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -389,7 +393,7 @@
     {/if}
   </Panneau>
 {:else}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {/if}
 
 {#if lora}

@@ -114,3 +114,13 @@ export function deplacer(plans: PlanSequence[], k: number, vers: number): PlanSe
 export function retirer(plans: PlanSequence[], k: number): PlanSequence[] {
   return normaliserEnchainements(plans.filter((_, i) => i !== k));
 }
+
+/** Le bouton principal d'une séquence : son libellé, et les plans demandés (aucun : ceux qui ne sont pas à jour). */
+export function actionTournage(
+  s: Pick<Sequence, 'plans' | 'a_assembler'>,
+  indices: number[],
+): { libelle: string; demandes: number[] } {
+  if (indices.length > 0) return { libelle: 'Tourner la séquence', demandes: [] };
+  if (s.a_assembler) return { libelle: 'Assembler le film', demandes: [] };
+  return { libelle: 'Tout retourner', demandes: s.plans.map((_, k) => k) };
+}

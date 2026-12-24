@@ -132,19 +132,35 @@ pub fn registre(data: &Path) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
+/// Un fichier de suivi (un objet JSON) qu'on va réécrire : absent, il est vide ; illisible, rien ne doit le remplacer
+/// (le lire comme vide effacerait tout ce qu'il note).
+pub(crate) fn lire_pour_reecrire(chemin: &Path) -> io::Result<Map<String, Value>> {
+    let illisible = |e: &dyn std::fmt::Display| {
+        io::Error::other(format!(
+            "{} est illisible ({e}) : rien n'a été réécrit. Répare-le, ou renomme-le pour repartir d'une liste vide",
+            chemin.display()
+        ))
+    };
+    match fs::read_to_string(chemin) {
+        Ok(texte) => serde_json::from_str(&texte).map_err(|e| illisible(&e)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(e) => Err(illisible(&e)),
+    }
+}
+
 /// Un seul fil à la fois modifie le registre : la file, la corbeille, Retrouver les sources.
 static VERROU_REGISTRE: Mutex<()> = Mutex::new(());
 
 /// Modifie le registre sous verrou : relu, modifié, réécrit d'un coup.
 ///
 /// # Errors
-/// Le registre ne s'écrit pas.
+/// Le registre est illisible (il reste tel quel) ou ne s'écrit pas.
 pub fn modifier_registre<T>(
     data: &Path,
     modifier: impl FnOnce(&mut Map<String, Value>) -> T,
 ) -> io::Result<T> {
     let _verrou = VERROU_REGISTRE.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut r = registre(data);
+    let mut r = lire_pour_reecrire(&data.join("modeles.json"))?;
     let sortie = modifier(&mut r);
     ecrire_registre(data, &r)?;
     Ok(sortie)
@@ -315,15 +331,39 @@ impl Telechargeur {
             return Err(format!("Déjà installé sous un autre nom : {deja}"));
         }
         let actifs = ["attente", "en_cours", "verification"];
-        if self.partage.taches().iter().any(|t| {
-            actifs.contains(&t.etat.as_str()) && t.fiche.as_ref().is_some_and(|f| f.url == fiche.url)
-        }) {
-            return Err("Ce fichier est déjà dans la file".to_owned());
+        for t in self.partage.taches().iter() {
+            if !actifs.contains(&t.etat.as_str()) {
+                continue;
+            }
+            let Some(autre) = &t.fiche else { continue };
+            // Deux tâches vers la même place partageraient le `.part` et le second écraserait le premier (Windows
+            // ignore la casse).
+            let meme_place = t.dossier.to_lowercase() == dossier.to_lowercase()
+                && t.nom.to_lowercase() == fiche.nom.to_lowercase();
+            if autre.url == fiche.url || (meme_place && autre.sha256 == fiche.sha256) {
+                return Err("Ce fichier est déjà dans la file".to_owned());
+            }
+            if meme_place {
+                return Err(format!(
+                    "Un autre fichier de ce nom est déjà dans la file : {dossier}/{}",
+                    fiche.nom
+                ));
+            }
         }
         let part = part_de(&destination);
         let deja = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-        let libre = (self.contexte.espace_libre)(&premier_existant(&self.contexte.modeles)).unwrap_or(0);
-        if libre.saturating_sub(fiche.taille.saturating_sub(deja)) < MARGE_DISQUE {
+        // Place inconnue (lecture refusée, lecteur réseau) : pas un disque plein. Le téléchargement le dira.
+        let libre = (self.contexte.espace_libre)(&premier_existant(&self.contexte.modeles));
+        // Ce que la file doit encore écrire prend aussi sa place.
+        let attendus: u64 = self
+            .partage
+            .taches()
+            .iter()
+            .filter(|t| actifs.contains(&t.etat.as_str()))
+            .map(|t| t.taille.saturating_sub(t.recu))
+            .sum();
+        let a_ecrire = attendus.saturating_add(fiche.taille.saturating_sub(deja));
+        if libre.is_some_and(|l| l.saturating_sub(a_ecrire) < MARGE_DISQUE) {
             return Err("Espace disque insuffisant".to_owned());
         }
         let tache = Tache {
@@ -354,16 +394,16 @@ impl Telechargeur {
             .iter_mut()
             .find(|t| t.id == id)
             .ok_or_else(|| "Téléchargement inconnu".to_owned())?;
-        match tache.etat.as_str() {
-            "attente" => "annule".clone_into(&mut tache.etat),
-            "en_cours" | "verification" => {
-                self.partage
-                    .annulations
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(id.to_owned());
+        if ["attente", "en_cours", "verification"].contains(&tache.etat.as_str()) {
+            // « attente » couvre aussi la connexion en cours : le fil doit le savoir.
+            self.partage
+                .annulations
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(id.to_owned());
+            if tache.etat == "attente" {
+                "annule".clone_into(&mut tache.etat);
             }
-            _ => {}
         }
         Ok(tache.clone())
     }
@@ -482,7 +522,16 @@ fn telecharger(
     }
     partage.modifier(id, |t| t.recu = recu);
     let mut essais = 0;
+    // ✕ Annuler : le `.part` s'efface et rien n'est posé.
+    let si_annule = || -> Result<(), String> {
+        if !partage.annulee(id) {
+            return Ok(());
+        }
+        let _ = fs::remove_file(&part);
+        Err("Annulé".to_owned())
+    };
     while recu < fiche.taille {
+        si_annule()?;
         match recevoir(contexte, reseau, partage, id, fiche, &part, recu) {
             Ok(n) if n > recu => {
                 recu = n;
@@ -502,7 +551,13 @@ fn telecharger(
                 }
                 partage.modifier(id, |t| t.debit = 0.0);
                 std::thread::sleep(Duration::from_secs(1 << essais.min(5)));
+                let avant = recu;
                 recu = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                // Le fichier a avancé avant la coupure : les essais repartent, sinon un gros fichier sur une liaison
+                // instable finirait toujours en échec.
+                if recu > avant {
+                    essais = 0;
+                }
             }
             Err(Ok(arret)) => {
                 if partage.annulee(id) {
@@ -525,6 +580,14 @@ fn telecharger(
     {
         let _ = fs::remove_file(&part);
         return Err("Empreinte SHA-256 incorrecte : fichier rejeté".to_owned());
+    }
+    si_annule()?;
+    // Posé entre-temps (à la main, par une autre appli) : rien n'est remplacé.
+    if destination.exists() {
+        return Err(format!(
+            "Déjà présent : {dossier}/{}, rien n'est remplacé",
+            fiche.nom
+        ));
     }
     fs::rename(&part, &destination).map_err(|e| format!("{} : {e}", destination.display()))?;
     let cle = format!("{dossier}/{}", fiche.nom);
@@ -579,7 +642,9 @@ fn recevoir(
         _ => return Err(Ok(format!("Réponse HTTP {statut}"))),
     };
     partage.modifier(id, |t| {
-        "en_cours".clone_into(&mut t.etat);
+        if t.etat != "annule" {
+            "en_cours".clone_into(&mut t.etat);
+        }
         t.recu = recu;
     });
     let mut sortie = OpenOptions::new()
@@ -720,6 +785,199 @@ mod tests {
     }
 
     const GRAND: u64 = 1 << 40;
+
+    /// Un serveur qui s'arrête à l'ouverture ou à la fin de la réponse, le temps que le test agisse.
+    struct Retenu {
+        faux: Faux,
+        a_la_fin: bool,
+        rendez_vous: Arc<std::sync::Barrier>,
+    }
+
+    struct Pause(Box<dyn Read>, Option<Arc<std::sync::Barrier>>);
+
+    impl Read for Pause {
+        fn read(&mut self, tampon: &mut [u8]) -> io::Result<usize> {
+            let n = self.0.read(tampon)?;
+            if n == 0
+                && let Some(rendez_vous) = self.1.take()
+            {
+                rendez_vous.wait();
+                rendez_vous.wait();
+            }
+            Ok(n)
+        }
+    }
+
+    impl Reseau for Retenu {
+        fn ouvrir(
+            &self,
+            adresse: &str,
+            entetes: &[(String, String)],
+            depuis: u64,
+        ) -> io::Result<(u16, Box<dyn Read>)> {
+            if !self.a_la_fin {
+                self.rendez_vous.wait();
+                self.rendez_vous.wait();
+                return self.faux.ouvrir(adresse, entetes, depuis);
+            }
+            let (statut, corps) = self.faux.ouvrir(adresse, entetes, depuis)?;
+            Ok((
+                statut,
+                Box::new(Pause(corps, Some(Arc::clone(&self.rendez_vous)))),
+            ))
+        }
+    }
+
+    #[test]
+    fn une_place_libre_inconnue_ne_refuse_pas() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut c = contexte(&temp, 0);
+        c.espace_libre = Box::new(|_| None);
+        let t = Telechargeur::demarrer(c, Faux::default());
+        assert!(t.ajouter(fiche("petit.gguf", b"x"), "llm").is_ok());
+    }
+
+    /// Un réseau qui coupe après chaque tranche de 1 000 octets.
+    struct Hache(Vec<u8>);
+
+    struct Tranche(Cursor<Vec<u8>>, bool);
+
+    impl Read for Tranche {
+        fn read(&mut self, tampon: &mut [u8]) -> io::Result<usize> {
+            let n = self.0.read(tampon)?;
+            if n == 0 && self.1 {
+                return Err(io::Error::other("coupure"));
+            }
+            Ok(n)
+        }
+    }
+
+    impl Reseau for Hache {
+        fn ouvrir(&self, _: &str, _: &[(String, String)], depuis: u64) -> io::Result<(u16, Box<dyn Read>)> {
+            let debut = usize::try_from(depuis).unwrap();
+            let fin = (debut + 1000).min(self.0.len());
+            let tranche = Tranche(Cursor::new(self.0[debut..fin].to_vec()), fin < self.0.len());
+            Ok((if depuis > 0 { 206 } else { 200 }, Box::new(tranche)))
+        }
+    }
+
+    #[test]
+    fn une_coupure_apres_un_progres_ne_compte_pas_dans_les_essais_perdus() {
+        let temp = tempfile::tempdir().unwrap();
+        // Une coupure de plus qu'il n'y a d'essais, chacune après avoir avancé.
+        let octets = vec![9u8; 1000 * (ESSAIS_RESEAU as usize + 2)];
+        let t = Telechargeur::demarrer(contexte(&temp, GRAND), Hache(octets.clone()));
+        let tache = t.ajouter(fiche("long.gguf", &octets), "llm").unwrap();
+        let fin = attendre(&t, &tache.id);
+        assert_eq!(fin.etat, "termine", "{:?}", fin.erreur);
+    }
+
+    #[test]
+    fn la_place_des_fichiers_deja_en_file_est_comptee() {
+        let temp = tempfile::tempdir().unwrap();
+        let rendez_vous = Arc::new(std::sync::Barrier::new(2));
+        let reseau = Retenu {
+            faux: Faux::default(),
+            a_la_fin: false,
+            rendez_vous: Arc::clone(&rendez_vous),
+        };
+        // De la place pour un fichier de 1 000 octets, pas pour deux.
+        let t = Telechargeur::demarrer(contexte(&temp, MARGE_DISQUE + 1500), reseau);
+        t.ajouter(fiche("un.gguf", &[1; 1000]), "llm").unwrap();
+        rendez_vous.wait();
+        let refus = t.ajouter(fiche("deux.gguf", &[2; 1000]), "llm").unwrap_err();
+        assert_eq!(refus, "Espace disque insuffisant");
+        rendez_vous.wait();
+    }
+
+    #[test]
+    fn un_registre_illisible_n_est_pas_reecrit() {
+        let temp = tempfile::tempdir().unwrap();
+        let chemin = temp.path().join("modeles.json");
+        fs::write(&chemin, "{ \"llm/a.gguf\": {").unwrap();
+        let erreur = modifier_registre(temp.path(), |r| {
+            r.insert("llm/b.gguf".to_owned(), json!({}));
+        })
+        .unwrap_err()
+        .to_string();
+        assert!(erreur.contains("modeles.json est illisible"), "{erreur}");
+        assert_eq!(fs::read_to_string(&chemin).unwrap(), "{ \"llm/a.gguf\": {");
+    }
+
+    #[test]
+    fn un_fichier_du_meme_nom_n_est_ni_mis_en_file_ni_ecrase() {
+        let temp = tempfile::tempdir().unwrap();
+        let faux = Faux::default();
+        let octets = vec![5u8; BLOC / 2];
+        let f = fiche("petit.gguf", &octets);
+        faux.fichiers
+            .lock()
+            .unwrap()
+            .insert(f.url.clone(), octets.clone());
+        let rendez_vous = Arc::new(std::sync::Barrier::new(2));
+        let reseau = Retenu {
+            faux,
+            a_la_fin: true,
+            rendez_vous: Arc::clone(&rendez_vous),
+        };
+        let t = Telechargeur::demarrer(contexte(&temp, GRAND), reseau);
+        let tache = t.ajouter(f.clone(), "llm").unwrap();
+        // Le même nom dans le même dossier, d'ailleurs : il prendrait sa place.
+        let mut autre = fiche("Petit.gguf", b"autre modele");
+        autre.url = "https://huggingface.co/y/resolve/main/Petit.gguf".to_owned();
+        assert_eq!(
+            t.ajouter(autre, "llm").unwrap_err(),
+            "Un autre fichier de ce nom est déjà dans la file : llm/Petit.gguf"
+        );
+        let mut miroir = f;
+        miroir.url = "https://ailleurs.example/petit.gguf".to_owned();
+        assert_eq!(
+            t.ajouter(miroir, "llm").unwrap_err(),
+            "Ce fichier est déjà dans la file"
+        );
+        // Un fichier posé à la main pendant le téléchargement reste.
+        rendez_vous.wait();
+        let posee = temp.path().join("modeles/llm/petit.gguf");
+        fs::write(&posee, b"le mien").unwrap();
+        rendez_vous.wait();
+        let fin = attendre(&t, &tache.id);
+        assert_eq!(fin.etat, "erreur");
+        assert_eq!(fs::read(&posee).unwrap(), b"le mien");
+    }
+
+    #[test]
+    fn annuler_pendant_la_connexion_ou_la_derniere_lecture_annule_vraiment() {
+        for a_la_fin in [false, true] {
+            let temp = tempfile::tempdir().unwrap();
+            let faux = Faux::default();
+            let octets = vec![5u8; BLOC / 2];
+            let f = fiche("petit.gguf", &octets);
+            faux.fichiers
+                .lock()
+                .unwrap()
+                .insert(f.url.clone(), octets.clone());
+            let rendez_vous = Arc::new(std::sync::Barrier::new(2));
+            let reseau = Retenu {
+                faux,
+                a_la_fin,
+                rendez_vous: Arc::clone(&rendez_vous),
+            };
+            let t = Telechargeur::demarrer(contexte(&temp, GRAND), reseau);
+            let tache = t.ajouter(f, "llm").unwrap();
+            rendez_vous.wait();
+            t.annuler(&tache.id).unwrap();
+            rendez_vous.wait();
+            let fin = Instant::now() + Duration::from_secs(10);
+            while t.occupe() && Instant::now() < fin {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            assert_eq!(attendre(&t, &tache.id).etat, "annule", "à la fin : {a_la_fin}");
+            let posee = temp.path().join("modeles/llm/petit.gguf");
+            assert!(!posee.exists(), "à la fin : {a_la_fin}");
+            assert!(!part_de(&posee).exists(), "à la fin : {a_la_fin}");
+        }
+    }
 
     #[test]
     fn telecharge_verifie_et_inscrit_au_registre() {

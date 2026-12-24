@@ -174,6 +174,29 @@ pub fn estimation(contexte: &Contexte, s: &Sequence, indices: &[usize]) -> f64 {
     total + if indices.is_empty() { 0.0 } else { 5.0 }
 }
 
+/// Le plan part de la fin de celui d'avant : prolonger ou transition.
+fn enchaine(plan: &Value) -> bool {
+    matches!(texte(plan, "enchainement").as_str(), "prolonger" | "transition")
+}
+
+/// L'identifiant du plan placé juste avant celui d'identifiant `id`.
+fn id_precedent<'a>(liste: &'a [Value], id: Option<&Value>) -> Option<&'a Value> {
+    let k = liste.iter().position(|p| p.get("id") == id)?;
+    liste.get(k.checked_sub(1)?)?.get("id")
+}
+
+/// Le film manque, ou ne montre plus les clips des plans tels qu'ils sont (retourné, retiré, déplacé).
+fn a_assembler(data: &Path, s: &Sequence) -> bool {
+    let clips: Vec<Value> = plans(s)
+        .iter()
+        .map(|p| p.get("clip").cloned().unwrap_or(Value::Null))
+        .collect();
+    let montres = creations::fiche(data, &champ(s, "film"))
+        .ok()
+        .and_then(|f| f.get("plans").and_then(Value::as_array).cloned());
+    montres != Some(clips)
+}
+
 /// Les plans à tourner : ceux demandés (ou pas encore à jour), plus ceux qui partent du plan d'avant.
 pub fn a_tourner(s: &Sequence, demandes: &[usize]) -> Vec<usize> {
     let tous = plans(s);
@@ -184,8 +207,7 @@ pub fn a_tourner(s: &Sequence, demandes: &[usize]) -> Vec<usize> {
         (!a_jour).then_some(k)
     }));
     for (k, plan) in tous.iter().enumerate().skip(1) {
-        let enchainement = texte(plan, "enchainement");
-        if choisis.contains(&(k - 1)) && (enchainement == "prolonger" || enchainement == "transition") {
+        if choisis.contains(&(k - 1)) && enchaine(plan) {
             choisis.push(k);
         }
     }
@@ -413,6 +435,11 @@ pub fn public(contexte: &Contexte, s: &Sequence) -> Value {
     let indices = a_tourner(s, &[]);
     let mut p = s.clone();
     p.insert("a_tourner".to_owned(), json!(indices));
+    // Aucun plan à tourner, mais le film est à refaire : il s'assemble seul.
+    p.insert(
+        "a_assembler".to_owned(),
+        json!(indices.is_empty() && a_assembler(&contexte.data, s)),
+    );
     p.insert(
         "estimation_s".to_owned(),
         json!(estimation(contexte, s, &indices).round()),
@@ -632,7 +659,8 @@ fn nouvel_id() -> Result<String, String> {
 fn dossier_bobines(data: &Path, titre: &str) -> Result<String, String> {
     let nom: String = format!("Séquence {titre}")
         .chars()
-        .filter(|c| c.is_alphanumeric() || " .'’-_".contains(*c))
+        // Ce qu'accepte un nom de dossier des Bobines : « ² » ou « ½ » le feraient refuser.
+        .filter(|c| c.is_alphabetic() || c.is_ascii_digit() || " .'’-_".contains(*c))
         .take(40)
         .collect();
     let nom = nom.trim().to_owned();
@@ -719,10 +747,16 @@ pub fn modifier(contexte: &Contexte, id: &str, donnees: &Value) -> Result<Value,
         _ => contrainte_traduite(&mut s, donnees.get("contrainte_en")),
     }
     let avant = plans(&ancienne);
+    let apres = plans(&s);
     if let Some(Value::Array(ps)) = s.get_mut("plans") {
         for p in ps.iter_mut().filter_map(Value::as_object_mut) {
             let a = avant.iter().find(|a| a.get("id") == p.get("id"));
-            let change = a.is_none_or(|a| tout_change || CONTENU_PLAN.iter().any(|c| p.get(*c) != a.get(*c)));
+            let change = a.is_none_or(|a| {
+                tout_change
+                    || CONTENU_PLAN.iter().any(|c| p.get(*c) != a.get(*c))
+                    // Un autre plan le précède : son clip part de la fin d'un plan qui n'est plus avant lui.
+                    || (enchaine(a) && id_precedent(&apres, p.get("id")) != id_precedent(&avant, p.get("id")))
+            });
             let clip = a.and_then(|a| a.get("clip")).cloned().unwrap_or(Value::Null);
             p.insert("clip".to_owned(), clip);
             if change {
@@ -854,6 +888,13 @@ pub fn vider_corbeille(contexte: &Contexte) -> Result<usize, String> {
         None,
     );
     Ok(effacees)
+}
+
+/// Une des séquences `ids` prend-elle sa voix de référence dans la voix `id_voix` de la bibliothèque ?
+pub fn utilisent_voix(data: &Path, ids: &[String], id_voix: &str) -> bool {
+    let valeur = format!("{}{id_voix}", voix::PREFIXE);
+    ids.iter()
+        .any(|id| lire(data, id).is_ok_and(|s| voix_du_casting(&s).as_deref() == Some(valeur.as_str())))
 }
 
 /// Une voix de la bibliothèque est supprimée : les séquences qui l'utilisaient repassent en Auto (tous leurs plans à
@@ -1253,7 +1294,7 @@ pub fn commande_sequence(
         return Err("Plan inconnu".to_owned());
     }
     let indices = a_tourner(&s, demandes);
-    if indices.is_empty() {
+    if indices.is_empty() && !a_assembler(&contexte.data, &s) {
         return Err("Tous les plans sont à jour : choisis ceux à retourner".to_owned());
     }
     valider(contexte, &Value::Object(s.clone()), true)?;
@@ -1464,6 +1505,10 @@ pub fn executer(
         let id_clip = creations::enregistrer_clip(&contexte.data, &mp4, &affiche, &infos)?;
         enregistrer_plan(&mut s, *k, "clip", json!(&id_clip));
         enregistrer_plan(&mut s, *k, "a_jour", json!(true));
+        // Le plan qui part de la fin de celui-ci montre encore l'ancien clip : il reste à retourner si la suite échoue.
+        if plans(&s).get(k + 1).is_some_and(enchaine) {
+            enregistrer_plan(&mut s, k + 1, "a_jour", json!(false));
+        }
         suivi.image(id_clip);
         ecrire(&contexte.data, &s)?; // un plan tourné est acquis, même si la suite échoue
         if !ancien.is_empty() {
@@ -1538,6 +1583,159 @@ fn video_et_affiche(sorties: &[(String, Vec<u8>)]) -> Option<(Vec<u8>, Vec<u8>)>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Dossier;
+    use crate::comfy_serveur::Fichier;
+    use crate::llama::{self, Lancement};
+    use crate::{images, modeles};
+    use std::sync::atomic::AtomicBool;
+
+    fn contexte(temp: &tempfile::TempDir) -> Contexte {
+        let modeles_dir = temp.path().join("modeles");
+        for id in ["minimax_h3_i2v", "minimax_h3_t2v"] {
+            for f in workflows::obtenir(id).unwrap().manquants(&modeles_dir) {
+                let chemin = modeles::destination(
+                    &modeles_dir,
+                    f["dossier"].as_str().unwrap(),
+                    f["nom"].as_str().unwrap(),
+                )
+                .unwrap();
+                fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+                fs::write(chemin, b"poids").unwrap();
+            }
+        }
+        let dossier = Dossier::a(temp.path());
+        let i2v = workflows::obtenir("minimax_h3_i2v").unwrap();
+        let origine = i2v.modele_origine().unwrap();
+        workflows::valider_checkpoint(&dossier, &modeles_dir, &i2v.id, &origine, 12).unwrap();
+        Contexte {
+            dossier,
+            data: temp.path().join("data"),
+            modeles: modeles_dir,
+            moteurs: temp.path().join("moteurs"),
+            port_llama: 0,
+        }
+    }
+
+    /// Une fausse carte : chaque génération rend une vidéo et son affiche, sauf celle qui doit échouer.
+    #[derive(Default)]
+    struct Faux {
+        generations: usize,
+        /// La génération (comptée de 1) qui échoue ; `None` : jamais.
+        panne: Option<usize>,
+    }
+
+    impl Generateur for Faux {
+        fn ecrire(&mut self, _: Lancement, _: &llama::Demande) -> Result<llama::Reponse, String> {
+            Err("pas de LLM ici".to_owned())
+        }
+
+        fn televerser(&mut self, nom: &str, _: &[u8]) -> Result<String, String> {
+            Ok(nom.to_owned())
+        }
+
+        fn generer(
+            &mut self,
+            _: &Value,
+            _: &mut dyn FnMut(u64, u64),
+            _: &AtomicBool,
+        ) -> Result<Vec<Fichier>, String> {
+            self.generations += 1;
+            if self.panne == Some(self.generations) {
+                return Err("panne".to_owned());
+            }
+            let affiche = images::png(&image::RgbImage::new(64, 36)).unwrap();
+            Ok(vec![
+                ("aria_montage_00001_.mp4".to_owned(), b"video".to_vec()),
+                ("aria_montage_affiche_00001_.png".to_owned(), affiche),
+            ])
+        }
+    }
+
+    fn demande(enchainements: &[&str]) -> Value {
+        let plans: Vec<Value> = enchainements
+            .iter()
+            .map(|e| json!({"enchainement": e, "idee": "A fox runs.", "prompt": "A fox runs in the snow."}))
+            .collect();
+        json!({"titre": "Essai", "qualite": "rapide", "plans": plans})
+    }
+
+    fn tourner(ctx: &Contexte, id: &str, demandes: &[usize], panne: Option<usize>) -> Result<(), String> {
+        let c = commande_sequence(ctx, id, demandes, "c1".to_owned())?;
+        let partage = plateau::Partage::default();
+        partage.ajouter(c.clone());
+        let mut faux = Faux {
+            panne,
+            ..Faux::default()
+        };
+        executer(ctx, &mut faux, &Suivi::de(&partage, "c1"), &c)
+    }
+
+    fn a_jour(ctx: &Contexte, id: &str) -> Vec<bool> {
+        plans(&lire(&ctx.data, id).unwrap())
+            .iter()
+            .map(|p| p["a_jour"] == json!(true))
+            .collect()
+    }
+
+    #[test]
+    fn un_plan_qui_prolonge_un_plan_retourne_n_est_plus_a_jour_si_la_suite_echoue() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let s = creer(&ctx, &demande(&["texte", "prolonger", "prolonger"])).unwrap();
+        let id = texte(&s, "id");
+        tourner(&ctx, &id, &[], None).unwrap();
+        assert_eq!(a_jour(&ctx, &id), [true, true, true]);
+        // Le plan 1 est retourné, le 2 échoue : le 2 prolonge encore l'ancien clip du 1.
+        assert!(tourner(&ctx, &id, &[0], Some(2)).is_err());
+        assert_eq!(a_jour(&ctx, &id)[..2], [true, false]);
+        assert_eq!(a_tourner(&lire(&ctx.data, &id).unwrap(), &[]), [1, 2]);
+    }
+
+    #[test]
+    fn retirer_le_plan_d_avant_oblige_a_retourner_celui_qui_le_prolonge() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let s = creer(&ctx, &demande(&["texte", "couper", "prolonger"])).unwrap();
+        let id = texte(&s, "id");
+        tourner(&ctx, &id, &[], None).unwrap();
+        let mut donnees = Value::Object(lire(&ctx.data, &id).unwrap());
+        donnees["plans"].as_array_mut().unwrap().remove(1);
+        modifier(&ctx, &id, &donnees).unwrap();
+        assert_eq!(a_jour(&ctx, &id), [true, false]);
+    }
+
+    #[test]
+    fn le_film_seul_se_refait_quand_les_plans_sont_a_jour() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let s = creer(&ctx, &demande(&["texte", "couper"])).unwrap();
+        let id = texte(&s, "id");
+        // Les deux plans sortent, l'assemblage (3e génération) échoue.
+        assert!(tourner(&ctx, &id, &[], Some(3)).is_err());
+        assert_eq!(a_jour(&ctx, &id), [true, true]);
+        tourner(&ctx, &id, &[], None).unwrap();
+        let film = champ(&lire(&ctx.data, &id).unwrap(), "film");
+        assert!(!film.is_empty());
+        // Film à jour : rien à refaire.
+        assert!(tourner(&ctx, &id, &[], None).unwrap_err().contains("à jour"));
+        // Un plan retiré : les autres restent à jour, le film ne l'est plus.
+        let mut donnees = Value::Object(lire(&ctx.data, &id).unwrap());
+        donnees["plans"].as_array_mut().unwrap().remove(1);
+        let public = modifier(&ctx, &id, &donnees).unwrap();
+        assert_eq!(public["a_assembler"], json!(true));
+        tourner(&ctx, &id, &[], None).unwrap();
+        assert_ne!(champ(&lire(&ctx.data, &id).unwrap(), "film"), film);
+    }
+
+    #[test]
+    fn un_titre_avec_un_exposant_ou_une_fraction_cree_sa_sequence() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let mut d = demande(&["texte"]);
+        d["titre"] = json!("Salle de 12 m² à ½ prix");
+        let s = creer(&ctx, &d).unwrap();
+        assert_eq!(s["dossier"], "Séquence Salle de 12 m à  prix");
+    }
 
     fn sequence(v: Value) -> Sequence {
         v.as_object().cloned().unwrap()
@@ -1640,6 +1838,10 @@ mod tests {
             json!({"voix": "voix:20261122-101500-abcdef"}),
         );
         ecrire(temp.path(), &s).unwrap();
+        let ids = ["20261122-101500-abcdef".to_owned()];
+        assert!(utilisent_voix(temp.path(), &ids, "20261122-101500-abcdef"));
+        assert!(!utilisent_voix(temp.path(), &ids, "autre"));
+        assert!(!utilisent_voix(temp.path(), &[], "20261122-101500-abcdef"));
         let touchees = oublier_voix(temp.path(), "20261122-101500-abcdef", "Léa").unwrap();
         assert_eq!(touchees, ["20261122-101500-abcdef"]);
         let relue = lire(temp.path(), "20261122-101500-abcdef").unwrap();

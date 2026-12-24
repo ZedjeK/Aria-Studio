@@ -32,6 +32,7 @@
     bilanPlan,
     choixInitial,
     demandesDesPacks,
+    echecInstallation,
     etatTelechargement,
     go,
     mentionMoteur,
@@ -45,7 +46,8 @@
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
 
   interface Props {
-    fermer: (termine: boolean) => void;
+    /** `aChange` : des moteurs, des licences, des téléchargements ou des favoris ont bougé pendant qu'il était ouvert. */
+    fermer: (aChange: boolean) => void;
   }
 
   let { fermer }: Props = $props();
@@ -65,6 +67,8 @@
   let essai = $state<Commande | null>(null);
   let occupe = $state(false);
   let message = $state('');
+  /** Rien lancé : la page dessous n'a rien à relire, et garde ses saisies. */
+  let aChange = false;
 
   const modeles = $derived(lieux?.dossiers.find((d) => d.cle === 'modeles') ?? null);
   const libreModeles = $derived(lieux?.libres['modeles'] ?? null);
@@ -73,6 +77,7 @@
   /** Ce que l'étape Moteurs dit d'installer : les obligatoires, et ceux qu'un pack coché demande. */
   const aInstaller = $derived(moteurs ? moteursAInstaller(moteurs.moteurs, demandes) : []);
   const installation = $derived(moteurs?.tache && !moteurs.tache.fini ? moteurs.tache : null);
+  const echec = $derived(echecInstallation(moteurs?.tache ?? null));
   const bilan = $derived(bilanPlan(packs, choisis, plan));
   const aAccepter = $derived(packs.filter((p) => choisis.includes(p.id)));
   const suivi = $derived(suiviTelechargements(suivis));
@@ -140,13 +145,15 @@
     try {
       if (etape === 3 && choisis.length > 0) {
         await accepterLicencesAssistant(choisis);
+        aChange = true;
         const envoi = await telechargerAssistant(choisis);
         taches = envoi.ajoutes;
         enAttente = envoi.dejaEnFile;
       } else if (etape === 4) {
         fin = await terminerAssistant(packsAFinir(packs, choisis));
+        aChange = true;
       } else if (etape === 5) {
-        fermer(true);
+        fermer(aChange);
         return;
       }
       occupe = false;
@@ -166,6 +173,7 @@
   async function installer(id: string) {
     try {
       await installerMoteur(id);
+      aChange = true;
       await relireMoteurs();
     } catch (e) {
       message = messageErreur(e);
@@ -213,7 +221,7 @@
   });
 </script>
 
-<Dialogue titre="Bienvenue dans Aria Studio" fermer={() => fermer(false)}>
+<Dialogue titre="Bienvenue dans Aria Studio" fermer={() => fermer(aChange)}>
   <ol class="etapes">
     {#each ETAPES as titre, i (titre)}
       <li class:actif={i === etape} class:fait={i < etape}>{titre}</li>
@@ -237,7 +245,7 @@
         l'assistant (Réglages) avant de télécharger.
       </p>
     {:else}
-      <p class="discret">Pour mettre les modèles ailleurs : Réglages → Emplacements, avant de télécharger.</p>
+      <p class="discret">Pour mettre les modèles ailleurs : Réglages → Emplacements et clés, avant de télécharger.</p>
     {/if}
   {:else if etape === 1}
     <ul class="liste">
@@ -256,6 +264,7 @@
         </li>
       {/each}
     </ul>
+    {#if echec}<p class="ko" role="alert">L'installation a échoué. {echec}</p>{/if}
     {#if installation}
       <p class="discret">{installation.nom} : {installation.etape}</p>
       <progress max="1" value={fractionTache(installation) ?? 0}></progress>
@@ -389,7 +398,7 @@
   {#snippet pied()}
     {#if message}<span class="ko etat">{message}</span>{/if}
     {#if etape < 5}
-      <Bouton genre="discret" onclick={() => fermer(false)}>Plus tard</Bouton>
+      <Bouton genre="discret" onclick={() => fermer(aChange)}>Plus tard</Bouton>
     {/if}
     <Bouton desactive={occupe || etape === 0 || etape >= 4} onclick={() => void entrer(etape - 1)}>← Précédent</Bouton>
     <Bouton

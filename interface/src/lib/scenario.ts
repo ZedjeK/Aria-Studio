@@ -187,3 +187,58 @@ export function aideReference(
   }
   return "Pas d'image : le modèle crée tout à partir de ton idée et de tes compléments (sujet, décor, mise en scène).";
 }
+
+/** Ce qu'on demande avant d'agir sur ce qui ne se récupère pas. */
+export interface Question {
+  titre: string;
+  texte: string;
+  bouton: string;
+}
+
+/** La question avant d'enregistrer ou de supprimer un personnage ; null : rien n'est perdu, on agit. */
+export function questionPersonnage(action: 'enregistrer' | 'supprimer', nom: string, noms: string[]): Question | null {
+  // Le cœur retire les blancs autour du nom et tient compte de la casse.
+  const propre = nom.trim();
+  if (!noms.includes(propre)) return null;
+  if (action === 'enregistrer') {
+    return {
+      titre: 'Remplacer un personnage',
+      texte: `« ${propre} » est déjà enregistré : remplacer ses choix et son âge par ceux d'aujourd'hui ? Les anciens ne se récupèrent pas.`,
+      bouton: 'Remplacer',
+    };
+  }
+  return {
+    titre: 'Supprimer un personnage',
+    texte: `Supprimer « ${propre} » de tes personnages enregistrés ? Il ne se récupère pas.`,
+    bouton: 'Supprimer',
+  };
+}
+
+/** La question avant « Tout réinitialiser » ; null : il n'y a rien à perdre. */
+export function questionReinitialiser(saisie: {
+  choix: ChoixListes;
+  age: number | null;
+  texte: string;
+  precisions: string;
+  finalRetouche: boolean;
+}): Question | null {
+  const complements =
+    Object.values(saisie.choix).some((bloc) => Object.keys(bloc).length > 0) ||
+    saisie.age !== null ||
+    saisie.texte.trim() !== '' ||
+    saisie.precisions.trim() !== '';
+  if (!complements && !saisie.finalRetouche) return null;
+  const prompt = saisie.finalRetouche ? " Ton prompt final, écrit ou retouché, est remplacé par l'assemblage." : '';
+  return {
+    titre: 'Tout réinitialiser',
+    texte: `Effacer les compléments de ce sujet : listes, âge précis, texte dans l'image et précisions ?${prompt}`,
+    bouton: 'Réinitialiser',
+  };
+}
+
+/** Ce qu'il manque quand l'atelier attend une image. */
+export function texteImageManquante(atelier: 'image' | 'retouche' | 'clip', depart: 'inspirer' | 'variation' | null): string {
+  if (atelier === 'retouche') return "Choisis l'image à retoucher.";
+  if (atelier === 'clip') return 'Choisis le rush à animer.';
+  return depart === 'variation' ? "Choisis l'image à redessiner." : 'Choisis au moins une image de référence.';
+}

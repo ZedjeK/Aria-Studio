@@ -126,7 +126,7 @@ pub async fn etat_modeles(file: State<'_, Arc<Telechargeur>>) -> Result<EtatMode
     hors_interface(&file, |f| {
         let modeles = &f.contexte().modeles;
         Ok(EtatModeles {
-            workflows: installations::workflows(modeles),
+            workflows: installations::workflows(modeles, &reglages_des_workflows(&f.contexte().dossier)),
             llm: installations::llm(modeles),
             taches: f.taches(),
         })
@@ -140,29 +140,54 @@ pub fn lire_telechargements(file: State<'_, Arc<Telechargeur>>) -> Vec<Tache> {
     file.taches()
 }
 
-/// Met en file ce qui manque, comme la v2 : un fichier déjà dans la file n'est pas une erreur.
-fn mettre_en_file(
+/// Les steps validés par l'utilisateur : un checkpoint à valider ne dispense pas du modèle d'origine.
+fn reglages_des_workflows(dossier: &Dossier) -> serde_json::Map<String, serde_json::Value> {
+    studio_coeur::reglages::section(dossier, "workflows").unwrap_or_default()
+}
+
+/// Ce qu'une mise en file a donné.
+pub(crate) struct EnFile {
+    /// Les téléchargements ajoutés.
+    pub ajoutes: Vec<String>,
+    /// Les fichiers que la file avait déjà.
+    pub deja_en_file: Vec<String>,
+}
+
+/// Met en file ce qui manque, comme la v2 : un fichier déjà dans la file n'est pas une erreur. Un fichier déjà installé
+/// sous un autre nom n'empêche pas les suivants ; sa raison se dit quand il ne reste rien d'autre à mettre en file.
+pub(crate) fn mettre_en_file(
     file: &Telechargeur,
     a_faire: Vec<(studio_coeur::telechargement::Fiche, String)>,
-) -> Result<usize, String> {
-    let mut ajoutes = 0;
+) -> Result<EnFile, String> {
+    let mut envoi = EnFile {
+        ajoutes: Vec::new(),
+        deja_en_file: Vec::new(),
+    };
+    let mut deja_ailleurs = None;
     for (fiche, dossier) in a_faire {
         let nom = fiche.nom.clone();
         match file.ajouter(fiche, &dossier) {
-            Ok(_) => ajoutes += 1,
-            Err(e) if e == "Ce fichier est déjà dans la file" => {}
+            Ok(tache) => envoi.ajoutes.push(tache.id),
+            Err(e) if e == "Ce fichier est déjà dans la file" => envoi.deja_en_file.push(nom),
+            Err(e) if e.starts_with("Déjà installé sous un autre nom") => {
+                deja_ailleurs.get_or_insert(format!("{nom} : {e}"));
+            }
             Err(e) => return Err(format!("{nom} : {e}")),
         }
     }
-    Ok(ajoutes)
+    match deja_ailleurs {
+        Some(raison) if envoi.ajoutes.is_empty() && envoi.deja_en_file.is_empty() => Err(raison),
+        _ => Ok(envoi),
+    }
 }
 
 /// Met en file les fichiers manquants d'un workflow (le clic, après lecture de sa licence, vaut accord).
 #[tauri::command]
 pub async fn telecharger_workflow(file: State<'_, Arc<Telechargeur>>, id: String) -> Result<usize, String> {
     hors_interface(&file, move |f| {
-        let a_faire = installations::manquants(&f.contexte().modeles, &id)?;
-        mettre_en_file(f, a_faire)
+        let reglages = reglages_des_workflows(&f.contexte().dossier);
+        let a_faire = installations::manquants(&f.contexte().modeles, &reglages, &id)?;
+        Ok(mettre_en_file(f, a_faire)?.ajoutes.len())
     })
     .await
 }
@@ -172,7 +197,7 @@ pub async fn telecharger_workflow(file: State<'_, Arc<Telechargeur>>, id: String
 pub async fn installer_llm(file: State<'_, Arc<Telechargeur>>, fichier: String) -> Result<usize, String> {
     hors_interface(&file, move |f| {
         let a_faire = installations::llm_manquant(&f.contexte().modeles, &fichier)?;
-        mettre_en_file(f, a_faire)
+        Ok(mettre_en_file(f, a_faire)?.ajoutes.len())
     })
     .await
 }
@@ -334,4 +359,59 @@ pub async fn definir_llm_workflow(
         )
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use studio_coeur::telechargement::Fiche;
+
+    struct HorsLigne;
+
+    impl Reseau for HorsLigne {
+        fn ouvrir(&self, _: &str, _: &[(String, String)], _: u64) -> io::Result<(u16, Box<dyn Read>)> {
+            Err(io::Error::other("hors ligne"))
+        }
+    }
+
+    #[test]
+    fn un_fichier_installe_sous_un_autre_nom_n_arrete_pas_les_suivants() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let modeles = temp.path().join("modeles");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::create_dir_all(modeles.join("llm")).unwrap();
+        std::fs::write(modeles.join("llm/ancien.gguf"), b"x").unwrap();
+        std::fs::write(
+            data.join("modeles.json"),
+            r#"{"llm/ancien.gguf": {"sha256": "aa"}}"#,
+        )
+        .unwrap();
+        let file = Telechargeur::demarrer(
+            Contexte {
+                dossier: Dossier::a(temp.path()),
+                data,
+                modeles,
+                entetes: Box::new(|_| Vec::new()),
+                espace_libre: Box::new(|_| Some(1 << 40)),
+            },
+            HorsLigne,
+        );
+        let fiche = |nom: &str, sha256: Option<&str>| Fiche {
+            nom: nom.to_owned(),
+            taille: 1,
+            sha256: sha256.map(str::to_owned),
+            url: format!("https://exemple.test/{nom}"),
+            ..Fiche::default()
+        };
+        let deja = (fiche("neuf.gguf", Some("aa")), "llm".to_owned());
+        let autre = (fiche("autre.gguf", None), "llm".to_owned());
+        let envoi = mettre_en_file(&file, vec![deja.clone(), autre]).unwrap();
+        assert_eq!(envoi.ajoutes.len(), 1);
+        // Rien d'autre à mettre en file : la raison se dit.
+        assert_eq!(
+            mettre_en_file(&file, vec![deja]).err(),
+            Some("neuf.gguf : Déjà installé sous un autre nom : llm/ancien.gguf".to_owned())
+        );
+    }
 }

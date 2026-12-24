@@ -1,6 +1,7 @@
 // « 💬 M'aider à préciser » : la conversation gardée par l'interface, et ce qui en repart vers le LLM.
 
 import type { EchangeConversation, FormeConversation, TourConversation } from './api';
+import { PLANS_MAX } from './decoupage';
 
 /** Le message qui demande d'écrire le prompt (comme le cœur). */
 export const ECRIRE = 'ÉCRIS LE PROMPT';
@@ -110,4 +111,80 @@ export function cleConversation(forme: FormeConversation, plan: number | null = 
   if (forme === 'image') return 'aria-scenario-conversation';
   if (forme === 'plan') return `aria-scenario-conversation-plan-${plan ?? 0}`;
   return `aria-scenario-conversation-${forme}`;
+}
+
+/** Les conversations des plans suivent leur plan : `renumeroter` rend le nouveau rang (0 = le premier) de celui qui
+ * était au rang donné, ou null s'il disparaît (sa conversation aussi). */
+export function rangerConversations(
+  stockage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  renumeroter: (rang: number) => number | null,
+): void {
+  const avant = Array.from({ length: PLANS_MAX }, (_, k) => stockage.getItem(cleConversation('plan', k)));
+  avant.forEach((_, k) => stockage.removeItem(cleConversation('plan', k)));
+  avant.forEach((gardee, k) => {
+    const rang = gardee === null ? null : renumeroter(k);
+    if (gardee !== null && rang !== null) stockage.setItem(cleConversation('plan', rang), gardee);
+  });
+}
+
+/** Le message tapé et pas encore envoyé de la conversation `cle`. */
+export function lireSaisie(stockage: Pick<Storage, 'getItem'>, cle: string): string {
+  try {
+    return stockage.getItem(cle) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Garde ce message (vide : rien à garder). L'interface le range le temps de la fenêtre, sous la clé de sa conversation :
+ * `rangerConversations` le fait suivre son plan. */
+export function garderSaisie(stockage: Pick<Storage, 'setItem' | 'removeItem'>, cle: string, texte: string): void {
+  try {
+    if (texte === '') stockage.removeItem(cle);
+    else stockage.setItem(cle, texte);
+  } catch {
+    // stockage indisponible : le message vaut tant que la page reste ouverte
+  }
+}
+
+/** Une réponse attendue du LLM. Sa conversation change de clé si son plan bouge ; elle survit à la page quittée. */
+export interface Attente {
+  /** null : son plan a été supprimé, la réponse ne va nulle part. */
+  cle: string | null;
+  /** La conversation à montrer : avec le message parti, puis avec la réponse (ou comme avant, après un échec). */
+  messages: MessageConversation[];
+  /** Après un échec, le message à remettre dans le champ. */
+  rendu: string | null;
+}
+
+/** Les réponses attendues, et les pages à prévenir quand elles arrivent. */
+export function attentesConversation() {
+  const enAttente = new Set<Attente>();
+  const ecoutes = new Set<(attente: Attente) => void>();
+  return {
+    commencer(cle: string, messages: MessageConversation[]): Attente {
+      const attente: Attente = { cle, messages, rendu: null };
+      enAttente.add(attente);
+      return attente;
+    },
+    /** La réponse attendue de cette conversation : une page rouverte la reprend. */
+    pour: (cle: string): Attente | undefined => [...enAttente].find((a) => a.cle === cle),
+    /** Comme `rangerConversations`, pour les réponses pas encore arrivées. */
+    renumeroter(renumeroter: (rang: number) => number | null): void {
+      for (const attente of enAttente) {
+        const rang = Array.from({ length: PLANS_MAX }, (_, k) => cleConversation('plan', k)).indexOf(attente.cle ?? '');
+        if (rang < 0) continue;
+        const neuf = renumeroter(rang);
+        attente.cle = neuf === null ? null : cleConversation('plan', neuf);
+      }
+    },
+    finir(attente: Attente): void {
+      enAttente.delete(attente);
+      for (const ecoute of ecoutes) ecoute(attente);
+    },
+    ecouter(ecoute: (attente: Attente) => void): () => void {
+      ecoutes.add(ecoute);
+      return () => void ecoutes.delete(ecoute);
+    },
+  };
 }

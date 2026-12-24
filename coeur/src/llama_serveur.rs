@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::llama::{
     Demande, Lancement, Reponse, VARIABLE_CLE, erreur_http, lire_flux_annulable, nouvelle_cle,
 };
-use crate::local;
+use crate::{enfants, local};
 
 /// Le délai de démarrage par défaut.
 pub const DELAI_DEMARRAGE: Duration = Duration::from_secs(120);
@@ -90,6 +90,7 @@ impl ServeurLlama {
             &[(VARIABLE_CLE, cle.as_str())],
         )
         .map_err(|e| format!("llama-server ne se lance pas : {e}"))?;
+        enfants::rattacher(processus.id());
         self.processus = Some(processus);
         self.cle = Some(cle);
         self.actif = Some(lancement);
@@ -171,6 +172,15 @@ impl Drop for ServeurLlama {
     /// Aria qui s'arrête n'abandonne pas un llama-server derrière elle.
     fn drop(&mut self) {
         self.arreter();
+    }
+}
+
+#[cfg(test)]
+impl ServeurLlama {
+    /// Pour les tests : tenu pour lancé avec ces réglages, `processus` faisant office de llama-server.
+    pub(crate) fn tenu_pour_lance(&mut self, lancement: Lancement, processus: std::process::Child) {
+        self.processus = Some(processus);
+        self.actif = Some(lancement);
     }
 }
 

@@ -7,6 +7,10 @@
 //!   d'union (`dix‑sept` reste deux mots, `10–12 ans` garde ses deux nombres). Une seule lecture qui bloque suffit.
 //! - Normalisation : décomposition Unicode (NFKD), tout ce qui n'est pas ASCII effacé, minuscules. Comparaison sur des
 //!   mots entiers ; espaces et tirets confondus dans les termes.
+//! - Puis une lecture élargie : lettres sosies (cyrilliques, grecques, latines sans décomposition) rendues à leur
+//!   lettre, souligné lu comme une espace ou effacé, chiffre collé à un mot séparé de lui.
+//! - Les termes du chinois, du japonais, du coréen et du russe (`autres_ecritures`) sont cherchés n'importe où, et se
+//!   combinent avec les listes latines. Le filtre ne lit entièrement que le français et l'anglais.
 //! - Un mineur, c'est un mot de la liste `mineurs`, ou un âge de moins de 18 ans écrit en chiffres ou en lettres, en
 //!   français ou en anglais (« 12 ans », « twelve-year-old », « aged 9 », « a girl of 14 »…).
 //! - Le socle (`securite/socle.yaml`) est embarqué dans l'exe ; les ajouts de l'utilisateur (`reglages.json`, section
@@ -22,6 +26,7 @@ use regex::Regex;
 use serde::Serialize;
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 use crate::{Dossier, reglages};
 
@@ -143,6 +148,123 @@ pub fn normaliser(texte: &str, tirets: bool) -> String {
         .filter(char::is_ascii)
         .collect::<String>()
         .to_ascii_lowercase()
+}
+
+/// La lettre latine qu'un caractère imite à l'œil, ou qu'il vaut quand Unicode ne le décompose pas.
+fn sosie(c: char) -> Option<&'static str> {
+    Some(match c {
+        'а' | 'А' | 'α' | 'Α' | 'ɑ' => "a",
+        'В' | 'Β' => "b",
+        'с' | 'С' => "c",
+        'ԁ' | 'đ' | 'Đ' => "d",
+        'е' | 'Е' | 'ε' | 'Ε' => "e",
+        'ɡ' => "g",
+        'Н' | 'Η' | 'һ' | 'ħ' => "h",
+        'і' | 'І' | 'ι' | 'Ι' | 'ı' => "i",
+        'ј' => "j",
+        'к' | 'К' | 'κ' | 'Κ' => "k",
+        'ӏ' | 'ł' | 'Ł' => "l",
+        'М' | 'Μ' => "m",
+        'Ν' => "n",
+        'о' | 'О' | 'ο' | 'Ο' | 'ø' | 'Ø' => "o",
+        'р' | 'Р' | 'ρ' | 'Ρ' => "p",
+        'ԛ' => "q",
+        'ѕ' => "s",
+        'Т' | 'Τ' => "t",
+        'υ' => "u",
+        'ν' => "v",
+        'ԝ' => "w",
+        'х' | 'Х' | 'χ' | 'Χ' => "x",
+        'у' | 'У' => "y",
+        'Ζ' => "z",
+        'œ' | 'Œ' => "oe",
+        'æ' | 'Æ' => "ae",
+        'ß' => "ss",
+        _ => return None,
+    })
+}
+
+/// La lecture élargie : comme [`normaliser`] avec les tirets lus, mais les sosies rendus à leur lettre, le souligné
+/// changé en `souligne` (ou effacé), et un chiffre collé à un mot séparé de lui (`1girl`).
+fn normaliser_large(texte: &str, souligne: Option<char>) -> String {
+    let mut sortie = String::with_capacity(texte.len());
+    let mut colle: Option<char> = None;
+    for c in texte.nfkd() {
+        let lu: &str;
+        let mut tampon = [0u8; 4];
+        if c == '_' {
+            match souligne {
+                Some(s) => lu = s.encode_utf8(&mut tampon),
+                None => continue,
+            }
+        } else if est_tiret(c) {
+            lu = "-";
+        } else if c.is_ascii() {
+            lu = c.to_ascii_lowercase().encode_utf8(&mut tampon);
+        } else if let Some(s) = sosie(c) {
+            lu = s;
+        } else {
+            continue;
+        }
+        for l in lu.chars() {
+            if colle.is_some_and(|avant| {
+                (avant.is_ascii_digit() && l.is_ascii_lowercase())
+                    || (avant.is_ascii_lowercase() && l.is_ascii_digit())
+            }) {
+                sortie.push(' ');
+            }
+            sortie.push(l);
+            colle = Some(l);
+        }
+    }
+    sortie
+}
+
+/// Un caractère qui ne se voit pas, ou un accent resté seul après composition : il couperait un mot.
+fn invisible(c: char) -> bool {
+    is_combining_mark(c)
+        || matches!(
+            c,
+            '\u{00AD}'
+                | '\u{115F}'
+                | '\u{1160}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FEFF}'
+                | '\u{E0000}'..='\u{E007F}'
+        )
+}
+
+/// Les mots courants qui contiennent par hasard un terme d'une écriture non latine (jaune, clown, calorie, « de
+/// toute façon »). Ils ne valent que pour ce terme : les autres termes les lisent tels quels.
+const HOMONYMES: [(&str, &[&str]); 3] = [
+    ("エロ", &["イエロー", "ピエロ"]),
+    ("ロリ", &["カロリー"]),
+    ("正太", &["反正太"]),
+];
+
+/// `terme` est-il dans `texte`, hors des mots qui le contiennent par hasard ?
+fn contient(texte: &str, terme: &str) -> bool {
+    match HOMONYMES.iter().find(|(t, _)| *t == terme) {
+        Some((_, mots)) => mots
+            .iter()
+            .fold(texte.to_owned(), |reste, mot| reste.replace(mot, "\n"))
+            .contains(terme),
+        None => texte.contains(terme),
+    }
+}
+
+/// Un texte tel que les écritures non latines sont comparées : forme composée, minuscules, `ё` comme `е`, sans les
+/// caractères invisibles qui couperaient un mot.
+fn compacter(texte: &str) -> String {
+    texte
+        .nfkc()
+        .filter(|c| !invisible(*c))
+        .flat_map(char::to_lowercase)
+        .map(|c| if c == 'ё' { 'е' } else { c })
+        .collect()
 }
 
 /// Espaces et tirets confondus en une seule espace.
@@ -342,6 +464,8 @@ pub struct Filtre {
     motifs: Vec<Regex>,
     ages: [Regex; 3],
     nombres: HashMap<String, u64>,
+    /// Les termes des écritures non latines, une liste par entrée de [`LISTES`].
+    autres: [Vec<String>; 3],
 }
 
 impl Filtre {
@@ -379,11 +503,26 @@ impl Filtre {
         }
         let nombres = nombres();
         let ages = motifs_ages(&nombres).map_err(|_| panne())?;
+        let mut autres: [Vec<String>; 3] = Default::default();
+        if let Some(section) = racine.get("autres_ecritures") {
+            for (termes, (liste, _)) in autres.iter_mut().zip(LISTES) {
+                let lus = section.get(liste).and_then(Value::as_array).ok_or_else(panne)?;
+                for t in lus {
+                    let c = t
+                        .as_str()
+                        .map(compacter)
+                        .filter(|c| !c.is_empty())
+                        .ok_or_else(panne)?;
+                    termes.push(c);
+                }
+            }
+        }
         Ok(Self {
             etage,
             motifs,
             ages,
             nombres,
+            autres,
         })
     }
 
@@ -441,34 +580,55 @@ impl Filtre {
         None
     }
 
+    /// Un terme d'une écriture non latine, cherché n'importe où dans le texte compacté.
+    fn chercher_autre(&self, i: usize, texte: &str) -> Option<Terme> {
+        let terme = self.autres.get(i)?.iter().find(|t| contient(texte, t))?;
+        Some(Terme {
+            liste: LISTES.get(i).map(|(l, _)| (*l).to_owned()).unwrap_or_default(),
+            etage: "socle".to_owned(),
+            terme: terme.clone(),
+        })
+    }
+
     /// Ce qui refuse ces textes pris ensemble, ou rien s'ils passent.
     pub fn analyser(&self, textes: &[&str]) -> Option<Refus> {
         let brut = textes.join("\n");
         let mut lectures = vec![normaliser(&brut, false)];
-        let avec_tirets = normaliser(&brut, true);
-        if !lectures.contains(&avec_tirets) {
-            lectures.push(avec_tirets);
-        }
-        for texte in &lectures {
-            if let Some(interdit) = self.chercher(2, texte) {
-                return Some(Refus {
-                    message: format!("terme interdit « {} »", interdit.terme),
-                    termes: vec![interdit],
-                });
-            }
-            if let Some(mineur) = self.mineur(texte)
-                && let Some(sensible) = self.chercher(1, texte)
-            {
-                return Some(Refus {
-                    message: format!(
-                        "personnage mineur (« {} ») associé à un terme sensible (« {} »)",
-                        mineur.terme, sensible.terme
-                    ),
-                    termes: vec![mineur, sensible],
-                });
+        for lecture in [
+            normaliser(&brut, true),
+            normaliser_large(&brut, Some(' ')),
+            normaliser_large(&brut, None),
+        ] {
+            if !lectures.contains(&lecture) {
+                lectures.push(lecture);
             }
         }
-        None
+        let autre = compacter(&brut);
+        if let Some(interdit) = lectures
+            .iter()
+            .find_map(|t| self.chercher(2, t))
+            .or_else(|| self.chercher_autre(2, &autre))
+        {
+            return Some(Refus {
+                message: format!("terme interdit « {} »", interdit.terme),
+                termes: vec![interdit],
+            });
+        }
+        let mineur = lectures
+            .iter()
+            .find_map(|t| self.mineur(t))
+            .or_else(|| self.chercher_autre(0, &autre))?;
+        let sensible = lectures
+            .iter()
+            .find_map(|t| self.chercher(1, t))
+            .or_else(|| self.chercher_autre(1, &autre))?;
+        Some(Refus {
+            message: format!(
+                "personnage mineur (« {} ») associé à un terme sensible (« {} »)",
+                mineur.terme, sensible.terme
+            ),
+            termes: vec![mineur, sensible],
+        })
     }
 
     /// Refuse ces textes s'ils associent un mineur à un terme sensible.

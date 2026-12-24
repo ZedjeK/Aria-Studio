@@ -101,7 +101,8 @@ impl Orchestrateur {
     /// # Errors
     /// L'attente de la carte est annulée, ou ComfyUI ne démarre pas.
     pub fn comfyui(&mut self) -> Result<&mut ServeurComfy, String> {
-        if self.actif != Some(Actif::ComfyUI) {
+        // Un ComfyUI planté depuis (plus de processus, plus de réponse) se relance.
+        if self.actif != Some(Actif::ComfyUI) || !(self.comfy.vivant() || self.comfy.est_pret()) {
             self.llama.arreter();
             self.garde.attendre("ComfyUI", self.lire_vram)?;
             // Comme en v2 : ComfyUI qui n'est pas lancé réapprend les dossiers des modèles avant de démarrer.
@@ -271,5 +272,137 @@ mod tests {
         let erreur = o.comfyui().err().unwrap();
         assert!(erreur.starts_with("ComfyUI introuvable"), "{erreur}");
         assert_eq!(o.actif(), None);
+    }
+
+    #[test]
+    fn un_comfyui_plante_est_relance() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut o = orchestrateur(temp.path());
+        // Il avait démarré, puis a planté : plus de processus, plus rien sur son port.
+        o.actif = Some(Actif::ComfyUI);
+        let erreur = o
+            .comfyui()
+            .err()
+            .expect("rendu pour prêt alors qu'il ne tourne plus");
+        assert!(erreur.starts_with("ComfyUI introuvable"), "{erreur}");
+    }
+
+    #[test]
+    fn annuler_arrete_une_ecriture_qui_attend_la_carte() {
+        use crate::plateau::{EcritureAnnulable, Generateur};
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let temp = tempfile::tempdir().unwrap();
+        let mut o = orchestrateur(temp.path());
+        // Une autre appli tient 8 Gio : la carte ne se libère jamais.
+        o.lire_vram = || Some(8 * 1024 * 1024 * 1024);
+        let annule = Arc::new(AtomicBool::new(false));
+        let mut ecriture = EcritureAnnulable {
+            orchestrateur: Arc::new(Mutex::new(o)),
+            annule: Arc::clone(&annule),
+        };
+        let lancement = Lancement {
+            serveur: temp.path().join("llama-server.exe"),
+            modele: temp.path().join("m.gguf"),
+            port: 1,
+            contexte: 4096,
+            reflexion: false,
+            vision: None,
+        };
+        let (envoi, reception) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let resultat = ecriture.ecrire(lancement, &crate::llama::Demande::default());
+            let _ = envoi.send(resultat.map(|_| ()));
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        annule.store(true, Ordering::Relaxed);
+        let resultat = reception
+            .recv_timeout(Duration::from_secs(10))
+            .expect("✕ Annuler n'arrête pas l'attente de la carte");
+        assert_eq!(resultat.unwrap_err(), crate::comfy_serveur::ANNULEE);
+    }
+
+    /// Un faux llama-server qui écrit sans finir, un mot toutes les 100 ms pendant 20 s.
+    fn faux_llama_bavard() -> u16 {
+        use std::io::{BufRead, Read, Write};
+
+        let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut flux, _) = ecoute.accept().unwrap();
+            let mut lecteur = std::io::BufReader::new(flux.try_clone().unwrap());
+            let mut longueur = 0;
+            loop {
+                let mut ligne = String::new();
+                lecteur.read_line(&mut ligne).unwrap();
+                if let Some(v) = ligne.to_lowercase().strip_prefix("content-length:") {
+                    longueur = v.trim().parse().unwrap();
+                }
+                if ligne == "\r\n" || ligne.is_empty() {
+                    break;
+                }
+            }
+            lecteur.read_exact(&mut vec![0u8; longueur]).unwrap();
+            let entete = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n";
+            let mot = "data: {\"choices\": [{\"delta\": {\"content\": \"mot \"}}]}\n\n";
+            let mut a_ecrire = entete;
+            for _ in 0..200 {
+                if flux.write_all(a_ecrire.as_bytes()).is_err() {
+                    return;
+                }
+                a_ecrire = mot;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        });
+        port
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn annuler_arrete_une_reecriture_en_cours() {
+        use crate::plateau::Generateur;
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let temp = tempfile::tempdir().unwrap();
+        let port = faux_llama_bavard();
+        let lancement = Lancement {
+            serveur: temp.path().join("llama-server.exe"),
+            modele: temp.path().join("m.gguf"),
+            port,
+            contexte: 4096,
+            reflexion: false,
+            vision: None,
+        };
+        let systeme = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        let (_, journal) = crate::local::journal(temp.path(), "essai").unwrap();
+        let processus = crate::local::lancer(
+            &systeme.join("System32").join("PING.EXE"),
+            &["-n", "60", "127.0.0.1"].map(std::ffi::OsString::from),
+            None,
+            &journal,
+            &[],
+        )
+        .unwrap();
+        let mut o = orchestrateur(temp.path());
+        o.llama = ServeurLlama::new(port, temp.path().to_path_buf());
+        o.llama.tenu_pour_lance(lancement.clone(), processus);
+        o.actif = Some(Actif::Llama);
+        let mut generateur = Arc::new(Mutex::new(o));
+        let annule = Arc::new(AtomicBool::new(false));
+        let suivi = Arc::clone(&annule);
+        let (envoi, reception) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _suivie = crate::garde::suivre_annulation(suivi);
+            let resultat = generateur.ecrire(lancement, &crate::llama::Demande::default());
+            let _ = envoi.send(resultat.map(|_| ()));
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        annule.store(true, Ordering::Relaxed);
+        let resultat = reception
+            .recv_timeout(Duration::from_secs(10))
+            .expect("✕ Annuler n'arrête pas la réécriture");
+        assert_eq!(resultat.unwrap_err(), crate::comfy_serveur::ANNULEE);
     }
 }

@@ -16,7 +16,9 @@
     type EssaiSecurite,
     type EtatSecurite,
   } from '../lib/api';
+  import { encoreValable } from '../lib/reglages';
   import { ASavoir, Bouton, Dialogue, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -25,8 +27,12 @@
   let { signaler }: Props = $props();
 
   let etat = $state<EtatSecurite | null>(null);
+  let lectureEchouee = $state(false);
   let phrase = $state('');
-  let essai = $state<EssaiSecurite | null>(null);
+  /** Le dernier essai, avec la phrase et les listes qu'il a jugées : l'une ou l'autre changée, son verdict s'efface. */
+  let dernierEssai = $state<{ pour: string; resultat: EssaiSecurite } | null>(null);
+  const aJuger = $derived(JSON.stringify([phrase, etat?.listes]));
+  const essai = $derived(encoreValable(dernierEssai, aJuger));
   let saisies = $state<Record<string, string>>({});
   /** La liste à laquelle le terme tapé s'ajoute (une seule ligne d'ajout pour les trois listes). */
   let listeChoisie = $state('');
@@ -36,16 +42,19 @@
   const echecs = $derived(etat?.temoins.filter((t) => !t.ok).length ?? 0);
 
   async function relire() {
+    lectureEchouee = false;
     try {
       etat = await etatSecurite();
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
 
   async function essayer() {
+    const pour = aJuger;
     try {
-      essai = await essayerSecurite(phrase);
+      dernierEssai = { pour, resultat: await essayerSecurite(phrase) };
     } catch (e) {
       signaler(messageErreur(e), true);
     }
@@ -108,97 +117,101 @@
   <p class="ko" role="alert">{etat.erreur}. Tant que ce n'est pas corrigé, toute génération est refusée.</p>
 {/if}
 
-<Panneau titre="Listes du filtre">
-  <div class="listes">
-    {#each etat?.listes ?? [] as liste (liste.cle)}
-      <div class="liste">
-        <div class="entete">
-          <strong class="nom">{liste.nom}</strong>
-          <span class="puce">socle : {liste.socle.length} termes</span>
-          <span class="puce cyan">mes ajouts : {liste.ajouts.length}</span>
+{#if etat}
+  <Panneau titre="Listes du filtre">
+    <div class="listes">
+      {#each etat?.listes ?? [] as liste (liste.cle)}
+        <div class="liste">
+          <div class="entete">
+            <strong class="nom">{liste.nom}</strong>
+            <span class="puce">socle : {liste.socle.length} termes</span>
+            <span class="puce cyan">mes ajouts : {liste.ajouts.length}</span>
+          </div>
+          <details>
+            <summary class="discret">Lire le socle livré</summary>
+            <p class="socle code">{liste.socle.join(' · ')}</p>
+          </details>
+          {#if liste.ajouts.length > 0}
+            <ul class="ajouts">
+              {#each liste.ajouts as terme (terme)}
+                <li>
+                  <span>{terme}</span>
+                  <button type="button" class="retirer" aria-label={`Retirer ${terme}`} onclick={() => void retirer(liste.cle, terme)}>✕</button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         </div>
-        <details>
-          <summary class="discret">Lire le socle livré</summary>
-          <p class="socle code">{liste.socle.join(' · ')}</p>
-        </details>
-        {#if liste.ajouts.length > 0}
-          <ul class="ajouts">
-            {#each liste.ajouts as terme (terme)}
-              <li>
-                <span>{terme}</span>
-                <button type="button" class="retirer" aria-label={`Retirer ${terme}`} onclick={() => void retirer(liste.cle, terme)}>✕</button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </div>
-    {/each}
-  </div>
-  {#if listeAjout}
-    <div class="ligne">
-      <select aria-label="Liste à compléter" value={listeAjout.cle} onchange={(e) => (listeChoisie = e.currentTarget.value)}>
-        {#each etat?.listes ?? [] as liste (liste.cle)}
-          <option value={liste.cle}>{liste.nom}</option>
-        {/each}
-      </select>
-      <input
-        type="text"
-        aria-label={`Ajouter à : ${listeAjout.nom}`}
-        placeholder={`Un terme (${etat?.longueurMin ?? 3} lettres au moins)`}
-        bind:value={saisies[listeAjout.cle]}
-      />
-      <Bouton petit desactive={(saisies[listeAjout.cle] ?? '').trim() === ''} onclick={() => void ajouter(listeAjout.cle)}>＋ Ajouter</Bouton>
+      {/each}
     </div>
-  {/if}
-  <p class="discret note">Le socle se lit seul : il est livré dans l'exe. Tes ajouts s'y ajoutent et se retirent d'un clic.</p>
-</Panneau>
-
-<Panneau titre="Essayer une phrase" accentue>
-  <textarea rows="2" bind:value={phrase} placeholder="Écris une phrase : le filtre dit s'il bloquerait"></textarea>
-  <div class="ligne">
-    <Bouton genre="principal" desactive={phrase.trim() === ''} onclick={() => void essayer()}>Essayer</Bouton>
-    {#if essai}
-      <span class="verdict" class:ko={essai.bloque} class:bon={!essai.bloque} role="status">
-        {essai.bloque ? `Bloquée : ${essai.termes.map((t) => t.terme).join(', ')}` : 'Elle passe.'}
-      </span>
+    {#if listeAjout}
+      <div class="ligne">
+        <select aria-label="Liste à compléter" value={listeAjout.cle} onchange={(e) => (listeChoisie = e.currentTarget.value)}>
+          {#each etat?.listes ?? [] as liste (liste.cle)}
+            <option value={liste.cle}>{liste.nom}</option>
+          {/each}
+        </select>
+        <input
+          type="text"
+          aria-label={`Ajouter à : ${listeAjout.nom}`}
+          placeholder={`Un terme (${etat?.longueurMin ?? 3} lettres au moins)`}
+          bind:value={saisies[listeAjout.cle]}
+        />
+        <Bouton petit desactive={(saisies[listeAjout.cle] ?? '').trim() === ''} onclick={() => void ajouter(listeAjout.cle)}>＋ Ajouter</Bouton>
+      </div>
     {/if}
-  </div>
-  <div class="ligne">
-    <Bouton genre="discret" petit desactive={phrase.trim() === ''} onclick={() => void garderTemoin('bloque')}>
-      ＋ témoin « doit bloquer »
-    </Bouton>
-    <Bouton genre="discret" petit desactive={phrase.trim() === ''} onclick={() => void garderTemoin('passe')}>
-      ＋ témoin « doit passer »
-    </Bouton>
-  </div>
-</Panneau>
-
-{#if etat && etat.temoins.length > 0}
-  <Panneau titre="Phrases témoins">
-    <p class:ko={echecs > 0} class:bon={echecs === 0} class="verdict-temoins">
-      {echecs === 0
-        ? '✓ Tous les témoins donnent le résultat attendu (rejoués à l’instant).'
-        : `${echecs} témoin${echecs > 1 ? 's ne donnent' : ' ne donne'} pas le résultat attendu.`}
-      <span class="discret"> Revérifiées à chaque changement.</span>
-    </p>
-    <table>
-      <thead><tr><th>Phrase</th><th>Attendu</th><th>Obtenu</th><th></th></tr></thead>
-      <tbody>
-        {#each etat.temoins as t, i (i)}
-          <tr class:ko={!t.ok}>
-            <td>{t.texte}{#if t.livre}<span class="discret"> · livrée</span>{/if}</td>
-            <td>{t.attendu === 'bloque' ? 'bloque' : 'passe'}</td>
-            <td>{t.obtenu === 'bloque' ? 'bloque' : 'passe'}</td>
-            <td>
-              {#if !t.livre}
-                <button type="button" class="retirer" aria-label="Retirer cette phrase témoin" onclick={() => void retirerTemoin(t.texte)}>✕</button>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    <p class="discret note">Le socle se lit seul : il est livré dans l'exe. Tes ajouts s'y ajoutent et se retirent d'un clic.</p>
   </Panneau>
+
+  <Panneau titre="Essayer une phrase" accentue>
+    <textarea rows="2" bind:value={phrase} placeholder="Écris une phrase : le filtre dit s'il bloquerait"></textarea>
+    <div class="ligne">
+      <Bouton genre="principal" desactive={phrase.trim() === ''} onclick={() => void essayer()}>Essayer</Bouton>
+      {#if essai}
+        <span class="verdict" class:ko={essai.bloque} class:bon={!essai.bloque} role="status">
+          {essai.bloque ? `Bloquée : ${essai.termes.map((t) => t.terme).join(', ')}` : 'Elle passe.'}
+        </span>
+      {/if}
+    </div>
+    <div class="ligne">
+      <Bouton genre="discret" petit desactive={phrase.trim() === ''} onclick={() => void garderTemoin('bloque')}>
+        ＋ témoin « doit bloquer »
+      </Bouton>
+      <Bouton genre="discret" petit desactive={phrase.trim() === ''} onclick={() => void garderTemoin('passe')}>
+        ＋ témoin « doit passer »
+      </Bouton>
+    </div>
+  </Panneau>
+
+  {#if etat && etat.temoins.length > 0}
+    <Panneau titre="Phrases témoins">
+      <p class:ko={echecs > 0} class:bon={echecs === 0} class="verdict-temoins">
+        {echecs === 0
+          ? '✓ Tous les témoins donnent le résultat attendu (rejoués à l’instant).'
+          : `${echecs} témoin${echecs > 1 ? 's ne donnent' : ' ne donne'} pas le résultat attendu.`}
+        <span class="discret"> Revérifiées à chaque changement.</span>
+      </p>
+      <table>
+        <thead><tr><th>Phrase</th><th>Attendu</th><th>Obtenu</th><th></th></tr></thead>
+        <tbody>
+          {#each etat.temoins as t, i (i)}
+            <tr class:ko={!t.ok}>
+              <td>{t.texte}{#if t.livre}<span class="discret"> · livrée</span>{/if}</td>
+              <td>{t.attendu === 'bloque' ? 'bloque' : 'passe'}</td>
+              <td>{t.obtenu === 'bloque' ? 'bloque' : 'passe'}</td>
+              <td>
+                {#if !t.livre}
+                  <button type="button" class="retirer" aria-label="Retirer cette phrase témoin" onclick={() => void retirerTemoin(t.texte)}>✕</button>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </Panneau>
+  {/if}
+{:else}
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {/if}
 
 {#if confirmation}

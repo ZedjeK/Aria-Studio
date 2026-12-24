@@ -1542,6 +1542,8 @@ export interface Sequence {
   contrainte_en?: { fr: string; en: string };
   /** Calculés par le cœur. */
   a_tourner?: number[];
+  /** Aucun plan à tourner, mais le film manque ou montre autre chose : il s'assemble seul. */
+  a_assembler?: boolean;
   estimation_s?: number;
   duree_totale?: number;
 }

@@ -1,8 +1,13 @@
 # Migration vers Rust, Tauri 2 et Svelte 5 : table de parité
 
+> **Relevé arrêté au 2026-11-26, avant la 3.0.0.** La v3 est depuis la branche principale, et les lignes de ce tableau
+> n'ont pas été mises à jour : plusieurs « jamais essayé » ne sont plus vrais (installation par clic, menu de l'icône,
+> pont depuis la v2.4.0 dans Windows Sandbox, par exemple). Pour l'état actuel : « Limites à connaître » du
+> [README](../../README.md), la [fiche projet](../FICHE.md) et les « Non essayé » des [notes de version](../releases/).
+
 Aria Studio 2.x (Python, FastAPI, interface web servie sur `127.0.0.1:8075`, lanceur C#) passe sur le squelette
 `rust-tauri` du dépôt modèle. Ce fichier dit ce que la version 3 doit refaire pour égaler la 2.4, et ce qui est fait.
-Il vit sur la branche d'intégration et se coche PR par PR. Relevé le 2026-11-26 sur `refonte/v3` (`aec458c`, CI `tests` verte) : chaque ligne a été relue contre le code, les tests et les workflows.
+Il a vécu sur la branche d'intégration `refonte/v3`, coché PR par PR. Relevé le 2026-11-26 sur `refonte/v3` (`aec458c`, CI `tests` verte) : chaque ligne a été relue contre le code, les tests et les workflows.
 
 Une ligne n'est cochée que si la fonction marche dans la v3 **et** que ses tests existent : la ligne cite le fichier et le test. Une ligne qui dit « jamais essayé » (avec un vrai LLM, un vrai PC, une vraie v2, Claude Code) reste décochée : les tests de la CI ne remplacent pas cet essai. La CI de GitHub (`tests`) lance `tools/tester.ps1` (svelte-check, vitest, rustfmt, clippy, `cargo test`, licences) ; je n'ai pas pu lancer Rust ici.
 

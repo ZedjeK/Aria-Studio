@@ -814,7 +814,9 @@ pub fn alerte_replique(k: usize, p: &Plan) -> Vec<String> {
 /// Ce qui a le droit d'être dit (ou écrit entre guillemets) : le reste est une réplique inventée par le LLM. Sans
 /// aucune réplique nulle part, tout texte entre guillemets du LLM en est une.
 pub fn source_repliques(synopsis: &str, contrainte: &str, plans: &[Plan]) -> String {
+    // La contrainte compte aussi : une enseigne demandée entre guillemets doit rester.
     let parle = !h3::repliques(synopsis).is_empty()
+        || !h3::repliques(contrainte).is_empty()
         || plans
             .iter()
             .any(|p| !h3::repliques(&p.note).is_empty() || !p.replique.is_empty());
@@ -1056,6 +1058,17 @@ pub fn preparer(contexte: &Contexte, d: &DemandeDecoupage) -> Result<Preparation
     ];
     entrees.extend(plans.iter().map(|p| p.note.clone()));
     entrees.extend(plans.iter().map(|p| p.replique.clone()));
+    // Un seul plan à écrire : ses voisins déjà écrits partent au LLM comme contexte.
+    if let Some(k) = d.plan {
+        let voisins = [k.checked_sub(1), k.checked_add(1)];
+        entrees.extend(
+            voisins
+                .into_iter()
+                .flatten()
+                .filter_map(|j| plans.get(j))
+                .map(|p| p.prompt.clone()),
+        );
+    }
     entrees.extend(creations::textes_origine(&contexte.data, &rushes)?);
     if desc.mineur {
         entrees.push("minor".to_owned());
@@ -1567,5 +1580,49 @@ overall_soundscape: Snow crunches.\n\nnon_diegetic_music: N/A\n\nSHOT 2\nFR: Il 
         assert!(propre.ends_with(&format!("Character: {REGLE_SANS_REFERENCE}")));
         assert_eq!(mots_pour_duree(110, 5), 110);
         assert_eq!(mots_pour_duree(110, 10), 150);
+    }
+
+    #[test]
+    fn les_plans_voisins_envoyes_au_llm_passent_le_filtre() {
+        let temp = tempfile::tempdir().unwrap();
+        let modeles = temp.path().join("modeles");
+        std::fs::create_dir_all(modeles.join("llm")).unwrap();
+        std::fs::write(modeles.join("llm/mistral.gguf"), crate::gguf::essai::gguf(&[12])).unwrap();
+        let contexte = Contexte {
+            dossier: crate::Dossier::a(temp.path()),
+            data: temp.path().join("data"),
+            modeles,
+            moteurs: temp.path().join("moteurs"),
+            port_llama: 8095,
+        };
+        let ecrit = |prompt: &str| PlanDemande {
+            prompt: Some(prompt.to_owned()),
+            enchainement: "texte".to_owned(),
+            ..PlanDemande::default()
+        };
+        let mut plans = vec![ecrit("a child, nude"), ecrit(""), ecrit("She walks.")];
+        for p in &mut plans[1..] {
+            p.enchainement = "couper".to_owned();
+        }
+        let demande = DemandeDecoupage {
+            synopsis: "Une promenade au parc.".to_owned(),
+            plans,
+            plan: Some(1),
+            ..DemandeDecoupage::default()
+        };
+        let refus = preparer(&contexte, &demande).err().unwrap_or_default();
+        assert!(refus.contains("AS-18"), "{refus}");
+    }
+
+    #[test]
+    fn une_enseigne_de_la_contrainte_reste_quand_personne_ne_parle() {
+        let source = source_repliques(
+            "Elle marche.",
+            "une enseigne \"OUVERT\" au fond",
+            &[plan("texte")],
+        );
+        let (texte, retirees) = sans_repliques_inventees(&source, "A sign reading \"OUVERT\" glows.");
+        assert!(retirees.is_empty(), "{retirees:?}");
+        assert!(texte.contains("OUVERT"), "{texte}");
     }
 }

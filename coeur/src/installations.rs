@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::modeles::{self, DOSSIER_LLM};
 use crate::telechargement::Fiche;
@@ -100,13 +100,13 @@ fn dans_les_manquants(manquants: &[Value], dossier: &str, nom: &str) -> bool {
 }
 
 /// Les workflows livrés, leurs fichiers et ce qui leur manque (le checkpoint d'origine n'est pas exigé si la famille
-/// en a déjà un, comme en v2).
-pub fn workflows(modeles: &Path) -> Vec<EtatWorkflow> {
+/// en a déjà un, comme en v2). `reglages` : la section `workflows` des réglages, pour les steps validés.
+pub fn workflows(modeles: &Path, reglages: &Map<String, Value>) -> Vec<EtatWorkflow> {
     workflows::catalogue()
         .0
         .iter()
         .map(|wf| {
-            let manquants = wf.manquants(modeles);
+            let manquants = wf.a_proposer(modeles, reglages.get(&wf.id).and_then(Value::as_object));
             let fichiers: Vec<Fichier> = wf
                 .fiche
                 .get("fichiers")
@@ -147,11 +147,15 @@ pub fn workflows(modeles: &Path) -> Vec<EtatWorkflow> {
 ///
 /// # Errors
 /// Workflow inconnu.
-pub fn manquants(modeles: &Path, id: &str) -> Result<Vec<(Fiche, String)>, String> {
+pub fn manquants(
+    modeles: &Path,
+    reglages: &Map<String, Value>,
+    id: &str,
+) -> Result<Vec<(Fiche, String)>, String> {
     let wf = workflows::obtenir(id)?;
     let licence = licence(wf.fiche.get("licence")).nom;
     Ok(wf
-        .manquants(modeles)
+        .a_proposer(modeles, reglages.get(&wf.id).and_then(Value::as_object))
         .iter()
         .map(|f| {
             let url = texte(f.get("url"));
@@ -260,14 +264,14 @@ mod tests {
     fn workflows_et_ce_qui_leur_manque() {
         let temp = tempfile::tempdir().unwrap();
         let modeles = temp.path();
-        let etat = workflows(modeles);
+        let etat = workflows(modeles, &Map::new());
         assert_eq!(etat.len(), 5);
         let krea = etat.iter().find(|w| w.id == "krea2_turbo").unwrap();
         assert!(!krea.pret);
         assert!(krea.a_telecharger > 0);
         assert!(krea.fichiers.iter().all(|f| !f.present));
         assert!(!krea.licence.nom.is_empty());
-        let a_faire = manquants(modeles, "krea2_turbo").unwrap();
+        let a_faire = manquants(modeles, &Map::new(), "krea2_turbo").unwrap();
         assert_eq!(a_faire.len(), krea.fichiers.len());
         let (fiche, dossier) = &a_faire[0];
         assert!(fiche.url.starts_with("https://"));
@@ -278,10 +282,10 @@ mod tests {
         fs::create_dir_all(chemin.parent().unwrap()).unwrap();
         fs::write(&chemin, b"x").unwrap();
         assert_eq!(
-            manquants(modeles, "krea2_turbo").unwrap().len(),
+            manquants(modeles, &Map::new(), "krea2_turbo").unwrap().len(),
             a_faire.len() - 1
         );
-        assert!(manquants(modeles, "inconnu").is_err());
+        assert!(manquants(modeles, &Map::new(), "inconnu").is_err());
     }
 
     #[test]
@@ -318,12 +322,12 @@ mod tests {
 
     fn ids_des_workflows() -> Vec<String> {
         let temp = tempfile::tempdir().unwrap();
-        let tous = workflows(temp.path());
+        let tous = workflows(temp.path(), &Map::new());
         tous.into_iter().map(|w| w.id).collect()
     }
 
     fn etat(modeles: &Path, id: &str) -> EtatWorkflow {
-        let tous = workflows(modeles);
+        let tous = workflows(modeles, &Map::new());
         tous.into_iter().find(|w| w.id == id).unwrap()
     }
 
@@ -353,10 +357,10 @@ mod tests {
     fn chaque_fichier_d_un_workflow_se_telecharge() {
         let temp = tempfile::tempdir().unwrap();
         let dossiers = modeles::dossiers();
-        for wf in workflows(temp.path()) {
+        for wf in workflows(temp.path(), &Map::new()) {
             assert!(!wf.fichiers.is_empty(), "{} sans fichier", wf.id);
             assert!(!checkpoints(&wf).is_empty(), "{} sans checkpoint", wf.id);
-            let a_faire = manquants(temp.path(), &wf.id).unwrap();
+            let a_faire = manquants(temp.path(), &Map::new(), &wf.id).unwrap();
             assert_eq!(a_faire.len(), wf.fichiers.len(), "{}", wf.id);
             for (fiche, dossier) in &a_faire {
                 assert!(dossiers.contains(dossier), "{} : dossier {dossier}", wf.id);
@@ -370,7 +374,7 @@ mod tests {
     #[test]
     fn un_workflow_vide_est_incomplet_et_tout_manque() {
         let temp = tempfile::tempdir().unwrap();
-        for wf in workflows(temp.path()) {
+        for wf in workflows(temp.path(), &Map::new()) {
             let total: u64 = wf.fichiers.iter().map(|f| f.taille).sum();
             assert!(!wf.pret, "{} prêt sans rien", wf.id);
             assert_eq!(wf.a_telecharger, total, "{}", wf.id);
@@ -390,7 +394,10 @@ mod tests {
             assert!(complet.pret, "{id}");
             assert_eq!(complet.a_telecharger, 0, "{id}");
             assert!(complet.fichiers.iter().all(|f| f.present && !f.manque), "{id}");
-            assert!(manquants(temp.path(), &id).unwrap().is_empty(), "{id}");
+            assert!(
+                manquants(temp.path(), &Map::new(), &id).unwrap().is_empty(),
+                "{id}"
+            );
         }
     }
 
@@ -411,11 +418,24 @@ mod tests {
                 assert!(!wf.pret, "{id} sans {}", absent.nom);
                 assert_eq!(wf.a_telecharger, absent.taille, "{id} sans {}", absent.nom);
                 assert_eq!(wf.fichiers.iter().filter(|f| f.manque).count(), 1, "{id}");
-                let a_faire = manquants(temp.path(), &id).unwrap();
+                let a_faire = manquants(temp.path(), &Map::new(), &id).unwrap();
                 assert_eq!(a_faire.len(), 1, "{id} sans {}", absent.nom);
                 assert_eq!(a_faire[0].0.nom, absent.nom, "{id}");
             }
         }
+    }
+
+    /// Les réglages qui valident les steps d'« autre.safetensors » : sans eux, ce checkpoint ne tourne pas.
+    fn valide(id: &str) -> Map<String, Value> {
+        let reglages = serde_json::json!({"variantes": {"autre.safetensors": {"steps": 8}}});
+        Map::from_iter([(id.to_owned(), reglages)])
+    }
+
+    fn etat_avec(modeles: &Path, reglages: &Map<String, Value>, id: &str) -> EtatWorkflow {
+        workflows(modeles, reglages)
+            .into_iter()
+            .find(|w| w.id == id)
+            .unwrap()
     }
 
     #[test]
@@ -437,12 +457,12 @@ mod tests {
                 let manque = sans.fichiers.iter().any(|f| f.nom == c.nom && f.manque);
                 assert!(manque, "{id} : {} devrait manquer", c.nom);
             }
-            // Un autre checkpoint de la famille, déposé à la main : l'origine ne manque plus.
+            // Un autre checkpoint de la famille, déposé à la main et ses steps validés : l'origine ne manque plus.
             poser(modeles, &famille[0].dossier, "autre.safetensors");
-            let pret = etat(modeles, &id);
+            let pret = etat_avec(modeles, &valide(&id), &id);
             assert!(pret.pret, "{id}");
             assert_eq!(pret.a_telecharger, 0, "{id}");
-            assert!(manquants(modeles, &id).unwrap().is_empty(), "{id}");
+            assert!(manquants(modeles, &valide(&id), &id).unwrap().is_empty(), "{id}");
             // Le fichier d'origine reste absent du disque, mais il ne manque pas.
             assert!(pret.fichiers.iter().any(|f| !f.present), "{id}");
             assert!(pret.fichiers.iter().all(|f| !f.manque), "{id}");
@@ -461,10 +481,10 @@ mod tests {
                 poser(modeles, &f.dossier, &f.nom);
             }
             poser(modeles, &checkpoints(&vide)[0].dossier, "autre.safetensors");
-            let wf = etat(modeles, &id);
+            let wf = etat_avec(modeles, &valide(&id), &id);
             assert!(!wf.pret, "{id}");
             assert_eq!(wf.a_telecharger, absent.taille, "{id}");
-            let a_faire = manquants(modeles, &id).unwrap();
+            let a_faire = manquants(modeles, &valide(&id), &id).unwrap();
             assert_eq!(a_faire.len(), 1, "{id}");
             assert_eq!(a_faire[0].0.nom, absent.nom, "{id}");
             assert_eq!(wf.fichiers.iter().filter(|f| f.manque).count(), 1, "{id}");

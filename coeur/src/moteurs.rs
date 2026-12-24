@@ -42,6 +42,8 @@ const SUFFIXE_NOUVEAU: &str = ".new";
 const SUFFIXE_EXTRAIT: &str = ".extrait";
 const SUFFIXE_PRECEDENT: &str = ".prev";
 const SUFFIXE_ECHANGE: &str = ".echange";
+/// La version précédente, mise de côté le temps qu'une autre prenne sa place.
+const SUFFIXE_ECARTE: &str = ".prev.ecarte";
 const BLOC: usize = 1024 * 1024;
 
 /// La fiche `.aria-moteur.json` : quelle version Aria a installée, et depuis quelles archives.
@@ -418,6 +420,10 @@ fn telecharger(
         fs::remove_file(part).map_err(|e| disque(part, &e))?;
         deja = 0;
     }
+    // Déjà tout là : redemander la suite ferait répondre 416 à chaque essai. L'empreinte tranche ensuite.
+    if deja > 0 && deja == archive.taille {
+        return Ok(());
+    }
     let (statut, mut corps) = reseau
         .ouvrir(&archive.adresse(), deja)
         .map_err(|e| format!("Téléchargement de {} impossible : {e}", archive.fichier))?;
@@ -683,25 +689,42 @@ pub fn mettre_en_place(prepare: Prepare, occupe: bool) -> Result<Fiche, String> 
 
 fn echanger(dossier: &Path, nouveau: &Path) -> Result<(), String> {
     let precedent = suffixe(dossier, SUFFIXE_PRECEDENT);
+    let ecarte = suffixe(dossier, SUFFIXE_ECARTE);
     let nom = dossier
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     if dossier.exists() {
+        // La précédente est gardée tant que l'actuelle n'a pas pris sa place.
         if precedent.exists() {
-            fs::remove_dir_all(&precedent).map_err(|e| disque(&precedent, &e))?;
+            if ecarte.exists() {
+                fs::remove_dir_all(&ecarte).map_err(|e| disque(&ecarte, &e))?;
+            }
+            fs::rename(&precedent, &ecarte).map_err(|e| disque(&precedent, &e))?;
         }
         fs::rename(dossier, &precedent).map_err(|_| {
+            if ecarte.exists() {
+                let _ = fs::rename(&ecarte, &precedent);
+            }
             format!("{nom} est en cours d'utilisation (un fichier y est ouvert) : rien n'a changé")
         })?;
     }
     fs::rename(nouveau, dossier).map_err(|e| {
-        // Le nouveau n'a pas pu prendre la place : l'ancien revient.
-        if !dossier.exists() && precedent.exists() {
-            let _ = fs::rename(&precedent, dossier);
+        // Le nouveau n'a pas pu prendre la place : l'ancien revient, et la précédente avec lui.
+        if !dossier.exists()
+            && precedent.exists()
+            && fs::rename(&precedent, dossier).is_ok()
+            && ecarte.exists()
+        {
+            let _ = fs::rename(&ecarte, &precedent);
         }
         disque(dossier, &e)
-    })
+    })?;
+    if ecarte.exists() {
+        // Au pire elle reste de côté, et s'efface au prochain échange.
+        let _ = fs::remove_dir_all(&ecarte);
+    }
+    Ok(())
 }
 
 /// Revient à la version précédente du moteur (échange avec `<dossier>.prev`) et rend la fiche de celle qui revient
@@ -873,6 +896,10 @@ mod tests {
                 return Ok((404, Box::new(Cursor::new(Vec::new()))));
             };
             let debut = usize::try_from(depuis).unwrap();
+            // Comme GitHub : rien à envoyer à partir de la fin du fichier.
+            if debut > 0 && debut >= octets.len() {
+                return Ok((416, Box::new(Cursor::new(Vec::new()))));
+            }
             let mut corps = octets[debut.min(octets.len())..].to_vec();
             if let Some(n) = self.coupure {
                 corps.truncate(n);
@@ -1102,6 +1129,23 @@ moteurs:
     }
 
     #[test]
+    fn un_part_deja_complet_est_verifie_sans_redemander() {
+        let temp = tempfile::tempdir().unwrap();
+        let archives = temp.path().join(DOSSIER_ARCHIVES);
+        fs::create_dir_all(&archives).unwrap();
+        let serveur = zip(&[("llama-server.exe", "serveur")]);
+        let runtime = zip(&[("cudart64_13.dll", "cuda")]);
+        let cat = catalogue(&serveur, &runtime, None);
+        let archive = &cat.moteur("llama").unwrap().archives[0];
+        // Aria fermée après le dernier octet, avant la vérification.
+        fs::write(archives.join("serveur.zip.part"), &serveur).unwrap();
+        let reseau = github(&serveur, &runtime);
+        let chemin = obtenir(archive, &archives, &reseau, &mut sans_suite).unwrap();
+        assert_eq!(fs::read(chemin).unwrap(), serveur);
+        assert!(reseau.demandes.borrow().is_empty());
+    }
+
+    #[test]
     fn annuler_garde_le_part_pour_reprendre() {
         let temp = tempfile::tempdir().unwrap();
         let archives = temp.path().join(DOSSIER_ARCHIVES);
@@ -1213,6 +1257,40 @@ moteurs:
         })[0];
         assert_eq!(e.statut, Statut::Different);
         assert_eq!(e.version_installee.as_deref(), Some("b1"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn un_echange_refuse_garde_la_version_precedente() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = temp.path().join("llama");
+        for (nom, version) in [
+            ("llama", "actuelle"),
+            ("llama.prev", "d'avant"),
+            ("llama.new", "neuve"),
+        ] {
+            fs::create_dir_all(temp.path().join(nom)).unwrap();
+            fs::write(temp.path().join(nom).join("version.txt"), version).unwrap();
+        }
+        // Un fichier ouvert sans partage : Windows refuse de renommer le dossier.
+        let ouvert = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(dossier.join("version.txt"))
+            .unwrap();
+        let nouveau = temp.path().join("llama.new");
+        let erreur = echanger(&dossier, &nouveau).unwrap_err();
+        assert!(erreur.ends_with("rien n'a changé"), "{erreur}");
+        let avant = temp.path().join("llama.prev").join("version.txt");
+        assert_eq!(fs::read_to_string(&avant).unwrap(), "d'avant");
+        // Libéré, l'échange se fait et ne laisse rien d'autre.
+        drop(ouvert);
+        echanger(&dossier, &nouveau).unwrap();
+        assert_eq!(fs::read_to_string(dossier.join("version.txt")).unwrap(), "neuve");
+        assert_eq!(fs::read_to_string(&avant).unwrap(), "actuelle");
+        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 2);
     }
 
     #[test]

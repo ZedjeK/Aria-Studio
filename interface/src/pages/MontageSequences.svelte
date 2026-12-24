@@ -4,6 +4,18 @@
   retouche, on règle le tournage (personnage, voix, checkpoint, résolution, LoRA) et on tourne. Un plan modifié n'est
   plus « à jour » : il sera retourné, avec ceux qui partent de lui.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** La séquence ouverte, ses changements non enregistrés compris. */
+  interface Saisies {
+    courante: import('../lib/api').Sequence | null;
+    modifiee: boolean;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import {
@@ -31,6 +43,7 @@
   import {
     AIDE_ENCHAINEMENT,
     aTourner,
+    actionTournage,
     avecRush,
     DEPARTS,
     deplacer,
@@ -43,6 +56,7 @@
     SUITES,
   } from '../lib/sequences';
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import VideoCreation from '../lib/composants/VideoCreation.svelte';
@@ -76,10 +90,14 @@
     agir: () => void | Promise<void>;
   }
 
+  const gardees = saisies.lire();
+
   let etat = $state<EtatSequences | null>(null);
-  let courante = $state<Sequence | null>(null);
-  let modifiee = $state(false);
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  /** La lecture des séquences a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
+  let courante = $state<Sequence | null>(gardees ? gardees.courante : null);
+  let modifiee = $state(gardees ? gardees.modifiee : false);
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   let voixGardees = $state<VoixBibliotheque[]>([]);
   let clipsVoix = $state<Creation[]>([]);
   let erreur = $state('');
@@ -97,6 +115,9 @@
   const enTournage = $derived(courante?.id ? (etat?.enTournage.includes(courante.id) ?? false) : false);
   const bloque = $derived(occupe || enTournage);
   const indices = $derived(courante ? aTourner(courante.plans) : []);
+  const action = $derived(courante ? actionTournage(courante, indices) : null);
+  /** Rien à tourner, le film reste à assembler. */
+  const filmSeul = $derived(indices.length === 0 && courante?.a_assembler === true);
   const qualite = $derived(options.qualites.find((q) => q.cle === courante?.qualite));
   const estimation = $derived(
     courante && qualite && opts ? estimationSequence(courante, indices, qualite, opts) : 0,
@@ -136,12 +157,14 @@
   }
 
   async function relire() {
+    lectureEchouee = false;
     try {
       etat = await lireSequences();
       const ouverte = courante?.id ? etat.sequences.find((s) => s.id === courante?.id) : undefined;
       if (!courante) afficher(etat.sequences[0] ?? sequenceVide(etat.options.modeleDefaut));
       else if (ouverte && !nonEnregistree) afficher(ouverte); // les plans tournés depuis
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -190,12 +213,15 @@
     if ((nonEnregistree || !courante.id) && !(await enregistrer())) return;
     const id = courante.id;
     if (!id) return;
-    // Rien à tourner : « Tout retourner ».
-    const demandes = plans.length > 0 || indices.length > 0 ? plans : courante.plans.map((_, k) => k);
+    const assemblage = plans.length === 0 && filmSeul;
     occupe = true;
     try {
-      await tournerSequence(id, demandes);
-      signaler('Séquence en file : les plans se tournent dans l’ordre, puis le film est assemblé.');
+      await tournerSequence(id, plans);
+      signaler(
+        assemblage
+          ? 'Assemblage du film en file.'
+          : 'Séquence en file : les plans se tournent dans l’ordre, puis le film est assemblé.',
+      );
       enFile();
       etat = await lireSequences();
     } catch (e) {
@@ -360,7 +386,17 @@
     }
   });
 
+  $effect(() => {
+    saisies.garder({
+      courante: $state.snapshot(courante),
+      modifiee,
+      lignesLoras: $state.snapshot(lignesLoras),
+    });
+  });
+
   onMount(() => {
+    // Des LoRA ajoutées depuis la dernière visite reçoivent leur ligne.
+    if (gardees) lignesLoras = lignesPour(workflow.loras, lignesLoras);
     void relire();
     void relireVoix();
   });
@@ -369,7 +405,7 @@
 <div bind:this={cadre}></div>
 <Panneau titre="Séquence" accentue>
   {#if !etat || !courante || !opts}
-    <p class="discret">Lecture…</p>
+    <ReglagesLecture echec={!etat && lectureEchouee} {relire} />
   {:else}
     <div class="ligne">
       <label class="large">
@@ -626,10 +662,16 @@
       <span class="discret">
         {indices.length > 0
           ? `${indices.length} plan${indices.length > 1 ? 's' : ''} à tourner · ≈ ${dureeLisible(estimation)} sur la carte de la mesure`
-          : 'Tous les plans sont à jour'} · film d'environ {dureeFilm} s
+          : filmSeul
+            ? 'Tous les plans sont à jour, le film reste à assembler'
+            : 'Tous les plans sont à jour'} · film d'environ {dureeFilm} s
       </span>
-      <Bouton genre="principal" desactive={bloque || workflow.modeles.length === 0} onclick={() => void tourner()}>
-        {indices.length > 0 ? 'Tourner la séquence' : 'Tout retourner'}
+      <Bouton
+        genre="principal"
+        desactive={bloque || workflow.modeles.length === 0}
+        onclick={() => void tourner(action?.demandes)}
+      >
+        {action?.libelle}
       </Bouton>
     </div>
 

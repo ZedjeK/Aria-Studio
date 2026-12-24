@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek};
 use std::path::Path;
 
 /// Types que le llama.cpp officiel épinglé (catalogue/moteurs.yaml, b11734) sait lire : de 0 à 42.
@@ -16,6 +16,8 @@ pub const TYPES_OFFICIELS: u32 = 43;
 const MAXI: u64 = 100_000_000;
 const CHAINE: u32 = 8;
 const TABLEAU: u32 = 9;
+/// Les tableaux dans un tableau : au-delà, fichier forgé ou abîmé (chaque niveau prend de la pile).
+const EMBOITES_MAXI: u8 = 4;
 
 /// Taille des valeurs fixes des métadonnées, par type GGUF (8 chaîne et 9 tableau ont leur propre longueur).
 fn taille_fixe(type_: u32) -> Option<u64> {
@@ -58,13 +60,13 @@ impl<R: Read + Seek> Lecteur<R> {
 
     fn sauter(&mut self, octets: u64) -> Result<(), String> {
         let octets = i64::try_from(octets).map_err(|_| "GGUF illisible".to_owned())?;
+        // `seek` viderait le tampon de `BufReader` à chaque saut : le même mégaoctet serait relu sans cesse.
         self.entree
-            .seek(SeekFrom::Current(octets))
-            .map(|_| ())
+            .seek_relative(octets)
             .map_err(|e| format!("GGUF illisible : {e}"))
     }
 
-    fn sauter_valeur(&mut self, type_: u32) -> Result<(), String> {
+    fn sauter_valeur(&mut self, type_: u32, emboites: u8) -> Result<(), String> {
         if let Some(taille) = taille_fixe(type_) {
             return self.sauter(taille);
         }
@@ -74,13 +76,16 @@ impl<R: Read + Seek> Lecteur<R> {
                 self.sauter(n)
             }
             TABLEAU => {
+                if emboites >= EMBOITES_MAXI {
+                    return Err("GGUF illisible : tableaux trop emboîtés".to_owned());
+                }
                 let type_element = self.u32()?;
                 let n = self.compte()?;
                 if let Some(taille) = taille_fixe(type_element) {
                     self.sauter(taille * n)
                 } else {
                     for _ in 0..n {
-                        self.sauter_valeur(type_element)?;
+                        self.sauter_valeur(type_element, emboites + 1)?;
                     }
                     Ok(())
                 }
@@ -112,7 +117,7 @@ pub fn types_tenseurs_de(entree: impl Read + Seek) -> Result<BTreeSet<u32>, Stri
         let nom = l.compte()?;
         l.sauter(nom)?;
         let type_ = l.u32()?;
-        l.sauter_valeur(type_)?;
+        l.sauter_valeur(type_, 0)?;
     }
     let mut types = BTreeSet::new();
     for _ in 0..tenseurs {
@@ -185,7 +190,7 @@ pub(crate) mod essai {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
+    use std::io::{Cursor, SeekFrom};
 
     #[test]
     fn lit_les_types_des_tenseurs() {
@@ -203,6 +208,57 @@ mod tests {
         assert!(types_inconnus(&standard).unwrap().is_empty());
         assert_eq!(types_inconnus(&ternaire).unwrap(), vec![142, 143]);
         assert!(types_inconnus(&temp.path().join("absent.gguf")).is_err());
+    }
+
+    /// Compte ce qui est réellement lu du fichier.
+    struct Compteur(Cursor<Vec<u8>>, std::rc::Rc<std::cell::Cell<usize>>);
+
+    impl Read for Compteur {
+        fn read(&mut self, tampon: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.0.read(tampon)?;
+            self.1.set(self.1.get() + n);
+            Ok(n)
+        }
+    }
+
+    impl Seek for Compteur {
+        fn seek(&mut self, ou: SeekFrom) -> std::io::Result<u64> {
+            self.0.seek(ou)
+        }
+    }
+
+    #[test]
+    fn un_saut_garde_le_tampon_deja_lu() {
+        let octets = essai::gguf(&[1; 200]);
+        let taille = octets.len();
+        let lus = std::rc::Rc::new(std::cell::Cell::new(0));
+        let compteur = Compteur(Cursor::new(octets), lus.clone());
+        types_tenseurs_de(BufReader::with_capacity(1 << 16, compteur)).unwrap();
+        assert!(
+            lus.get() <= taille,
+            "{} octets lus pour un fichier de {taille}",
+            lus.get()
+        );
+    }
+
+    #[test]
+    fn des_tableaux_emboites_sans_fin_sont_refuses() {
+        let mut o = b"GGUF".to_vec();
+        o.extend_from_slice(&3u32.to_le_bytes());
+        o.extend_from_slice(&0u64.to_le_bytes());
+        o.extend_from_slice(&1u64.to_le_bytes());
+        o.extend_from_slice(&1u64.to_le_bytes());
+        o.push(b'a');
+        // Une métadonnée « tableau d'un tableau d'un tableau… » : sans borne, la pile déborde et Aria s'arrête.
+        o.extend_from_slice(&TABLEAU.to_le_bytes());
+        for _ in 0..200_000 {
+            o.extend_from_slice(&TABLEAU.to_le_bytes());
+            o.extend_from_slice(&1u64.to_le_bytes());
+        }
+        assert_eq!(
+            types_tenseurs_de(Cursor::new(o)).unwrap_err(),
+            "GGUF illisible : tableaux trop emboîtés"
+        );
     }
 
     #[test]

@@ -6,6 +6,14 @@
   d'un coup. 💬 M'aider à préciser l'histoire écrit le fil en conversation. Le personnage et le décor viennent des
   compléments. Puis la séquence part au Montage (créée, ou mise à jour), prête à tourner. Le brouillon est gardé.
 -->
+<script module lang="ts">
+  import type { Decoupe } from '../lib/api';
+  import { boite } from '../lib/livraisons';
+
+  /** L'atelier est détruit quand on le quitte : une écriture en cours attend ici son retour. */
+  const llmDecoupage = boite<number | 'tout', { plan: number | null; decoupe: Decoupe }>();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import {
@@ -30,6 +38,7 @@
     TYPES_DEPART,
     TYPES_SUITE,
     alertesJusqua,
+    appliquerDecoupage,
     alertesRenumerotees,
     compterMots,
     corrigerEnchainements,
@@ -43,7 +52,6 @@
     nouveauPlan,
     plansDemande,
     plansPourMontage,
-    poserPlan,
     redimensionner,
     remplisAuDela,
     retirer,
@@ -51,12 +59,13 @@
     traductionValide,
     type EtatDecoupage,
   } from '../lib/decoupage';
+  import { rangerConversations } from '../lib/conversation';
   import { etatVide, versIdee } from '../lib/directions';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
-  import ScenarioConversation from './ScenarioConversation.svelte';
+  import ScenarioConversation, { attentes } from './ScenarioConversation.svelte';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
   import ScenarioDirections from './ScenarioDirections.svelte';
   import ScenarioEtape from './ScenarioEtape.svelte';
@@ -114,7 +123,7 @@
   let durees = $state<number[]>([5, 8, 10, 15]);
   let formats = $state<string[]>([]);
   /** Le LLM écrit : tous les plans, ou celui-ci. */
-  let ecriture = $state<'tout' | number | null>(null);
+  let ecriture = $state<'tout' | number | null>(llmDecoupage.enCours());
   let envoi = $state(false);
   let erreurEnvoi = $state('');
   let question = $state<Question | null>(null);
@@ -162,20 +171,10 @@
   async function ecrire(plan: number | null) {
     if (occupe) return;
     ecriture = plan ?? 'tout';
+    const livrer = llmDecoupage.commencer(ecriture);
     try {
       const r = await decouperSequence(demande(plan));
-      if (plan === null) {
-        e.plans = e.plans.map((p, k) => {
-          const ecrit = r.plans[k];
-          return ecrit ? poserPlan(p, ecrit) : p;
-        });
-      } else {
-        const ecrit = r.plans[0];
-        const p = e.plans[plan];
-        if (ecrit && p) e.plans[plan] = poserPlan(p, ecrit);
-      }
-      e.alertes = majAlertes(e.alertes, r.alertes, plan);
-      e.contrainteEn = r.contrainteEn;
+      livrer({ plan, decoupe: r });
       signaler(
         plan === null
           ? `${r.llm} · tous les plans écrits en ${r.dureeS} s : relis-les, retouche si besoin.`
@@ -184,7 +183,7 @@
     } catch (err) {
       signaler(estAnnulation(err) ? 'Écriture annulée.' : messageErreur(err), !estAnnulation(err));
     } finally {
-      ecriture = null;
+      llmDecoupage.finir();
     }
   }
 
@@ -205,6 +204,8 @@
   function changerNombre(n: number) {
     const remplis = remplisAuDela(e.plans, n);
     const appliquer = () => {
+      const gardes = Math.min(n, e.plans.length);
+      suivreConversations((r) => (r < gardes ? r : null));
       e.plans = redimensionner(e.plans, n, e.reference);
       e.alertes = alertesJusqua(e.alertes, n);
     };
@@ -233,13 +234,26 @@
     ouverts = o;
   }
 
+  /** Les conversations 💬 sont gardées par rang : elles suivent leur plan. */
+  function suivreConversations(renumeroter: (rang: number) => number | null) {
+    attentes.renumeroter(renumeroter);
+    try {
+      rangerConversations(localStorage, renumeroter);
+      rangerConversations(sessionStorage, renumeroter);
+    } catch {
+      // stockage indisponible : aucune conversation n'est gardée
+    }
+  }
+
   /** ↑ ↓ : le plan change de rang avec son voisin (ses alertes, sa conversation et son pli le suivent). */
   function deplacerPlan(k: number, delta: -1 | 1) {
     const vers = k + delta;
     if (vers < 0 || vers >= e.plans.length) return;
     e.plans = corrigerEnchainements(deplacer(e.plans, k, delta), e.reference);
     ouverts = deplacer(ouvertsAjustes(), k, delta);
-    e.alertes = alertesRenumerotees(e.alertes, (r) => (r === k ? vers : r === vers ? k : r));
+    const echanger = (r: number) => (r === k ? vers : r === vers ? k : r);
+    e.alertes = alertesRenumerotees(e.alertes, echanger);
+    suivreConversations(echanger);
     if (aide === k) aide = vers;
     else if (aide === vers) aide = k;
   }
@@ -251,7 +265,9 @@
     const appliquer = () => {
       e.plans = corrigerEnchainements(retirer(e.plans, k), e.reference);
       ouverts = retirer(ouvertsAjustes(), k);
-      e.alertes = alertesRenumerotees(e.alertes, (r) => (r === k ? null : r > k ? r - 1 : r));
+      const sansLui = (r: number) => (r === k ? null : r > k ? r - 1 : r);
+      e.alertes = alertesRenumerotees(e.alertes, sansLui);
+      suivreConversations(sansLui);
       if (aide === k) aide = null;
       else if (typeof aide === 'number' && aide > k) aide -= 1;
     };
@@ -270,6 +286,8 @@
   function ajouterPlan() {
     if (e.plans.length >= PLANS_MAX) return;
     ouverts = [...ouvertsAjustes(), true];
+    const gardes = e.plans.length;
+    suivreConversations((r) => (r < gardes ? r : null));
     e.plans = [...e.plans, nouveauPlan(e.plans.length, e.reference)];
   }
 
@@ -377,7 +395,16 @@
       recuLu();
       const remplis = e.plans.some((p) => p.note.trim() || p.prompt.trim());
       const charger = () => {
+        llmDecoupage.oublier();
+        const avant = e.plans;
         e = depuisSequence(s, e);
+        // Seule la conversation d'un plan qui revient du Montage reste, à son rang d'aujourd'hui.
+        suivreConversations((r) => {
+          const id = avant[r]?.idMontage;
+          const rang = id ? e.plans.findIndex((p) => p.idMontage === id) : -1;
+          return rang < 0 ? null : rang;
+        });
+        aide = null;
         signaler(`« ${s.titre} » est revenue au Scénario : le prochain envoi la met à jour.`);
       };
       if (remplis && e.sequenceId !== s.id) {
@@ -394,6 +421,10 @@
   });
 
   onMount(() => {
+    const arreterReception = llmDecoupage.recevoir(
+      ({ plan, decoupe }) => (e = appliquerDecoupage(e, plan, decoupe)),
+      () => (ecriture = null),
+    );
     void (async () => {
       try {
         const o = await optionsMontage();
@@ -403,6 +434,7 @@
         signaler(messageErreur(err), true);
       }
     })();
+    return arreterReception;
   });
 </script>
 
@@ -424,7 +456,8 @@
     disponible={llms.length > 0}
     bloque={ecriture !== null || envoi}
     ecritureEnCours={ecriture !== null}
-    bind:etat={directions}
+    etat={directions}
+    changer={(_, nouveau) => (directions = nouveau)}
     bind:occupe={directionsEnCours}
     {signaler}
     prendre={(d) => {

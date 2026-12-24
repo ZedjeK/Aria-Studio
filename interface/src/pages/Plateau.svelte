@@ -3,6 +3,35 @@
   file, voir les dernières créations. Le LLM qui voit peut vérifier les images à la fin, puis les comparer pour
   retenir les meilleures (nouveauté de la v3). Le bouton orange (Créer) agit sur le panneau accentué.
 -->
+<script module lang="ts">
+  import { boite } from '../lib/livraisons';
+  import { memoire } from '../lib/saisies';
+
+  /** La page est détruite quand on la quitte : le prompt qu'écrit le LLM attend ici la suivante. */
+  const redaction = boite<true, { ecrit: import('../lib/api').PromptEcrit; nom: string }>();
+
+  /** Ce que le Plateau retrouve quand on y revient. */
+  interface Saisies {
+    workflowId: string;
+    prompt: string;
+    modele: string;
+    format: string;
+    nombre: number;
+    seedTexte: string;
+    reecrire: boolean;
+    llmChoisi: string;
+    modeReference: import('../lib/api').ModeReference | null;
+    carte: 'aucune' | import('../lib/api').ModeReference;
+    references: string[];
+    texteOrigine: string | null;
+    liberte: number;
+    stepsSaisis: Record<string, number>;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+    verifierALaFin: boolean;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -26,6 +55,7 @@
     type EnvoiPlateau,
     type ModeReference,
     type OptionsPlateau,
+    type PromptEcrit,
   } from '../lib/api';
   import {
     estActive,
@@ -44,6 +74,8 @@
     texteStepsSuggeres,
   } from '../lib/plateau';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
+  import { garderChoix } from '../lib/choix';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -66,45 +98,51 @@
     recuLu?: () => void;
     /** Ouvre le Scénario (le bouton n'apparaît que si la page peut y aller). */
     ouvrirScenario?: () => void;
+    /** Ouvre la page Modèles, quand aucun modèle n'est prêt. */
+    ouvrirModeles?: () => void;
     /** Un rush de la galerie part vers une autre page (fiche et clic droit). */
     versPage?: (action: VersPage, rush: Creation) => void;
   }
 
-  let { signaler, recu = null, recuLu, ouvrirScenario, versPage }: Props = $props();
+  let { signaler, recu = null, recuLu, ouvrirScenario, ouvrirModeles, versPage }: Props = $props();
+
+  const gardees = saisies.lire();
 
   let options = $state<OptionsPlateau | null>(null);
+  /** La lecture des modèles a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
   let commandes = $state<Commande[]>([]);
   // Change quand de nouvelles images sont enregistrées : les Rushes se relisent.
   let rafraichir = $state(0);
 
-  let workflowId = $state('');
-  let prompt = $state('');
-  let modele = $state('');
-  let format = $state('');
-  let nombre = $state(1);
-  let seedTexte = $state('');
-  let reecrire = $state(true);
-  let llmChoisi = $state('');
-  let premiereLecture = true;
+  let workflowId = $state(gardees ? gardees.workflowId : '');
+  let prompt = $state(gardees ? gardees.prompt : '');
+  let modele = $state(gardees ? gardees.modele : '');
+  let format = $state(gardees ? gardees.format : '');
+  let nombre = $state(gardees ? gardees.nombre : 1);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let reecrire = $state(gardees ? gardees.reecrire : true);
+  let llmChoisi = $state(gardees ? gardees.llmChoisi : '');
+  let premiereLecture = gardees === null;
   /** Le dernier envoi du Scénario reçu : une relecture des options ne le relance pas. */
   let envoiTraite: EnvoiPlateau | null = null;
   // Partir de rushes : s'en inspirer (workflows de retouche à références), ou en redessiner un.
-  let modeReference = $state<ModeReference | null>(null);
-  let carte = $state<Depart>('aucune');
-  let references = $state<string[]>([]);
+  let modeReference = $state<ModeReference | null>(gardees ? gardees.modeReference : null);
+  let carte = $state<Depart>(gardees ? gardees.carte : 'aucune');
+  let references = $state<string[]>(gardees ? gardees.references : []);
   /** Le dialogue « Quel rush choisir ? » est ouvert. */
   let choixRush = $state(false);
   /** « Écrire avec le LLM » : l'idée d'avant, que « Retrouver mon texte » remet ; le LLM écrit en ce moment. */
-  let texteOrigine = $state<string | null>(null);
-  let ecriture = $state(false);
-  let liberte = $state(LIBERTE.defaut);
+  let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
+  let ecriture = $state(redaction.enCours() !== null);
+  let liberte = $state(gardees ? gardees.liberte : LIBERTE.defaut);
   let optionsInspirer = $state<OptionsPlateau | null>(null);
-  let stepsSaisis = $state<Record<string, number>>({});
+  let stepsSaisis = $state<Record<string, number>>(gardees ? gardees.stepsSaisis : {});
   let envoi = $state(false);
   /** « Ranger dans » : le dossier des prochaines créations. */
   let dossier = $state<string | null>(null);
   /** « Vérifier les images à la fin » : le LLM qui voit compare chaque image à l'intention. */
-  let verifierALaFin = $state(false);
+  let verifierALaFin = $state(gardees ? gardees.verifierALaFin : false);
   let vision = $state<EtatVision | null>(null);
   /** La commande dont les images sont en cours de vérification ou de comparaison. */
   let lotEnCours = $state<string | null>(null);
@@ -112,7 +150,7 @@
   const proposes = $derived(options ? workflowsPour(modeReference, options, optionsInspirer) : []);
   const workflow = $derived(proposes.find((w) => w.id === workflowId));
   /** Les LoRA de la famille du workflow : cochées, force, mots déclencheurs. */
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   const maxRushes = $derived(rushesMax(modeReference, workflow));
   const seed = $derived(lireSeed(seedTexte));
   const nombreValide = $derived(Number.isInteger(nombre) && nombre >= 1 && nombre <= (options?.nombreMax ?? 1));
@@ -142,24 +180,38 @@
   }
 
   async function relireOptions() {
+    lectureEchouee = false;
     try {
       options = await optionsPlateau();
       // Sans LLM installé, la case part décochée : le prompt est alors envoyé tel quel.
-      if (premiereLecture) reecrire = options.llm.length > 0;
+      if (premiereLecture || options.llm.length === 0) reecrire = options.llm.length > 0;
       premiereLecture = false;
       optionsInspirer = await optionsRetouche();
       const liste = workflowsPour(modeReference, options, optionsInspirer);
       const garde = liste.some((w) => w.id === workflowId);
       const voulu = modeReference === 'inspirer' ? options.defautReferences : options.defaut;
       const defaut = liste.find((w) => w.id === voulu) ?? liste[0];
+      // Le même workflow relu (retour dans la fenêtre) : tes choix restent s'ils sont encore proposés.
+      const avant = { modele, format, llm: llmChoisi };
       choisirWorkflow(garde ? workflowId : (defaut?.id ?? ''));
+      if (garde) {
+        const formats = modeReference === 'variation' ? [FORMAT_IMAGE, ...options.formats] : options.formats;
+        ({ modele, format, llm: llmChoisi } = garderChoix(
+          avant,
+          { modele: workflow?.modeles ?? [], format: formats, llm: options.llm.map((l) => l.fichier) },
+          { modele, format, llm: llmChoisi },
+        ));
+      }
       // Un prompt du Scénario : il part tel quel, avec son modèle cible s'il est prêt. Chaque envoi se traite une fois.
       if (recu && recu !== envoiTraite) {
         envoiTraite = recu;
         // Un rush pris comme référence n'apporte pas de prompt : l'idée reste à écrire, et le LLM la réécrira.
         if (recu.prompt !== '') {
+          // Une écriture encore en cours portait sur l'ancien prompt.
+          redaction.oublier();
           prompt = recu.prompt;
           reecrire = false;
+          texteOrigine = null;
         }
         // S'inspirer ou redessiner : le départ, puis le modèle cible parmi ceux de ce départ, puis les images.
         const depart = recu.modeReference;
@@ -183,6 +235,7 @@
         if (lancement?.lancer) void creer();
       }
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -200,6 +253,8 @@
   async function ecrire() {
     if (!workflow || ecriture || prompt.trim() === '') return;
     ecriture = true;
+    const livrer = redaction.commencer(true);
+    const { nom } = workflow;
     try {
       const ecrit = await ecrirePromptScenario({
         atelier: 'image',
@@ -210,15 +265,20 @@
         images: modeReference ? references : [],
         role: modeReference,
       });
-      texteOrigine = prompt;
-      prompt = ecrit.prompt;
-      reecrire = false;
-      signaler(`Prompt écrit par ${ecrit.llm} pour ${workflow.nom} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il partira tel quel.`);
+      livrer({ ecrit, nom });
     } catch (e) {
       signaler(estAnnulation(e) ? 'Écriture annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = false;
+      redaction.finir();
     }
+  }
+
+  /** Le prompt que le LLM vient d'écrire prend la place de l'idée, ici ou à la page rouverte. */
+  function poserPromptEcrit({ ecrit, nom }: { ecrit: PromptEcrit; nom: string }) {
+    texteOrigine = prompt;
+    prompt = ecrit.prompt;
+    reecrire = false;
+    signaler(`Prompt écrit par ${ecrit.llm} pour ${nom} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il partira tel quel.`);
   }
 
   /** ↩ Retrouver mon texte : l'idée d'avant l'écriture revient, et le LLM la réécrira à la création. */
@@ -327,7 +387,29 @@
     }
   }
 
+  $effect(() => {
+    saisies.garder({
+      workflowId,
+      prompt,
+      modele,
+      format,
+      nombre,
+      seedTexte,
+      reecrire,
+      llmChoisi,
+      modeReference,
+      carte,
+      references,
+      texteOrigine,
+      liberte,
+      stepsSaisis,
+      lignesLoras,
+      verifierALaFin,
+    });
+  });
+
   onMount(() => {
+    const arreterReception = redaction.recevoir(poserPromptEcrit, () => (ecriture = false));
     void relireOptions();
     void relireCommandes();
     void relireVision();
@@ -336,6 +418,7 @@
     const auRetour = () => void relireOptions();
     window.addEventListener('focus', auRetour);
     return () => {
+      arreterReception();
       arreterRelecture();
       window.removeEventListener('focus', auRetour);
     };
@@ -351,7 +434,7 @@
 </ASavoir>
 
 {#if options === null}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
 {:else if options.workflows.length === 0}
   <Panneau titre="Aucun modèle d'image prêt">
     <p>
@@ -359,6 +442,9 @@
       Workflows et LLM. Un fichier déposé à la main dans le dossier des modèles compte aussi, dès que tu reviens sur
       cette page.
     </p>
+    {#if ouvrirModeles}
+      <Bouton petit onclick={ouvrirModeles}>Ouvrir Modèles</Bouton>
+    {/if}
   </Panneau>
 {:else}
   <Panneau titre="Créer une image" accentue>

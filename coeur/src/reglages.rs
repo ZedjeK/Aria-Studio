@@ -51,31 +51,36 @@ const CLES_DU_SOCLE: [&str; 7] = [
     "appli",
 ];
 
-/// Modifie les réglages du socle : un fichier de l'ancien format est converti d'abord, rien n'est écrit si rien ne
-/// change, sinon une sauvegarde est faite, puis le socle écrit sans jamais laisser un fichier à moitié écrit, et note ce
-/// qui a changé au journal.
+/// Modifie les réglages du socle : un fichier de l'ancien format est converti d'abord ; la lecture, le changement et
+/// l'écriture se font sous le verrou du socle, pour qu'aucune autre écriture (Studio ou les Paramètres) ne se perde. Si
+/// quelque chose change, une sauvegarde est faite d'abord ; le socle écrit sans jamais laisser un fichier à moitié
+/// écrit, et note ce qui a changé au journal.
 fn ecrire(dossier: &Dossier, modification: impl FnOnce(&mut ReglagesSocle)) -> Result<(), Erreur> {
     let chemin = dossier.reglages();
     convertir_l_ancien_format(dossier);
-    let lecture = ReglagesSocle::lire(dossier);
-    let mut socle = lecture.reglages;
-    let avant = socle.vers_json();
-    modification(&mut socle);
-    let apres = socle.vers_json();
-    // Un fichier qui ne se relit pas tel quel (illisible, champ abîmé) est réécrit même si les valeurs lues ne
-    // changent pas : le socle le copie d'abord.
-    if chemin.is_file() && lecture.intacte && matches!((&avant, &apres), (Ok(a), Ok(b)) if a == b) {
-        return Ok(());
-    }
-    if chemin.is_file() {
-        sauvegarder(dossier, &chemin, dates::maintenant())?;
-    }
-    socle.enregistrer(dossier)
+    let mut copie = Ok(());
+    ReglagesSocle::modifier(dossier, |socle| {
+        // Un fichier qui ne se relit pas tel quel (illisible, champ abîmé) est sauvegardé même si les valeurs lues ne
+        // changent pas.
+        let intacte = ReglagesSocle::lire(dossier).intacte;
+        let avant = socle.clone();
+        modification(socle);
+        let inchange = matches!((avant.vers_json(), socle.vers_json()), (Ok(a), Ok(b)) if a == b);
+        if chemin.is_file()
+            && !(intacte && inchange)
+            && let Err(e) = sauvegarder(dossier, &chemin, dates::maintenant())
+        {
+            *socle = avant; // sans copie, les valeurs en place restent
+            copie = Err(e);
+        }
+    })?;
+    copie
 }
 
 /// Modifie une section de Studio dans `reglages.json` (`workflows`…), rangée sous `appli`. Un fichier de l'ancien
-/// format est converti d'abord ; rien n'est écrit si rien ne change, sinon l'ancien fichier est sauvegardé. Une section
-/// qui n'est pas un objet repart vide ; une section vidée est retirée.
+/// format est converti d'abord ; l'ancien fichier n'est sauvegardé que si quelque chose change. Une section qui n'est
+/// pas un objet repart vide ; une section vidée est retirée. `modification` ne doit pas écrire les réglages elle-même :
+/// le verrou est déjà tenu.
 ///
 /// # Errors
 /// [`Erreur::Fichier`] si la lecture, la sauvegarde ou l'écriture échoue ; l'ancien fichier reste alors intact.
@@ -372,6 +377,33 @@ mod tests {
             s.insert("krea2_turbo".to_owned(), serde_json::json!({"etapes": etapes}));
         })
         .unwrap();
+    }
+
+    #[test]
+    fn une_ecriture_qui_arrive_pendant_une_autre_n_est_pas_perdue() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path());
+        ecrire_les_etapes(&dossier, 8);
+        let autre = dossier.clone();
+        let mut fil = None;
+        modifier_section(&dossier, "workflows", |s| {
+            // Une autre commande écrit pendant celle-ci : sans verrou tenu depuis la lecture, elle serait écrasée.
+            fil = Some(std::thread::spawn(move || {
+                modifier_section(&autre, "favoris", |f| {
+                    f.insert("llama".to_owned(), Value::from("qwen.gguf"));
+                })
+                .unwrap();
+            }));
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            s.insert("krea2_turbo".to_owned(), serde_json::json!({"etapes": 12}));
+        })
+        .unwrap();
+        fil.unwrap().join().unwrap();
+        assert_eq!(section(&dossier, "favoris").unwrap()["llama"], "qwen.gguf");
+        assert_eq!(
+            section(&dossier, "workflows").unwrap()["krea2_turbo"]["etapes"],
+            12
+        );
     }
 
     #[test]

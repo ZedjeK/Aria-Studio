@@ -34,17 +34,12 @@
   let occupe = $state(false);
   let relance = $state(false);
   let faite = $state<Verification | null>(null);
-  let promptCorrige = $state('');
 
   const verification = $derived(faite ?? creation.verification ?? null);
+  /** Le prompt proposé, à part : une même fiche relue (la galerie qui se recharge) n'écrase pas ta retouche. */
+  const propose = $derived(verification?.prompt ?? '');
+  let promptCorrige = $derived(propose);
   const raisonPasRelancable = $derived(pasRelancable(creation));
-
-  // Une autre création choisie : la vérification affichée est la sienne.
-  $effect(() => {
-    const v = creation.verification ?? null;
-    faite = null;
-    promptCorrige = v?.prompt ?? '';
-  });
 
   async function verifier() {
     occupe = true;
@@ -53,7 +48,6 @@
       const r = bilan.resultats[0];
       if (r?.verification) {
         faite = r.verification;
-        promptCorrige = r.verification.prompt ?? '';
         signaler(r.verification.fidele ? 'Image fidèle à l’intention.' : 'Écarts trouvés : prompt corrigé proposé.');
         apres?.();
       } else {

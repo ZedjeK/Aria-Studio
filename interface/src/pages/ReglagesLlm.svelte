@@ -5,6 +5,19 @@
   propose, pour tous les LLM installés, les réglages officiels et ceux que la carte graphique demande : avant → après,
   rien sans confirmation.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce qui est tapé et pas enregistré : retrouvé en revenant sur l'onglet. */
+  interface Gardees {
+    fichier: string;
+    saisies: import('../lib/reglages').Saisies;
+    consignes: Record<string, string | null>;
+    brouillons: Record<string, { saisies: import('../lib/reglages').Saisies; consignes: Record<string, string | null> }>;
+  }
+  const memoireLlm = memoire<Gardees>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -19,6 +32,7 @@
   import { parCible, texteMateriel } from '../lib/optimiseur';
   import {
     changements,
+    changerCible,
     filtrerReglages,
     groupesLlm,
     nombreModifies,
@@ -28,6 +42,7 @@
   } from '../lib/reglages';
   import ApercuPropositions from '../lib/composants/ApercuPropositions.svelte';
   import { ASavoir, Bouton, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ChampReglage from '../lib/composants/ChampReglage.svelte';
   import RechercheReglage from '../lib/composants/RechercheReglage.svelte';
 
@@ -40,9 +55,15 @@
   let { signaler, recherche = $bindable(), modifies = $bindable() }: Props = $props();
 
   let etat = $state<EtatReglages | null>(null);
-  let fichier = $state('');
-  let saisies = $state<Saisies>({});
-  let consignes = $state<Record<string, string | null>>({});
+  let lectureEchouee = $state(false);
+  const gardees = memoireLlm.lire();
+  let fichier = $state(gardees ? gardees.fichier : '');
+  let saisies = $state<Saisies>(gardees ? gardees.saisies : {});
+  let consignes = $state<Record<string, string | null>>(gardees ? gardees.consignes : {});
+  /** Ce qui est tapé et pas enregistré pour les autres LLM, repris quand on revient sur eux. */
+  let brouillons = $state<Record<string, { saisies: Saisies; consignes: Record<string, string | null> }>>(
+    gardees ? gardees.brouillons : {},
+  );
 
   const llm = $derived(etat?.llm.find((l) => l.fichier === fichier));
   /** Les réglages et les consignes qui diffèrent de ce qui est enregistré. */
@@ -58,18 +79,28 @@
   async function relire() {
     try {
       etat = await etatReglages();
+      lectureEchouee = false;
       if (!etat.llm.some((l) => l.fichier === fichier)) {
-        fichier = (etat.llm.find((l) => l.fichier === etat?.defautLlm) ?? etat.llm[0])?.fichier ?? '';
+        // Le LLM affiché a disparu : ses saisies ne passent pas à un autre.
+        choisir((etat.llm.find((l) => l.fichier === etat?.defautLlm) ?? etat.llm[0])?.fichier ?? '');
       }
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
 
   function choisir(nouveau: string) {
+    const suite = changerCible(brouillons, fichier, { saisies, consignes }, nouveau, { saisies: {}, consignes: {} });
+    brouillons = suite.brouillons;
     fichier = nouveau;
-    saisies = {};
-    consignes = {};
+    ({ saisies, consignes } = suite.repris);
+  }
+
+  /** Un LLM qu'on a quitté avec des changements non enregistrés. */
+  function enAttente(l: EtatReglages['llm'][number]): boolean {
+    const b = l.fichier === fichier ? undefined : brouillons[l.fichier];
+    return b !== undefined && Object.keys(changements(l.params, b.saisies)).length + Object.keys(b.consignes).length > 0;
   }
 
   /** Une consigne remise à l'origine, ou réécrite par rapport à son origine. */
@@ -107,7 +138,11 @@
 
   async function appliquerAdaptation(choisies: Proposition[]) {
     try {
-      for (const g of parCible(choisies)) await modifierReglagesLlm(g.cible, g.changements, {});
+      for (const g of parCible(choisies)) {
+        await modifierReglagesLlm(g.cible, g.changements, {});
+        // Une saisie gardée ne doit pas défaire ce qu'on vient d'appliquer.
+        for (const cle of Object.keys(g.changements)) delete brouillons[g.cible]?.saisies[cle];
+      }
       adaptation = null;
       saisies = {};
       await relire();
@@ -116,6 +151,8 @@
       signaler(messageErreur(e), true);
     }
   }
+
+  $effect(() => memoireLlm.garder({ fichier, saisies, consignes, brouillons }));
 
   onMount(() => void relire());
 </script>
@@ -157,7 +194,9 @@
         Modèle
         <select value={fichier} onchange={(e) => choisir(e.currentTarget.value)}>
           {#each etat.llm as l (l.fichier)}
-            <option value={l.fichier}>{l.nom}{l.fichier === etat.defautLlm ? ' (par défaut)' : ''}</option>
+            <option value={l.fichier}>
+              {l.nom}{l.fichier === etat.defautLlm ? ' (par défaut)' : ''}{enAttente(l) ? ' · non enregistré' : ''}
+            </option>
           {/each}
         </select>
       </label>
@@ -213,7 +252,7 @@
     </Panneau>
   {/if}
 {:else}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {/if}
 
 <style>

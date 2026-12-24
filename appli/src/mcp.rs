@@ -3,18 +3,19 @@
 //! exécute (mêmes contrôles, filtre AS-18 compris). Réglages → Claude (MCP) donne la commande qui le déclare à Claude.
 
 use std::io::{BufReader, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use studio_coeur::mcp::{self, Gestionnaire, NOMBRE_MAX, Session};
 use studio_coeur::orchestrateur::{Actif, Orchestrateur};
-use studio_coeur::plateau::{Demande, EcritureAnnulable, EtatCommande, Plateau};
+use studio_coeur::plateau::{Demande, EtatCommande, Plateau};
 use studio_coeur::scenario::{self, DemandeEcriture};
 use studio_coeur::{Dossier, carte, creations, journal};
 
 use crate::moteurs::Moteurs;
+use crate::scenario as scenario_appli;
 
 /// L'argument qui lance le relais.
 pub const ARGUMENT: &str = "--mcp";
@@ -134,12 +135,9 @@ impl Outils {
             workflow: texte(a, "modele"),
             ..DemandeEcriture::default()
         };
-        // Une nouvelle écriture repart sans annulation, comme au Scénario (✕ Annuler l'arrête aussi).
-        self.annule.store(false, Ordering::Relaxed);
-        let mut ecriture = EcritureAnnulable {
-            orchestrateur: Arc::clone(&self.orchestrateur),
-            annule: Arc::clone(&self.annule),
-        };
+        // Comme au Scénario : ✕ Annuler l'arrête aussi, et elle ne réveille pas une écriture qu'il vient d'arrêter.
+        let mut ecriture =
+            scenario_appli::ecriture_de(Arc::clone(&self.orchestrateur), Arc::clone(&self.annule));
         let ecrit = scenario::ecrire_prompt(self.plateau.contexte(), &mut ecriture, &demande)?;
         Ok(json!({"prompt": ecrit.prompt, "mots": ecrit.mots, "llm": ecrit.llm, "duree_s": ecrit.duree_s}))
     }

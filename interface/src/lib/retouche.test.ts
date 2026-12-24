@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANCRAGES, pointsDuTrait, problemeTaille, tailleProposee, texteCadre, versImage } from './retouche';
+import { ANCRAGES, commandesDeRetouche, pointsDuTrait, problemeTaille, tailleProposee, texteCadre, versImage } from './retouche';
 
 describe('Retouche', () => {
   it('range les ancrages en grille 3 × 3', () => {
@@ -39,5 +39,13 @@ describe('Retouche', () => {
     expect(points).toHaveLength(10);
     expect(points.at(-1)).toEqual({ x: 100, y: 0 });
     expect(pointsDuTrait({ x: 5, y: 5 }, { x: 5, y: 5 }, 20)).toEqual([{ x: 5, y: 5 }]);
+  });
+});
+
+describe('Résultat de la Retouche', () => {
+  it('ne montre que les retouches et les agrandissements', () => {
+    const types = ['creation', 'retouche', 'clip', 'voix', 'agrandissement', 'sequence', 'casting'] as const;
+    const montrees = commandesDeRetouche(types.map((type) => ({ type })));
+    expect(montrees.map((c) => c.type)).toEqual(['retouche', 'agrandissement']);
   });
 });

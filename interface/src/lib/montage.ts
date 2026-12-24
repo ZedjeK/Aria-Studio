@@ -1,6 +1,7 @@
 // Le Montage : l'estimation d'un tournage, comme en v2.
 
-import type { EstimationTournage, QualiteVideo } from './api';
+import type { EstimationTournage, QualiteVideo, VoixBibliotheque } from './api';
+import type { Question } from './scenario';
 
 /** Les secondes estimées pour `nombre` clips de `duree` secondes : la mesure pour 5 s, en (D / 5)^exposant. */
 export function estimationClips(qualite: QualiteVideo, duree: number, nombre: number, exposant: number): number {
@@ -41,4 +42,35 @@ export function texteEstimation(
   }
   const secondes = calcul ? calcul.totalS : secondesTableau;
   return `≈ ${dureeLisible(secondes)} sur ta carte (tableau d'origine, mesuré sur une RTX 4080 : VRAM non lue)${chaud}`;
+}
+
+/** La question avant de jeter une voix ou un essai ; null : on agit sans demander. */
+export function questionJeterVoix(voix: Pick<VoixBibliotheque, 'nom'>): Question | null {
+  return {
+    titre: 'Jeter une voix',
+    texte: `Jeter ${voix.nom ? `la voix « ${voix.nom} »` : 'cet essai'} ? Il part à la corbeille des voix (data\\voix\\corbeille), d'où l'appli ne sait pas le reprendre.`,
+    bouton: 'Jeter',
+  };
+}
+
+/** Le formulaire « Tourner un clip » est-il complet ? */
+export function formulaireComplet(f: {
+  prompt: string;
+  seed: number | null | undefined;
+  nombre: number | null;
+  nombreMax: number;
+  modele: string;
+  mode: 'animer' | 'texte';
+  sources: number;
+}): boolean {
+  return (
+    f.prompt.trim() !== '' &&
+    f.seed !== undefined &&
+    f.nombre !== null &&
+    Number.isInteger(f.nombre) &&
+    f.nombre >= 1 &&
+    f.nombre <= f.nombreMax &&
+    f.modele !== '' &&
+    (f.mode === 'texte' || f.sources === 1)
+  );
 }

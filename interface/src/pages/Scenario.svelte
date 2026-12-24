@@ -7,6 +7,37 @@
   Séquence (ScenarioSequence) découpe une histoire en plans, le personnage et le décor tirés des mêmes compléments, et
   l'envoie au Montage. Les règles sont appliquées ici pour guider ; c'est le cœur qui fait foi.
 -->
+<script module lang="ts">
+  import { boite } from '../lib/livraisons';
+  import { memoire } from '../lib/saisies';
+  import type { Atelier } from '../lib/brouillonScenario';
+  import type { EtatDirections } from '../lib/directions';
+
+  /** Ce que le LLM rend au Scénario, avec l'atelier qui l'a demandé. */
+  type Recu =
+    | { type: 'prompt'; pour: Atelier; prompt: string; alertes: string[] }
+    | { type: 'traduction'; de: string; en: string }
+    | { type: 'directions'; pour: 'image' | 'retouche' | 'clip'; etat: EtatDirections };
+
+  /** Ce que le brouillon (localStorage) ne garde pas, retrouvé tant que la fenêtre est ouverte. */
+  interface Saisies {
+    modeIdee: string;
+    departImage: import('../lib/api').ModeReference | null;
+    referencesImage: string[];
+    imageAtelier: string[];
+    llmChoisi: string;
+    nomPersonnage: string;
+    directions: Record<'image' | 'retouche' | 'clip', EtatDirections>;
+    guides: { image: import('../lib/guide').EtatGuide; clip: import('../lib/guide').EtatGuide };
+    ongletChoisi: string;
+    alertesFinal: { pour: Atelier; liste: string[] };
+  }
+  const saisies = memoire<Saisies>();
+
+  /** La page est détruite quand on la quitte : une écriture en cours attend ici la suivante. */
+  const llmScenario = boite<'ecrire' | 'traduire', Recu>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -49,17 +80,29 @@
     formatDemande,
     incompatible,
     poserChoix,
+    questionPersonnage,
+    questionReinitialiser,
     sousListeVisible,
+    texteImageManquante,
     valeursProposees,
+    type Question,
   } from '../lib/scenario';
+  import {
+    finalDuBrouillon,
+    passerAtelier,
+    poserFinal,
+    type Brouillon,
+    type EtatAteliers,
+  } from '../lib/brouillonScenario';
   import { motsPourDuree } from '../lib/decoupage';
   import { repereVision, rushesMax, workflowsPour } from '../lib/plateau';
-  import { etatVide, versIdee, type EtatDirections } from '../lib/directions';
+  import { etatVide, versIdee } from '../lib/directions';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import { ASavoir, Bouton, CarteChoix, Panneau, SousOnglets } from 'aria-interface';
+  import { ASavoir, Bouton, CarteChoix, Dialogue, Panneau, SousOnglets } from 'aria-interface';
   import CasesRushes from './CasesRushes.svelte';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
   import ScenarioEtape from './ScenarioEtape.svelte';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ScenarioConversation from './ScenarioConversation.svelte';
   import ScenarioDirections from './ScenarioDirections.svelte';
   import ScenarioGuide from './ScenarioGuide.svelte';
@@ -82,7 +125,8 @@
 
   let { signaler, envoyer, versMontage, recuSequence, recuLu, envoyerRetouche, envoyerClip }: Props = $props();
 
-  type Atelier = 'image' | 'retouche' | 'clip' | 'sequence';
+  const gardees = saisies.lire();
+
   const ATELIERS: Atelier[] = ['image', 'retouche', 'clip', 'sequence'];
   /** L'atelier : une image (Plateau), une retouche, un clip (Montage), ou une séquence découpée en plans (Montage). */
   let atelier = $state<Atelier>('image');
@@ -101,7 +145,7 @@
     sequence: "Raconte une histoire : Aria la découpe en 2 à 12 plans, que le Montage tourne l'un après l'autre.",
   };
   /** Le brouillon des autres ateliers : leur idée et leur prompt final. */
-  let brouillons = $state<Record<string, { idee: string; final: string; finalRetouche: boolean }>>({});
+  let brouillons = $state<Record<string, Brouillon>>({});
   let workflowsRetouche = $state<ChoixWorkflow[]>([]);
   let workflowRetouche = $state<string | null>(null);
   let montage = $state<OptionsMontage | null>(null);
@@ -112,7 +156,7 @@
   let musiqueClip = $state('');
   const motsClip = $derived(motsPourDuree(repliqueClip, dureeClip));
   /** L'image à retoucher, ou le rush à animer. */
-  let imageAtelier = $state<string[]>([]);
+  let imageAtelier = $state<string[]>(gardees ? gardees.imageAtelier : []);
   const proposesClip = $derived(montage ? (modeClip === 'animer' ? montage.animer : montage.texte) : null);
   const workflowClip = $derived(proposesClip ? (proposesClip.defaut ?? proposesClip.workflows[0]?.id ?? null) : null);
   /** Le modèle vidéo du clip : le Montage le choisit, le Scénario écrit pour lui. */
@@ -120,8 +164,8 @@
   /** L'atelier a besoin d'une image : celle à retoucher, ou le rush d'un clip animé. */
   const imageRequise = $derived(atelier === 'retouche' || (atelier === 'clip' && modeClip === 'animer'));
   /** Atelier Image : partir de rien, s'inspirer d'images de référence, ou en redessiner une (comme au Plateau). */
-  let departImage = $state<ModeReference | null>(null);
-  let referencesImage = $state<string[]>([]);
+  let departImage = $state<ModeReference | null>(gardees ? gardees.departImage : null);
+  let referencesImage = $state<string[]>(gardees ? gardees.referencesImage : []);
   let optionsImage = $state<OptionsPlateau | null>(null);
   let optionsReferences = $state<OptionsPlateau | null>(null);
   /** Atelier Image : le format de l'image ; vide, c'est celui du modèle cible. */
@@ -165,11 +209,11 @@
   let llms = $state<ChoixLlm[]>([]);
   let llmParWorkflow = $state<Record<string, string>>({});
   /** Le LLM choisi ; vide : celui du modèle cible. */
-  let llmChoisi = $state('');
+  let llmChoisi = $state(gardees ? gardees.llmChoisi : '');
   let idee = $state('');
   /** « ✨ Écrire le prompt » d'après l'idée, « 💬 M'aider à préciser » en conversation, ou « 🧭 Me guider » (Image et
    * Clip) : des questions une à une, sans LLM. */
-  let modeIdee = $state('ecrire');
+  let modeIdee = $state(gardees ? gardees.modeIdee : 'ecrire');
   const guidable = $derived(atelier === 'image' || atelier === 'clip');
   const ongletsIdee = $derived([
     { id: 'ecrire', titre: '✨ Écrire' },
@@ -177,15 +221,15 @@
     ...(guidable ? [{ id: 'guider', titre: '🧭 Me guider' }] : []),
   ]);
   /** Le déroulé du guide de chaque atelier. */
-  let guides = $state<{ image: EtatGuide; clip: EtatGuide }>({ image: guideVide(), clip: guideVide() });
+  let guides = $state<{ image: EtatGuide; clip: EtatGuide }>(
+    gardees ? gardees.guides : { image: guideVide(), clip: guideVide() },
+  );
   /** Les réponses du guide, à poser dans le champ de la conversation. */
   let amorce = $state('');
   /** « 🧭 Proposer des directions » : celles de chaque atelier, gardées tant qu'on reste au Scénario. */
-  let directions = $state<Record<'image' | 'retouche' | 'clip', EtatDirections>>({
-    image: etatVide(),
-    retouche: etatVide(),
-    clip: etatVide(),
-  });
+  let directions = $state<Record<'image' | 'retouche' | 'clip', EtatDirections>>(
+    gardees ? gardees.directions : { image: etatVide(), retouche: etatVide(), clip: etatVide() },
+  );
   /** Le LLM propose des directions : ✨ attend. */
   let directionsEnCours = $state(false);
   const atelierDirections = $derived(atelier === 'retouche' || atelier === 'clip' ? atelier : 'image');
@@ -193,10 +237,10 @@
   /** La traduction des précisions, et le texte qu'elle traduit (elle ne vaut plus s'il change). */
   let traduction = $state<{ de: string; en: string } | null>(null);
   /** Le LLM travaille (écriture ou traduction). */
-  let ecriture = $state<'ecrire' | 'traduire' | null>(null);
+  let ecriture = $state<'ecrire' | 'traduire' | null>(llmScenario.enCours());
   let personnages = $state<Personnage[]>([]);
   /** Le nom sous lequel enregistrer le personnage en cours. */
-  let nomPersonnage = $state('');
+  let nomPersonnage = $state(gardees ? gardees.nomPersonnage : '');
   let assemblage = $state<Assemblage | null>(null);
   let erreurAssemblage = $state<string | null>(null);
   let final = $state('');
@@ -232,7 +276,7 @@
           )
       : [],
   );
-  let ongletChoisi = $state<string>('sujet');
+  let ongletChoisi = $state<string>(gardees ? gardees.ongletChoisi : 'sujet');
   const onglet = $derived<OngletScenario>(
     ongletChoisi === 'decor' || ongletChoisi === 'scene' ? ongletChoisi : 'sujet',
   );
@@ -262,6 +306,8 @@
           repliqueClip,
           musiqueClip,
           formatImage,
+          final,
+          finalRetouche,
         }),
       );
       brouillonGarde = true;
@@ -304,6 +350,7 @@
       if ('toutes' in d && typeof d.toutes === 'boolean') toutes = d.toutes;
       if ('workflowId' in d && typeof d.workflowId === 'string') workflowId = d.workflowId;
       if ('idee' in d && typeof d.idee === 'string') idee = d.idee;
+      ({ final, finalRetouche } = finalDuBrouillon(d));
       if ('precisions' in d && typeof d.precisions === 'string') precisions = d.precisions;
       if (
         'traduction' in d &&
@@ -321,11 +368,16 @@
     }
   }
 
+  /** Une lecture de la page a raté : elle le dit et la relance. */
+  let lectureEchouee = $state(false);
+
   async function choisirSujet(id: string) {
     sujet = id;
     try {
       structure = await structureScenario(id);
     } catch (e) {
+      // Rien à montrer : la page propose de relire.
+      if (!structure) lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
     planifier();
@@ -354,6 +406,23 @@
     nomPersonnage = p.nom;
     planifier();
   }
+
+  /** La question avant de perdre quelque chose, et ce qu'elle lance. */
+  let question = $state<(Question & { agir: () => void | Promise<void> }) | null>(null);
+
+  /** Agit tout de suite s'il n'y a rien à perdre, sinon après confirmation. */
+  function demander(posee: Question | null, agir: () => void | Promise<void>) {
+    if (posee) question = { ...posee, agir };
+    else void agir();
+  }
+
+  function repondre() {
+    const q = question;
+    question = null;
+    if (q) void q.agir();
+  }
+
+  const nomsPersonnages = $derived(personnages.map((p) => p.nom));
 
   async function enregistrer() {
     try {
@@ -421,15 +490,17 @@
   /** Le LLM de l'atelier : celui choisi, sinon celui du modèle cible. */
   const llmEffectif = $derived(llmChoisi || (cible ? (llmParWorkflow[cible] ?? null) : null));
 
-  /** Change d'atelier : celui qu'on quitte garde son idée et son prompt final, celui qu'on ouvre retrouve les siens. */
+  const etatAteliers = (): EtatAteliers => ({ atelier, courant: { idee, final, finalRetouche }, autres: brouillons });
+
+  function poserAteliers(etat: EtatAteliers) {
+    atelier = etat.atelier;
+    ({ idee, final, finalRetouche } = etat.courant);
+    brouillons = etat.autres;
+  }
+
   function changerAtelier(nouvel: Atelier) {
     if (nouvel === atelier) return;
-    brouillons = { ...brouillons, [atelier]: { idee, final, finalRetouche } };
-    atelier = nouvel;
-    const b = brouillons[nouvel];
-    idee = b?.idee ?? '';
-    final = b?.final ?? '';
-    finalRetouche = b?.finalRetouche ?? false;
+    poserAteliers(passerAtelier(etatAteliers(), nouvel));
     imageAtelier = [];
     if (nouvel === 'sequence' || (modeIdee === 'guider' && nouvel !== 'image' && nouvel !== 'clip')) modeIdee = 'ecrire';
     planifier();
@@ -446,31 +517,43 @@
     const de = precisions.trim();
     if (de === '' || ecriture) return;
     ecriture = 'traduire';
+    const livrer = llmScenario.commencer('traduire');
     try {
-      traduction = { de, en: await traduirePrecisions(de, llmEffectif) };
-      planifier();
+      livrer({ type: 'traduction', de, en: await traduirePrecisions(de, llmEffectif) });
     } catch (e) {
       signaler(estAnnulation(e) ? 'Traduction annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = null;
+      llmScenario.finir();
     }
   }
 
-  /** Ce que le contrôle qualité (et les heures de coupe) disent du dernier prompt écrit par le LLM. */
-  let alertesFinal = $state<string[]>([]);
+  /** Ce que le contrôle qualité (et les heures de coupe) disent du dernier prompt écrit par le LLM, et pour quel atelier. */
+  let alertesFinal = $state<{ pour: Atelier; liste: string[] }>(gardees ? gardees.alertesFinal : { pour: 'image', liste: [] });
 
   /** Ce que le contrôle reproche au prompt : les règles des listes, puis ce que le LLM a écrit de travers. */
-  const alertesAffichees = $derived([...new Set([...(assemblage?.alertes ?? []), ...alertesFinal])]);
+  const alertesAffichees = $derived([
+    ...new Set([...(assemblage?.alertes ?? []), ...(alertesFinal.pour === atelier ? alertesFinal.liste : [])]),
+  ]);
 
-  // Un autre atelier : les alertes du prompt écrit pour le précédent ne valent plus.
-  $effect(() => {
-    void atelier;
-    alertesFinal = [];
-  });
+  /** Un résultat du LLM, demandé par cette page ou par celle d'avant : il va à l'atelier qui l'a demandé. */
+  function recevoirDuLlm(recu: Recu) {
+    if (recu.type === 'prompt') {
+      poserAteliers(poserFinal(etatAteliers(), recu.pour, recu.prompt));
+      alertesFinal = { pour: recu.pour, liste: recu.alertes };
+      garder();
+    } else if (recu.type === 'traduction') {
+      traduction = { de: recu.de, en: recu.en };
+      planifier();
+    } else {
+      directions[recu.pour] = recu.etat;
+    }
+  }
 
   async function ecrire() {
     if (ecriture) return;
     ecriture = 'ecrire';
+    const livrer = llmScenario.commencer('ecrire');
+    const pour = atelier;
     try {
       const r = await ecrirePromptScenario({
         atelier: atelier === 'retouche' || atelier === 'clip' ? atelier : 'image',
@@ -485,15 +568,13 @@
         musique: atelier === 'clip' ? musiqueClip.trim() : null,
         format: formatEnvoye,
       });
-      final = r.prompt;
-      finalRetouche = true;
-      alertesFinal = r.alertes;
+      livrer({ type: 'prompt', pour, prompt: r.prompt, alertes: r.alertes });
       const coupes = r.alertes.length > 0 ? ` · ⚠ ${r.alertes.join(' ')}` : '';
       signaler(`Prompt écrit par ${r.llm} en ${r.dureeS} s.${coupes}`, r.alertes.length > 0);
     } catch (e) {
       signaler(estAnnulation(e) ? 'Écriture annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = null;
+      llmScenario.finir();
     }
   }
 
@@ -554,38 +635,69 @@
   function retoucherFinal(valeur: string) {
     final = valeur;
     finalRetouche = valeur !== (assemblage?.prompt ?? '');
+    garder();
   }
 
   function reprendreAssemblage() {
     finalRetouche = false;
     final = assemblage?.prompt ?? '';
+    garder();
+  }
+
+  $effect(() => {
+    saisies.garder({
+      modeIdee,
+      departImage,
+      referencesImage,
+      imageAtelier,
+      llmChoisi,
+      nomPersonnage,
+      directions,
+      guides,
+      ongletChoisi,
+      alertesFinal,
+    });
+  });
+
+  /** Les listes de la page, à l'ouverture et sur « Relire ». */
+  async function relire() {
+    lectureEchouee = false;
+    try {
+      sujets = await sujetsScenario();
+      const options = await optionsPlateau();
+      optionsImage = options;
+      workflows = options.workflows;
+      llms = options.llm;
+      llmParWorkflow = options.llmParWorkflow;
+      await relirePersonnages();
+      const retouche = await optionsRetouche();
+      optionsReferences = retouche;
+      // Le modèle cible parmi ceux du départ : un départ avec images retrouvé a les siens.
+      if (!proposesImage.some((w) => w.id === workflowId)) {
+        const voulu = departImage === 'inspirer' ? options.defautReferences : options.defaut;
+        workflowId = (proposesImage.find((w) => w.id === voulu) ?? proposesImage[0])?.id ?? null;
+      }
+      workflowsRetouche = retouche.workflows;
+      if (!workflowsRetouche.some((w) => w.id === workflowRetouche)) workflowRetouche = retouche.defaut;
+      montage = await optionsMontage();
+      if (!montage.durees.includes(dureeClip)) dureeClip = montage.durees[0] ?? 5;
+    } catch (e) {
+      lectureEchouee = true;
+      signaler(messageErreur(e), true);
+    }
+    await choisirSujet(sujets.some((s) => s.id === sujet) ? sujet : 'personnage');
   }
 
   onMount(() => {
     relireBrouillon();
-    if (recuSequence) atelier = 'sequence';
-    void (async () => {
-      try {
-        sujets = await sujetsScenario();
-        const options = await optionsPlateau();
-        optionsImage = options;
-        workflows = options.workflows;
-        llms = options.llm;
-        llmParWorkflow = options.llmParWorkflow;
-        await relirePersonnages();
-        if (!workflows.some((w) => w.id === workflowId)) workflowId = options.defaut;
-        const retouche = await optionsRetouche();
-        optionsReferences = retouche;
-        workflowsRetouche = retouche.workflows;
-        if (!workflowsRetouche.some((w) => w.id === workflowRetouche)) workflowRetouche = retouche.defaut;
-        montage = await optionsMontage();
-        if (!montage.durees.includes(dureeClip)) dureeClip = montage.durees[0] ?? 5;
-      } catch (e) {
-        signaler(messageErreur(e), true);
-      }
-      await choisirSujet(sujets.some((s) => s.id === sujet) ? sujet : 'personnage');
-    })();
-    return () => clearTimeout(minuteur);
+    // Comme un clic sur l'onglet Séquence : l'atelier quitté garde son idée et son prompt final.
+    if (recuSequence) poserAteliers(passerAtelier(etatAteliers(), 'sequence'));
+    const arreterReception = llmScenario.recevoir(recevoirDuLlm, () => (ecriture = null));
+    void relire();
+    return () => {
+      arreterReception();
+      clearTimeout(minuteur);
+    };
   });
 </script>
 
@@ -593,6 +705,9 @@
 <p class="sous-titre">Du vague au prompt final, avec le LLM qui t'aide à préciser.</p>
 <SousOnglets onglets={ateliers} bind:actif={() => atelier, (a) => changerAtelier(a as Atelier)} />
 <ASavoir>{TEXTES_ATELIER[atelier]}</ASavoir>
+{#if lectureEchouee}
+  <ReglagesLecture echec {relire} />
+{/if}
 <div class="barre">
   <span class="puce" class:ambre={!brouillonGarde}>
     <i class="point" aria-hidden="true"></i>
@@ -694,7 +809,12 @@
           ? `Les images de référence, dans l'ordre (${maxReferences} au plus pour ce modèle)`
           : "L'image à redessiner"}
       </p>
-      <CasesRushes max={Math.max(1, maxReferences)} bind:selection={referencesImage} {signaler} />
+      <!-- Tant que les modèles ne sont pas lus, la sélection retrouvée n'est pas raccourcie. -->
+      <CasesRushes
+        max={Math.max(1, optionsReferences ? maxReferences : referencesImage.length)}
+        bind:selection={referencesImage}
+        {signaler}
+      />
     {/if}
     <p class="discret">{aideReference('image', departImage, maxReferences)}</p>
   {:else if atelier === 'retouche'}
@@ -814,7 +934,8 @@
         utiliser={(p, alertes) => {
           final = p;
           finalRetouche = true;
-          alertesFinal = alertes;
+          alertesFinal = { pour: atelier, liste: alertes };
+          garder();
           const coupes = alertes.length > 0 ? ` · ⚠ ${alertes.join(' ')}` : '';
           signaler(
             `${atelier === 'retouche' ? 'Consigne de la conversation posée dans la consigne finale' : 'Prompt de la conversation posé dans le prompt final'}.${coupes}`,
@@ -881,7 +1002,10 @@
     duree={atelier === 'clip' ? dureeClip : null}
     disponible={llms.length > 0}
     bloque={ecriture !== null}
-    bind:etat={directions[atelierDirections]}
+    etat={directions[atelierDirections]}
+    changer={(pour, etat) => {
+      if (pour !== 'sequence') llmScenario.livrer({ type: 'directions', pour, etat });
+    }}
     bind:occupe={directionsEnCours}
     {signaler}
     prendre={(d) => {
@@ -951,9 +1075,21 @@
           <span class="etiquette">Nom</span>
           <input type="text" maxlength="40" bind:value={nomPersonnage} placeholder="Léa" />
         </label>
-        <Bouton petit desactive={nomPersonnage.trim() === ''} onclick={() => void enregistrer()}>Enregistrer</Bouton>
+        <Bouton
+          petit
+          desactive={nomPersonnage.trim() === ''}
+          onclick={() => demander(questionPersonnage('enregistrer', nomPersonnage, nomsPersonnages), enregistrer)}
+        >
+          Enregistrer
+        </Bouton>
         {#if personnages.some((p) => p.nom === nomPersonnage.trim())}
-          <Bouton genre="discret" petit onclick={() => void supprimer()}>Supprimer</Bouton>
+          <Bouton
+            genre="discret"
+            petit
+            onclick={() => demander(questionPersonnage('supprimer', nomPersonnage, nomsPersonnages), supprimer)}
+          >
+            Supprimer
+          </Bouton>
         {/if}
       </div>
       <div class="ligne">
@@ -1062,10 +1198,16 @@
       </div>
     {/if}
     <div class="actions">
-      <Bouton genre="discret" petit onclick={toutEffacer}>Tout réinitialiser</Bouton>
+      <Bouton
+        genre="discret"
+        petit
+        onclick={() => demander(questionReinitialiser({ choix, age, texte, precisions, finalRetouche }), toutEffacer)}
+      >
+        Tout réinitialiser
+      </Bouton>
     </div>
   </Panneau>
-{:else}
+{:else if !lectureEchouee}
   <p class="discret">Lecture…</p>
 {/if}
 
@@ -1093,7 +1235,7 @@
   {/if}
   <div class="actions">
     {#if imageManquante}
-      <span class="discret">{atelier === 'retouche' ? "Choisis l'image à retoucher." : 'Choisis le rush à animer.'}</span>
+      <span class="discret">{texteImageManquante(atelier, departImage)}</span>
     {/if}
     {#if atelier === 'image'}
       <Bouton desactive={!peutEnvoyer} onclick={() => envoyerFinal()}>→ Envoyer au Plateau</Bouton>
@@ -1105,6 +1247,16 @@
     {/if}
   </div>
 </Panneau>
+{/if}
+
+{#if question}
+  <Dialogue titre={question.titre} fermer={() => (question = null)}>
+    <p>{question.texte}</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (question = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={repondre}>{question?.bouton}</Bouton>
+    {/snippet}
+  </Dialogue>
 {/if}
 
 <style>

@@ -13,6 +13,7 @@
 //! la première modification.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::dates;
@@ -73,11 +74,27 @@ fn fiches(data: &Path) -> Vec<Value> {
     creations::liste(data, usize::MAX)
 }
 
+/// Le contenu du fichier des dossiers ; rien s'il n'existe pas encore. Une erreur s'il est là sans pouvoir être lu :
+/// il ne doit alors pas être réécrit.
+fn lire_fichier(data: &Path) -> Result<Option<Value>, String> {
+    let illisible = |cause: String| {
+        format!(
+            "dossiers.json illisible ({cause}) : rien n'est changé, corrige ce fichier ou mets-le de côté"
+        )
+    };
+    match fs::read_to_string(fichier_dossiers(data)) {
+        Ok(texte) => match serde_json::from_str::<Value>(&texte) {
+            Ok(lu @ (Value::Array(_) | Value::Object(_))) => Ok(Some(lu)),
+            Ok(_) => Err(illisible("ni liste ni objet".to_owned())),
+            Err(e) => Err(illisible(e.to_string())),
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(illisible(e.to_string())),
+    }
+}
+
 /// Les listes de dossiers du fichier, par genre.
-fn lire_dossiers(data: &Path) -> Map<String, Value> {
-    let lu = fs::read_to_string(fichier_dossiers(data))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok());
+fn listes_par_genre(lu: Option<&Value>) -> Map<String, Value> {
     let noms = |v: Option<&Value>| -> Value {
         Value::Array(
             v.and_then(Value::as_array)
@@ -88,9 +105,9 @@ fn lire_dossiers(data: &Path) -> Map<String, Value> {
     GENRES
         .iter()
         .map(|g| {
-            let liste = match &lu {
+            let liste = match lu {
                 // Ancien format : la liste commune vaut pour les deux genres.
-                Some(Value::Array(_)) => noms(lu.as_ref()),
+                Some(Value::Array(_)) => noms(lu),
                 Some(objet) => noms(objet.get(*g)),
                 None => Value::Array(Vec::new()),
             };
@@ -99,8 +116,9 @@ fn lire_dossiers(data: &Path) -> Map<String, Value> {
         .collect()
 }
 
+/// Pour l'affichage : un fichier illisible ne cache pas les Rushes, leurs dossiers se relisent dans leurs fiches.
 fn noms_du_fichier(data: &Path, genre: &str) -> Vec<String> {
-    lire_dossiers(data)
+    listes_par_genre(lire_fichier(data).ok().flatten().as_ref())
         .get(genre)
         .and_then(Value::as_array)
         .map(|l| l.iter().filter_map(Value::as_str).map(str::to_owned).collect())
@@ -108,7 +126,7 @@ fn noms_du_fichier(data: &Path, genre: &str) -> Vec<String> {
 }
 
 fn ecrire_dossiers(data: &Path, genre: &str, noms: &[String]) -> Result<(), String> {
-    let mut toutes = lire_dossiers(data);
+    let mut toutes = listes_par_genre(lire_fichier(data)?.as_ref());
     toutes.insert(genre.to_owned(), json!(noms));
     let mut octets = Vec::new();
     let formateur = serde_json::ser::PrettyFormatter::with_indent(b"  ");
@@ -367,6 +385,7 @@ pub fn creer_dossier(data: &Path, nom: &str, genre: &str) -> Result<String, Stri
 /// Nom invalide ou déjà pris, dossier inconnu, ou fichier qui ne s'écrit pas.
 pub fn renommer_dossier(data: &Path, ancien: &str, nouveau: &str, genre: &str) -> Result<String, String> {
     let nouveau = nom_valide(nouveau)?;
+    lire_fichier(data)?; // avant de toucher aux fiches
     let noms = dossiers(data, genre)?;
     if !noms.iter().any(|n| n == ancien) {
         return Err(format!("Dossier inconnu : {ancien}"));
@@ -393,6 +412,7 @@ pub fn renommer_dossier(data: &Path, ancien: &str, nouveau: &str, genre: &str) -
 /// # Errors
 /// Dossier inconnu, ou fichier qui ne s'écrit pas.
 pub fn supprimer_dossier(data: &Path, nom: &str, genre: &str) -> Result<usize, String> {
+    lire_fichier(data)?; // avant de toucher aux fiches
     let noms = dossiers(data, genre)?;
     if !noms.iter().any(|n| n == nom) {
         return Err(format!("Dossier inconnu : {nom}"));
@@ -440,6 +460,26 @@ mod tests {
 
     fn creer(data: &Path, infos: Value) -> String {
         creations::enregistrer(data, &png(), infos.as_object().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn un_dossiers_json_illisible_n_est_pas_reecrit() {
+        let temp = tempfile::tempdir().unwrap();
+        let d = temp.path();
+        let range = creer(d, json!({"type": "creation", "dossier": "Chats"}));
+        let abime = r#"{"images": ["Chats", "Vide"], "#;
+        fs::write(fichier_dossiers(d), abime).unwrap();
+        assert!(
+            creer_dossier(d, "Chiens", "images")
+                .unwrap_err()
+                .contains("illisible")
+        );
+        assert!(renommer_dossier(d, "Chats", "Chiens", "images").is_err());
+        assert!(supprimer_dossier(d, "Chats", "images").is_err());
+        assert_eq!(fs::read_to_string(fichier_dossiers(d)).unwrap(), abime);
+        assert_eq!(creations::fiche(d, &range).unwrap()["dossier"], "Chats");
+        // La page des Rushes s'affiche quand même.
+        assert_eq!(etat(d, "images").unwrap().tous, 1);
     }
 
     fn ids(v: &[Value]) -> Vec<String> {

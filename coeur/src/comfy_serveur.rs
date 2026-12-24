@@ -23,7 +23,7 @@ use crate::comfy::{
     Evenement, Lancement, Processus, avec_prefixes_uniques, effacer_sortie, est_orphelin, lire_evenement,
     nouveau_jeton, parametres_vue, sorties_a_recuperer, type_mime, vram_stable, workflow_refuse,
 };
-use crate::local;
+use crate::{enfants, local};
 
 /// Le délai de démarrage par défaut.
 pub const DELAI_DEMARRAGE: Duration = Duration::from_secs(180);
@@ -72,6 +72,9 @@ impl ServeurComfy {
             .into_iter()
             .find(|p| est_orphelin(p, self.lancement.port, &self.lancement.dossier, moi));
         self.adopte = trouve.map(|p| p.pid);
+        if let Some(pid) = self.adopte {
+            enfants::rattacher(pid);
+        }
         self.adopte.is_some()
     }
 
@@ -136,6 +139,7 @@ impl ServeurComfy {
             &[],
         )
         .map_err(|e| format!("ComfyUI ne se lance pas : {e}"))?;
+        enfants::rattacher(processus.id());
         self.processus = Some(processus);
         self.attendre(delai, true)
     }

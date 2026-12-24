@@ -4,6 +4,32 @@
   famille ; estimation du temps ; file suivie en direct ; les Bobines, rangées comme les Rushes. Puis les séquences (plans
   enchaînés et assemblés en un film) et la bibliothèque des voix de référence.
 -->
+<script module lang="ts">
+  import { boite } from '../lib/livraisons';
+  import { memoire } from '../lib/saisies';
+
+  /** La page est détruite quand on la quitte : le prompt de clip qu'écrit le LLM attend ici la suivante. */
+  const redaction = boite<true, import('../lib/api').PromptEcrit>();
+
+  /** Ce que le Montage retrouve quand on y revient. */
+  interface Saisies {
+    onglet: string;
+    depart: 'animer' | 'sequence' | 'texte';
+    mode: 'animer' | 'texte';
+    source: string[];
+    prompt: string;
+    qualite: string;
+    duree: number;
+    format: string;
+    nombre: number;
+    seedTexte: string;
+    modele: string;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+    texteOrigine: string | null;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -21,11 +47,12 @@
     type Creation,
     type EstimationTournage,
     type OptionsMontage,
+    type PromptEcrit,
     type EnvoiClip,
     type Sequence,
   } from '../lib/api';
   import { lignesPour, lorasChoisies, type LigneLora } from '../lib/loras';
-  import { dureeLisible, estimationClips, texteEstimation } from '../lib/montage';
+  import { dureeLisible, estimationClips, formulaireComplet, texteEstimation } from '../lib/montage';
   import {
     estActive,
     lireSeed,
@@ -35,6 +62,7 @@
     texteAvancement,
     texteCommande,
   } from '../lib/plateau';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
@@ -58,9 +86,12 @@
     recuClipLu?: () => void;
     /** Ouvre le Scénario (le bouton n'apparaît que si la page peut y aller). */
     ouvrirScenario?: () => void;
+    /** Ouvre la page Modèles, quand aucun modèle vidéo n'est prêt. */
+    ouvrirModeles?: () => void;
   }
 
-  let { signaler, recu, recuLu, retravailler, recuClip = null, recuClipLu = () => {}, ouvrirScenario }: Props = $props();
+  let { signaler, recu, recuLu, retravailler, recuClip = null, recuClipLu = () => {}, ouvrirScenario, ouvrirModeles }: Props =
+    $props();
 
   const ONGLETS = [
     { id: 'tourner', titre: '🎬 Tourner' },
@@ -71,24 +102,28 @@
   /** Les cartes du départ : animer un rush, une séquence (elle se tourne dans son onglet) ou un texte. */
   type Depart = 'animer' | 'sequence' | 'texte';
 
-  let onglet = $state('tourner');
-  let depart = $state<Depart>('animer');
+  const gardees = saisies.lire();
+
+  let onglet = $state(gardees ? gardees.onglet : 'tourner');
+  let depart = $state<Depart>(gardees ? gardees.depart : 'animer');
   /** Le dialogue « Quel rush choisir ? » est ouvert. */
   let choixRush = $state(false);
   /** « Écrire avec le LLM » : le prompt d'avant, que « Retrouver mon texte » remet ; le LLM écrit en ce moment. */
-  let texteOrigine = $state<string | null>(null);
-  let ecriture = $state(false);
+  let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
+  let ecriture = $state(redaction.enCours() !== null);
   let options = $state<OptionsMontage | null>(null);
-  let mode = $state<'animer' | 'texte'>('animer');
-  let source = $state<string[]>([]);
-  let prompt = $state('');
-  let qualite = $state('compromis');
-  let duree = $state(5);
-  let format = $state(FORMAT_IMAGE);
-  let nombre = $state(1);
-  let seedTexte = $state('');
-  let modele = $state('');
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  /** La lecture des options a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
+  let mode = $state<'animer' | 'texte'>(gardees ? gardees.mode : 'animer');
+  let source = $state<string[]>(gardees ? gardees.source : []);
+  let prompt = $state(gardees ? gardees.prompt : '');
+  let qualite = $state(gardees ? gardees.qualite : 'compromis');
+  let duree = $state(gardees ? gardees.duree : 5);
+  let format = $state(gardees ? gardees.format : FORMAT_IMAGE);
+  let nombre = $state(gardees ? gardees.nombre : 1);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let modele = $state(gardees ? gardees.modele : '');
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   let commandes = $state<Commande[]>([]);
   /** Change quand la file a enregistré quelque chose : la bibliothèque des voix se relit. */
   let rafraichir = $state(0);
@@ -139,9 +174,15 @@
   const peutTourner = $derived(
     !envoi &&
       workflow !== undefined &&
-      prompt.trim() !== '' &&
-      seed !== undefined &&
-      (mode === 'texte' || source.length === 1),
+      formulaireComplet({
+        prompt,
+        seed,
+        nombre,
+        nombreMax: options?.nombreMax ?? 1,
+        modele,
+        mode,
+        sources: source.length,
+      }),
   );
 
   function choisirDepart(d: Depart) {
@@ -162,11 +203,16 @@
   }
 
   async function relireOptions() {
+    lectureEchouee = false;
     try {
       options = await optionsMontage();
-      qualite = options.defautQualite;
+      // La première fois, les valeurs par défaut ; ensuite, tes choix s'ils sont encore proposés.
+      if (gardees === null || !options.qualites.some((q) => q.cle === qualite)) qualite = options.defautQualite;
+      const avant = modele;
       preparerWorkflow();
+      if (workflow?.modeles.includes(avant)) modele = avant;
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -265,6 +311,7 @@
   async function ecrire() {
     if (!workflow || !proposes || ecriture || prompt.trim() === '') return;
     ecriture = true;
+    const livrer = redaction.commencer(true);
     try {
       const ecrit = await ecrirePromptScenario({
         atelier: 'clip',
@@ -276,15 +323,20 @@
         role: mode === 'animer' ? 'animer' : null,
         duree,
       });
-      texteOrigine = prompt;
-      prompt = ecrit.prompt;
-      const coupes = ecrit.alertes.length > 0 ? ` · ⚠ ${ecrit.alertes.join(' ')}` : '';
-      signaler(`Prompt écrit par ${ecrit.llm} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il sera tourné tel quel.${coupes}`, ecrit.alertes.length > 0);
+      livrer(ecrit);
     } catch (e) {
       signaler(estAnnulation(e) ? 'Écriture annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = false;
+      redaction.finir();
     }
+  }
+
+  /** Le prompt que le LLM vient d'écrire prend la place du texte, ici ou à la page rouverte. */
+  function poserPromptEcrit(ecrit: PromptEcrit) {
+    texteOrigine = prompt;
+    prompt = ecrit.prompt;
+    const coupes = ecrit.alertes.length > 0 ? ` · ⚠ ${ecrit.alertes.join(' ')}` : '';
+    signaler(`Prompt écrit par ${ecrit.llm} (${ecrit.mots} mots, ${ecrit.dureeS} s) : il sera tourné tel quel.${coupes}`, ecrit.alertes.length > 0);
   }
 
   /** ↩ Retrouver mon texte : le prompt d'avant l'écriture revient. */
@@ -304,7 +356,26 @@
     }
   }
 
+  $effect(() => {
+    saisies.garder({
+      onglet,
+      depart,
+      mode,
+      source,
+      prompt,
+      qualite,
+      duree,
+      format,
+      nombre,
+      seedTexte,
+      modele,
+      lignesLoras,
+      texteOrigine,
+    });
+  });
+
   onMount(() => {
+    const arreterReception = redaction.recevoir(poserPromptEcrit, () => (ecriture = false));
     if (recu) {
       sequenceAOuvrir = recu;
       onglet = 'sequences';
@@ -316,7 +387,11 @@
       if (recuClip) {
         const envoi = recuClip;
         recuClipLu();
+        onglet = 'tourner';
         choisirMode(envoi.mode);
+        // Une écriture encore en cours portait sur l'ancien prompt.
+        redaction.oublier();
+        texteOrigine = null;
         prompt = envoi.prompt;
         source = envoi.source ? [envoi.source] : [];
         if (options?.durees.includes(envoi.duree)) duree = envoi.duree;
@@ -324,9 +399,25 @@
       }
     })();
     void relireCommandes();
-    return repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
+    const arreterRelecture = repeterVisible(() => (commandes.some(estActive) ? relireCommandes() : undefined), 1000);
+    return () => {
+      arreterReception();
+      arreterRelecture();
+    };
   });
 </script>
+
+{#snippet sansModele(incomplets: string[])}
+  <Panneau titre="Aucun modèle vidéo prêt">
+    <p>Télécharge MiniMax H3 dans Modèles, et valide les steps de son checkpoint dans Ma collection.</p>
+    {#if incomplets.length > 0}
+      <p class="discret">Incomplets : {incomplets.join(', ')}</p>
+    {/if}
+    {#if ouvrirModeles}
+      <Bouton petit onclick={ouvrirModeles}>Ouvrir Modèles</Bouton>
+    {/if}
+  </Panneau>
+{/snippet}
 
 <h1>Montage</h1>
 <p class="sous-titre">Tourne des clips avec le son, assemble des séquences, garde tes voix.</p>
@@ -354,12 +445,7 @@
 
 {#if onglet === 'tourner'}
   {#if options && !workflow}
-    <Panneau titre="Aucun modèle vidéo prêt">
-      <p>Télécharge MiniMax H3 dans Modèles, et valide les steps de son checkpoint dans Ma collection.</p>
-      {#if proposes && proposes.incomplets.length > 0}
-        <p class="discret">Incomplets : {proposes.incomplets.join(', ')}</p>
-      {/if}
-    </Panneau>
+    {@render sansModele(proposes?.incomplets ?? [])}
   {:else if options && workflow}
     <div bind:this={formulaire}></div>
     <div class="deux-groupes" role="radiogroup" aria-label="Départ du clip">
@@ -498,7 +584,7 @@
       </Panneau>
     {/if}
   {:else}
-    <p class="discret">Lecture…</p>
+    <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
   {/if}
 {/if}
 
@@ -513,6 +599,10 @@
       bind:ouvrir={sequenceAOuvrir}
       {retravailler}
     />
+  {:else if options}
+    {@render sansModele(options.animer.incomplets)}
+  {:else}
+    <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
   {/if}
 </div>
 

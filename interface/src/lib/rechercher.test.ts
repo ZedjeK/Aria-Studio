@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compte, conseil, dossierDeFamille, libelleVram, sources, tris } from './rechercher';
+import { compte, conseil, dossierDeFamille, fichePreparee, libelleVram, sources, tris } from './rechercher';
 
 describe('Rechercher', () => {
   it('propose les sources et les tris de chaque type', () => {
@@ -13,6 +13,14 @@ describe('Rechercher', () => {
     const krea = { famille: 'Krea2', nature: 'image', bases: ['Krea 2'] };
     expect(dossierDeFamille(krea, 'lora')).toBe('image/Krea2/loras');
     expect(dossierDeFamille(krea, 'image')).toBe('image/Krea2/modeles');
+  });
+
+  it('ne montre la fiche préparée que tant que le lien n’a pas changé', () => {
+    const prepare = { lien: 'https://civitai.com/models/1' };
+    expect(fichePreparee(prepare, ' https://civitai.com/models/1 ')).toBe(prepare);
+    expect(fichePreparee(prepare, 'https://civitai.com/models/2')).toBeNull();
+    expect(fichePreparee(prepare, '')).toBeNull();
+    expect(fichePreparee(null, 'https://civitai.com/models/1')).toBeNull();
   });
 
   it('rend les résultats lisibles', () => {

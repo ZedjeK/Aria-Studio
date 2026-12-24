@@ -4,6 +4,22 @@
   workflow gardée ou non, steps). Seuls les écarts à l'origine sont enregistrés. « Recommander » montre ce que la fiche
   du modèle recommande, avant → après, et n'applique que ce qui est confirmé.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce qui est tapé et pas enregistré : retrouvé en revenant sur l'onglet. */
+  interface Gardees {
+    id: string;
+    saisies: import('../lib/reglages').Saisies;
+    saisiesVariantes: Record<string, import('../lib/reglages').Saisies>;
+    brouillons: Record<
+      string,
+      { saisies: import('../lib/reglages').Saisies; saisiesVariantes: Record<string, import('../lib/reglages').Saisies> }
+    >;
+  }
+  const memoireWorkflows = memoire<Gardees>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -18,11 +34,19 @@
     type Recommandations,
   } from '../lib/api';
   import { ecarts, parCible } from '../lib/optimiseur';
-  import { changements, filtrerReglages, nombreModifies, texteChangements, type Saisies } from '../lib/reglages';
+  import {
+    changements,
+    changerCible,
+    filtrerReglages,
+    nombreModifies,
+    texteChangements,
+    type Saisies,
+  } from '../lib/reglages';
   import ApercuPropositions from '../lib/composants/ApercuPropositions.svelte';
   import { ASavoir, Bouton, Panneau } from 'aria-interface';
   import ChampReglage from '../lib/composants/ChampReglage.svelte';
   import RechercheReglage from '../lib/composants/RechercheReglage.svelte';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -35,9 +59,15 @@
   let { signaler, ouvrirModeles, recherche = $bindable(), modifies = $bindable() }: Props = $props();
 
   let etat = $state<EtatReglages | null>(null);
-  let id = $state('');
-  let saisies = $state<Saisies>({});
-  let saisiesVariantes = $state<Record<string, Saisies>>({});
+  let lectureEchouee = $state(false);
+  const gardees = memoireWorkflows.lire();
+  let id = $state(gardees ? gardees.id : '');
+  let saisies = $state<Saisies>(gardees ? gardees.saisies : {});
+  let saisiesVariantes = $state<Record<string, Saisies>>(gardees ? gardees.saisiesVariantes : {});
+  /** Ce qui est tapé et pas enregistré pour les autres workflows, repris quand on revient sur eux. */
+  let brouillons = $state<Record<string, { saisies: Saisies; saisiesVariantes: Record<string, Saisies> }>>(
+    gardees ? gardees.brouillons : {},
+  );
 
   const workflow = $derived(etat?.workflows.find((w) => w.id === id));
   /** Les variantes qui ont des changements à enregistrer. */
@@ -103,8 +133,11 @@
   async function relire() {
     try {
       etat = await etatReglages();
-      if (!etat.workflows.some((w) => w.id === id)) id = etat.workflows[0]?.id ?? '';
+      lectureEchouee = false;
+      // Le workflow affiché a disparu : ses saisies ne passent pas à un autre.
+      if (!etat.workflows.some((w) => w.id === id)) choisir(etat.workflows[0]?.id ?? '');
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -114,9 +147,20 @@
   }
 
   function choisir(nouveau: string) {
+    const suite = changerCible(brouillons, id, { saisies, saisiesVariantes }, nouveau, { saisies: {}, saisiesVariantes: {} });
+    brouillons = suite.brouillons;
     id = nouveau;
-    saisies = {};
-    saisiesVariantes = {};
+    ({ saisies, saisiesVariantes } = suite.repris);
+  }
+
+  /** Un workflow qu'on a quitté avec des changements non enregistrés. */
+  function enAttente(w: EtatWorkflow): boolean {
+    const b = w.id === id ? undefined : brouillons[w.id];
+    if (b === undefined) return false;
+    return (
+      Object.keys(changements(w.params, b.saisies)).length > 0 ||
+      w.variantes.some((v) => Object.keys(changements(v.params, b.saisiesVariantes[v.fichier] ?? {})).length > 0)
+    );
   }
 
   /** Un seul « Enregistrer » : le workflow d'abord, puis chaque checkpoint modifié. */
@@ -137,6 +181,8 @@
       signaler(messageErreur(e), true);
     }
   }
+
+  $effect(() => memoireWorkflows.garder({ id, saisies, saisiesVariantes, brouillons }));
 
   onMount(() => void relire());
 </script>
@@ -177,7 +223,7 @@
         Workflow
         <select value={id} onchange={(e) => choisir(e.currentTarget.value)}>
           {#each etat.workflows as w (w.id)}
-            <option value={w.id}>{w.nom}</option>
+            <option value={w.id}>{w.nom}{enAttente(w) ? ' · non enregistré' : ''}</option>
           {/each}
         </select>
       </label>
@@ -232,7 +278,7 @@
     </div>
   </Panneau>
 {:else}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {/if}
 
 <style>

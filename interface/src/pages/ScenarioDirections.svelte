@@ -31,6 +31,8 @@
     bloque?: boolean;
     /** Les directions de cet atelier, gardées par la page. */
     etat: EtatDirections;
+    /** De nouvelles directions, pour l'atelier qui les a demandées (un autre est peut-être affiché depuis). */
+    changer: (atelier: AtelierDirections, etat: EtatDirections) => void;
     /** Le LLM propose : la page bloque ses autres écritures. */
     occupe?: boolean;
     signaler: (texte: string, erreur?: boolean) => void;
@@ -55,7 +57,8 @@
     duree = null,
     disponible,
     bloque = false,
-    etat = $bindable(),
+    etat,
+    changer,
     occupe = $bindable(false),
     signaler,
     prendre,
@@ -73,6 +76,8 @@
   async function proposer() {
     if (occupe) return;
     occupe = true;
+    const pour = atelier;
+    const avantEux = etat;
     try {
       const r = await proposerDirections({
         atelier,
@@ -86,7 +91,7 @@
         ecartees: etat.proposees.length > 0 || etat.ecartees.length > 0 ? aEcarter(etat) : [],
       });
       const alertes = alertesDe(r.redemandee, r.alertes);
-      etat = apresProposition(etat, r.directions, alertes);
+      changer(pour, apresProposition(avantEux, r.directions, alertes));
       choisie = '';
       const suite = alertes.length > 0 ? ` · ⚠ ${alertes.join(' ')}` : '';
       signaler(`${r.directions.length} directions proposées par ${r.llm} en ${r.dureeS} s.${suite}`, alertes.length > 0);

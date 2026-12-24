@@ -14,14 +14,14 @@ Aria Studio est une appli Windows en un seul exe : une fenêtre à elle (Rust, [
 elle-même : [ComfyUI](https://github.com/comfyanonymous/ComfyUI) pour les images et les vidéos, et
 [llama.cpp](https://github.com/ggml-org/llama.cpp) pour le LLM.
 
-> **Version 3, une réécriture complète de la 2.x** (Python). Elle relit les données d'une v2 telles quelles et
-> s'installe par la mise à jour intégrée de la v2 ; pour revenir à la v2 :
+> **Version 3, une réécriture complète de la 2.x** (Python). Elle reprend les données d'une v2 (réglages et journal
+> convertis, après copie) et s'installe par la mise à jour intégrée de la v2 ; pour revenir à la v2 :
 > [docs/migration/ESSAI-PONT.md](docs/migration/ESSAI-PONT.md). Les notes de chaque version sont dans
 > [docs/releases/](docs/releases/).
 >
 > **Testée sur une seule machine.** Aria n'a été essayée que sous Windows 11, avec une RTX 4080 SUPER 16 Go et 64 Go
-> de RAM. Les retours sur d'autres cartes sont les bienvenus (onglet *Issues*). Ce qui n'a jamais tourné en vrai est
-> listé dans [docs/migration/PARITE.md](docs/migration/PARITE.md).
+> de RAM. Les retours sur d'autres cartes sont les bienvenus (onglet *Issues*). Ce qui n'a pas été essayé en vrai est
+> dit dans « Limites à connaître » et dans les notes de chaque version.
 
 
 ![La page Scénario d'Aria Studio : le menu de gauche, les ateliers Image, Retouche, Clip et Séquence](docs/capture.png)
@@ -32,8 +32,8 @@ Les pages sont rangées en trois familles dans le menu de gauche.
 
 **Création**
 
-- **Scénario** : la seule place où le LLM écrit. Quatre ateliers : *Image*, *Retouche*, *Clip* et *Séquence*. Tu choisis
-  le modèle cible, puis tu remplis ce que tu veux :
+- **Scénario** : là où tu composes un prompt avec le LLM. Quatre ateliers : *Image*, *Retouche*, *Clip* et *Séquence*.
+  Tu choisis le modèle cible, puis tu remplis ce que tu veux :
   - **Départ** : *Depuis un texte*, *Mélanger des images* (jusqu'à 10) ou *Redessiner une image* ; ou bien le rush à
     animer, l'image à retoucher, le personnage d'une séquence. Le LLM voit les images quand il écrit, s'il a sa vision.
   - **Sujet**, **Décor et ambiance**, **Mise en scène** : des listes à cliquer, assemblées mot pour mot.
@@ -43,10 +43,12 @@ Les pages sont rangées en trois familles dans le menu de gauche.
 
   Le prompt final, toujours visible et modifiable, part vers le Plateau, la Retouche ou le Montage.
 - **Plateau** : il tourne ce prompt tel quel, ou réécrit ton idée avec le LLM (« Réécrire mon idée »), avec ses
-  réglages (modèle, format, nombre, seed, LoRA, références, redessiner une image). Les Rushes sont dans la page.
-- **Retouche** : retoucher un rush au pinceau (avec masque) ou l'agrandir, avec variantes, « Ranger dans » et un
-  avant · après.
-- **Montage** : des clips vidéo avec le son (MiniMax H3), en animant un rush ou depuis le texte ; les **Séquences**
+  réglages (modèle, format, nombre, seed, LoRA, références, redessiner une image). « ✨ Écrire avec le LLM » écrit le
+  prompt dans le champ, avant la création. Les Rushes sont dans la page.
+- **Retouche** : retoucher un rush au pinceau (avec masque) ou l'agrandir, avec consigne traduite par le LLM si tu veux,
+  variantes, « Ranger dans » et un avant · après.
+- **Montage** : des clips vidéo avec le son (MiniMax H3), en animant un rush ou depuis le texte, avec le même
+  « ✨ Écrire avec le LLM » ; les **Séquences**
   (les plans écrits au Scénario, tournés puis assemblés en film) ; la bibliothèque de **Voix** de référence ; les
   **Bobines**, qui rangent les clips comme les Rushes rangent les images.
 
@@ -55,8 +57,8 @@ Les pages sont rangées en trois familles dans le menu de gauche.
 - **Modèles** : *Workflows et LLM*, *Texte → image*, *Image → image*, *Vidéo*, *Ma collection* et *Rechercher*
   (Civitai et Hugging Face, filtrés sur ce qui va dans un workflow d'Aria). Téléchargements avec reprise et empreinte
   vérifiée, corbeille de tous les modèles, steps à valider d'un checkpoint, mots déclencheurs et force des LoRA.
-- **Casting** : comparer des modèles d'image, de vidéo et des LLM sur les mêmes idées, à l'aveugle, noter, choisir ses
-  favoris.
+- **Casting** : comparer des modèles d'image, de vidéo et des LLM sur les mêmes idées, à l'aveugle, noter, puis
+  « Choisir par défaut » celui que tu gardes.
 - **Réglages** : *Moteurs* (carte graphique, installation, « Revenir » à la version précédente, « Libérer la carte
   graphique »), *LLM*, *Modèles image et vidéo*, *Emplacements et clés*, *Sécurité* et *Claude (MCP)*. « Recommander »
   et « Adapter à ma machine » proposent des valeurs, que tu confirmes une à une.
@@ -79,9 +81,9 @@ tient la carte graphique à la fois, et un moteur attend que les autres applis l
 
 ## Avant de commencer
 
-- **Windows 11, 64 bits**, avec WebView2 (livré avec Windows 11). Windows 10 n'a pas été vérifié ; son `tar` ne lit pas
-  l'archive de ComfyUI (format 7z, LZMA) : il y faut **7-Zip**, qu'Aria utilise s'il est installé et qu'elle demande
-  avant tout téléchargement sinon.
+- **Windows 11, 64 bits (x64)**, avec WebView2 (livré avec Windows 11). Windows 10 n'a pas été vérifié ; son `tar` ne
+  lit pas l'archive de ComfyUI (format 7z, LZMA) : il y faut **7-Zip**, qu'Aria utilise s'il est installé et qu'elle
+  demande avant tout téléchargement sinon.
 - **Une carte NVIDIA** avec un pilote de la branche **580 ou plus récente** (les moteurs sont compilés pour CUDA 13).
   Testé seulement sur 16 Go de VRAM : les minimums par carte ne sont pas encore mesurés.
 - **De la place disque** : l'assistant la calcule avant chaque téléchargement, d'après les fichiers de chaque pack
@@ -129,6 +131,9 @@ demande de remettre ces copies en place : [la marche à suivre](docs/migration/E
 a été essayé dans Windows Sandbox, de la vraie v2.4.0 jusqu'à la v3, avec un faux GitHub local
 (`tools\essai-pont-v2.ps1`), mais pas sur une v2 installée sur un vrai PC : voir « Limites à connaître ».
 
+Ferme la v2 avant d'installer la v3, et pendant que tu utilises la v3 : les deux versions utilisent les mêmes ports
+(ComfyUI sur 8195, llama-server sur 8095).
+
 ### Tu as déjà ComfyUI ?
 
 Dans Réglages → Moteurs, *Utiliser mon ComfyUI…* accepte un **ComfyUI portable** (avec `python_embeded`) d'une version
@@ -151,10 +156,10 @@ de ton ComfyUI.
 - **Un signalement** : ouvre une issue dans l'onglet *Issues* du dépôt, avec le diagnostic ; pour une faille, voir
   « Sécurité ».
 
-**Diagnostic** : Paramètres → Diagnostic → « Copier le diagnostic » met dans le presse-papiers la version, le build,
-Windows, WebView2, tes réglages communs (le contenu des réglages de Studio n'y est pas : ni le filtre de sécurité, ni
-les favoris, ni les chemins de tes dossiers) et les 50 dernières lignes du journal. Rien n'est envoyé : relis-le avant
-de le coller dans un signalement.
+**Diagnostic** : page Journal → « Exporter le diagnostic » met dans le presse-papiers la version, le build, Windows,
+WebView2, tes réglages communs (le contenu des réglages de Studio n'y est pas : ni le filtre de sécurité, ni les
+favoris, ni les chemins de tes dossiers) et les 50 dernières lignes du journal. Rien n'est envoyé : relis-le avant de le
+coller dans un signalement.
 
 ## Premiers pas
 
@@ -205,8 +210,9 @@ l'exe à l'ouverture de ta session, sans ouvrir la fenêtre (`--silencieux`) : s
 « Aria Studio » sous la clé `Run` de ton compte Windows, que décocher retire.
 
 **Notifications** : quand une image, une retouche, un clip, une séquence ou un casting se termine, Windows te le dit si
-la fenêtre d'Aria n'est pas devant toi (Paramètres → Notifications). Elle porte l'en-tête « Windows PowerShell » :
-Windows ne connaît pas Aria.
+la fenêtre d'Aria n'est pas devant toi (Paramètres → Notifications). Pour que la notification porte le nom d'Aria Studio,
+Aria s'inscrit auprès de Windows à la première (clé `HKCU\Software\Classes\AppUserModelId\Aria.Studio`), et
+« Désinstaller » retire cette inscription.
 
 ### Piloter Aria depuis Claude (MCP)
 
@@ -220,14 +226,15 @@ dans `cache\session.json`, effacé à la sortie).
 ## Où sont tes données
 
 Tout ce qui t'appartient vit dans `%USERPROFILE%\.Aria-Studio`, qu'une mise à jour ne touche jamais. Aria n'écrit rien
-dans `%APPDATA%`, `%LOCALAPPDATA%` ni `%TEMP%`.
+dans `%APPDATA%`, `%LOCALAPPDATA%` ni `%TEMP%` ; ce que ses moteurs (ComfyUI, llama-server) y écrivent de leur côté n'a
+pas été vérifié.
 
 - `reglages.json` : tous tes réglages et choix : dossier des modèles, favoris, licences acceptées, fond,
   notifications, réglages des LLM et des workflows…
 - `journal.json` : les 500 dernières opérations d'Aria sur tes affaires (téléchargements, moteurs, corbeilles,
   réglages), visibles dans la page Journal
-- `sauvegardes\` : une copie de `reglages.json` avant chaque changement (les 20 dernières), et `versions\` : la
-  version d'avant du programme
+- `sauvegardes\` : une copie de `reglages.json` avant chaque changement fait dans les pages propres à Studio (les 20
+  dernières ; un changement dans Paramètres n'en fait pas), et `versions\` : la version d'avant du programme
 - `secrets\` : tes clés d'accès Civitai et Hugging Face, chiffrées (voir « Limites à connaître »)
 - `cache\` : ce qui se recalcule (empreintes des modèles, listes annoncées par ComfyUI), le cache de l'interface, les
   dossiers de travail de ComfyUI (`cache\comfyui\`) et la mise à jour en cours : l'effacer ne perd rien
@@ -238,15 +245,11 @@ dans `%APPDATA%`, `%LOCALAPPDATA%` ni `%TEMP%`.
 - `moteurs\` : comfyUI portable et llama-server
 - `programme\` : le programme, si tu l'as installé (la version d'avant d'une v2 reste dans `programme.precedent\`)
 
-**Mode portable**, dans une version d'essai seulement (`X.Y.Z-essai.N`) : crée un dossier `data` à côté de
-`Aria-Studio.exe`, et tout restera dans le dossier du programme (les moteurs vont alors dans `services`). Une version
-publiée l'ignore : elle s'installe.
-
 ## Désinstaller
 
-Paramètres → Désinstallation → « Désinstaller… ». Aria retire le démarrage avec Windows et le raccourci du Bureau
-(chacun seulement s'il lance ou pointe vers cette appli), puis `%USERPROFILE%\.Aria-Studio\programme` dès qu'elle est
-fermée (« Fermer l'appli » : une copie de l'exe attend sa fermeture et vide le dossier). Le dialogue dit chaque étape.
+Paramètres → Installation → « Désinstaller ». Aria retire le démarrage avec Windows et le raccourci du Bureau
+(chacun seulement s'il lance ou pointe vers cette appli) et son inscription aux notifications de Windows, puis
+`%USERPROFILE%\.Aria-Studio\programme` dès qu'elle est fermée (« Fermer l'appli » : une copie de l'exe attend sa fermeture et vide le dossier). Le dialogue dit chaque étape.
 Tes données restent dans `%USERPROFILE%\.Aria-Studio`, ainsi que ta version 2 si elle était gardée
 (`programme.precedent`). Pour effacer tes données, coche « Supprimer aussi mes données » : le dossier part une fois Aria
 fermée, moteurs compris s'ils y sont (le dialogue le dit), sans retour possible. Tes modèles restent toujours, dans ce
@@ -265,7 +268,8 @@ d'un moteur, elle refuse et dit ce qui est en cours. Une préversion (`-essai.N`
 
 Chaque prompt passe par le filtre **AS-18**, avant la file d'attente et juste avant d'être envoyé à ComfyUI. Un
 personnage mineur est autorisé (scène de famille, manga…), mais un personnage mineur associé à un terme sensible
-(nudité, sexualité, suggestif) est toujours bloqué. Le filtre ne se désactive pas.
+(nudité, sexualité, suggestif) est bloqué. Le filtre ne se désactive pas ; il ne lit pas toutes les langues de la même
+façon (voir « Limites à connaître »).
 
 Ses listes se voient dans Réglages → Sécurité. Le socle (`securite/socle.yaml`) est embarqué dans l'exe : tu peux le
 lire, pas le modifier ni en retirer un terme. Tes ajouts s'y additionnent et comptent dès la génération suivante ; ils
@@ -292,6 +296,8 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par accident :
 
+- **Même lancée depuis l'aperçu du zip, Aria écrit une ligne.** Elle s'arrête aussitôt sans s'installer, mais note le
+  lancement dans `%USERPROFILE%\.Aria-Studio\journal.json`, et crée le dossier s'il n'existe pas.
 - **L'exe n'est pas signé.** La signature de code n'est pas gratuite : Windows SmartScreen affiche un avertissement au
   premier lancement, et rien ne prouve à Windows qui a fabriqué l'exe. Sur un PC où le Contrôle intelligent des
   applications est actif, Windows refuse un exe non signé, sans exception possible pour une seule appli : tant qu'Aria
@@ -313,26 +319,32 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
   fiches des images (idée, prompt, modèle, seed) passent par Claude, donc par le compte Claude que tu utilises. Les
   images elles-mêmes restent sur ton PC : Claude ne reçoit que leur chemin, mais il peut ouvrir un fichier si ses
   propres outils le lui permettent.
-- **Les sauvegardes des réglages ne se restaurent pas depuis l'appli.** Aria garde les 20 dernières copies de
-  `reglages.json` dans `sauvegardes\`, mais aucune page ne les restaure : il faut copier le fichier à la main.
-- **La garde de la carte graphique n'a pas de bouton.** Un moteur attend que les autres applis rendent la carte
-  graphique avant de démarrer, mais l'interface ne propose ni de forcer ni d'annuler cette attente.
-- **Le glisser-déposer d'une image n'existe pas.** La Retouche prend ses images dans les Rushes ou par import.
+- **Le filtre qui protège les mineurs ne lit entièrement que le français et l'anglais.** À partir de la version qui
+  suivra la 3.0.2, il a une courte liste de termes pour le chinois, le japonais, le coréen et le russe.
+- **Les copies de réglages faites par Studio ne se restaurent pas d'un clic.** La page Journal les liste, « à restaurer
+  à la main » : il faut copier le fichier soi-même. Son bouton « Restaurer » n'apparaît que pour les copies du socle
+  commun des applis Aria (par exemple celle d'un `reglages.json` illisible, faite avant de le remplacer).
+- **L'attente de la carte graphique ne se voit pas.** Un moteur attend que les autres applis rendent la carte, sans le
+  dire à l'écran et sans bouton pour forcer. À partir de la version qui suivra la 3.0.2, l'attente dure au plus deux
+  minutes et finit sur un message qui dit quoi fermer ; « ✕ Annuler » arrête une création ou une écriture qui attend.
+- **On ne peut pas glisser un fichier image dans la fenêtre.** La Retouche prend ses images dans les Rushes ou par
+  import.
 - **La corbeille garde la place.** Un modèle, une séquence ou un rush supprimé part à la corbeille d'Aria et se
   restaure ; la place sur le disque n'est libérée qu'avec « Vider la corbeille », qui, elle, est définitive. La
   corbeille des modèles vit dans leur dossier (`.corbeille`) : si tu changes de dossier des modèles, celle de l'ancien y
   reste.
 - **Fermer la fenêtre ne ferme pas Aria.** Elle reste dans l'icône, et parfois un moteur et la mémoire de la carte
   graphique restent occupés, tant que tu n'as pas choisi **Quitter**.
-- **La notification de fin de rendu** porte l'en-tête « Windows PowerShell » : Aria n'enregistre rien dans Windows pour
-  avoir son propre nom.
+- **Une séquence peut épuiser le budget du LLM.** Il réfléchit avant d'écrire les plans, et peut atteindre sa limite
+  sans répondre ; le message le dit : augmente alors sa longueur maximale dans Réglages → LLM.
+- **Un PC à processeur ARM n'est pas pris en charge.** Seul un exe x64 est livré, jamais essayé sur ARM.
 - **Un ancien ComfyUI garde ses fichiers de travail.** Si tu viens de la v2 (jusqu'à la 1.3.0), `ComfyUI\input` et
   `ComfyUI\output` peuvent contenir une copie de chaque fichier envoyé et de chaque résultat ; Aria ne les efface pas
   pour toi, car certains peuvent être la dernière copie d'une création.
 - **Pas encore vu en vrai.** Les fonctions qui passent par un vrai LLM (contrôle qualité, directions, vérifier,
-  choisir, expliquer), la reprise d'une v2 installée sur un vrai PC, le menu de l'icône et le serveur MCP branché à
-  Claude Code ont des tests mais n'ont pas été essayés sur un PC. La mise à jour depuis la v2.4.0 et l'installation ont
-  été jouées dans Windows Sandbox seulement.
+  choisir, expliquer), la reprise d'une v2 installée sur un vrai PC, le serveur MCP branché à Claude Code, une séquence
+  tournée jusqu'au bout et la Retouche au pinceau ont des tests automatiques mais n'ont pas été essayés en vrai. La mise
+  à jour depuis la v2.4.0 n'a été jouée que dans Windows Sandbox.
 - **Testée sur une seule machine** (Windows 11, RTX 4080 SUPER 16 Go, 64 Go de RAM) : les minimums de VRAM par modèle ne
   sont pas mesurés (le banc de palier n'a jamais tourné).
 
@@ -367,9 +379,10 @@ lancement. `.\tools\version.ps1` affiche la version (elle vit à un seul endroit
 .\tools\tester.ps1
 ```
 
-lance, dans l'ordre : `svelte-check`, les tests de l'interface (vitest), `rustfmt`, `clippy` (les avertissements sont
-des erreurs), `cargo test`, puis le contrôle de `LICENCES-TIERS.txt`. La CI (job `tests`) lance ce même script. Les
-tests tournent dans des dossiers jetables : ils ne touchent jamais ton `%USERPROFILE%\.Aria-Studio`.
+lance, dans l'ordre : `svelte-check`, les tests de l'interface (vitest) et sa compilation, `cargo deny` (sauté, avec un
+avertissement, s'il n'est pas installé ; la CI l'exige), `rustfmt`, `cargo check`, `clippy` (les avertissements sont des
+erreurs), `cargo test`, puis le contrôle de `LICENCES-TIERS.txt`. La CI (job `tests`) lance ce même script. Les tests
+tournent dans des dossiers jetables : ils ne touchent jamais ton `%USERPROFILE%\.Aria-Studio`.
 
 Le banc de palier mesure la VRAM que chaque modèle demande vraiment, en simulant des cartes de 16, 12 et 8 Go (une bonne
 heure de GPU, moteurs d'Aria arrêtés) ; `--ecrire` reporte ensuite les mesures dans les fiches :

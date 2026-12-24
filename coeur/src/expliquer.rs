@@ -447,10 +447,11 @@ fn libelle_origine(origine: &str) -> &'static str {
 
 /// Les motifs masqués avant l'envoi au LLM, après les secrets connus mot pour mot.
 const MASQUES: [(&str, &str); 5] = [
-    // Un chemin dans le profil d'un utilisateur de Windows (le nom du compte en dit trop).
+    // Un chemin dans le profil d'un utilisateur de Windows (le nom du compte en dit trop), aux « \ » doublés ou non.
+    // Un nom à espaces se reconnaît à ce qui le ferme : un séparateur ou un guillemet.
     (
-        r#"(?i)\b[a-z]:[\\/](?:users|utilisateurs)[\\/][^\\/\s"'<>|]+"#,
-        "%USERPROFILE%",
+        r#"(?i)\b[a-z]:[\\/]+(?:users|utilisateurs)[\\/]+(?:[^\\/\s"'<>|:]+(?: [^\\/\s"'<>|:]+){1,3}([\\/]|["'](?:[\s),.;\]}]|$))|[^\\/\s"'<>|]+)"#,
+        "%USERPROFILE%${1}",
     ),
     (r#"(?:/home/|/Users/)[^/\s"']+"#, "~"),
     // Une clé Hugging Face.
@@ -1191,6 +1192,24 @@ mod tests {
         ));
         // Un autre compte que le sien est masqué aussi.
         assert!(!masquer(r"D:\Users\alice\x", None, &[]).contains("alice"));
+    }
+
+    #[test]
+    fn un_compte_a_espaces_et_un_chemin_echappe_sont_masques() {
+        for texte in [
+            r"Introuvable : D:\Users\Jean Dupont\x.png",
+            r"Introuvable : 'D:\Users\Jean Dupont'",
+            r"FileNotFoundError : 'C:\\Users\\Jean Dupont\\x.png'",
+            r#"{"chemin": "C:\\Utilisateurs\\dupont"}"#,
+        ] {
+            let m = masquer(texte, None, &[]).to_lowercase();
+            assert!(!m.contains("dupont") && !m.contains("jean"), "{texte} → {m}");
+        }
+        // La phrase qui suit un chemin reste lisible.
+        assert_eq!(
+            masquer(r"D:\Users\alice n'existe pas", None, &[]),
+            "%USERPROFILE% n'existe pas"
+        );
     }
 
     #[test]

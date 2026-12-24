@@ -3,6 +3,21 @@
   plan en cabine silencieuse, dont seul le son est gardé) ou d'un fichier audio. Un essai reste un brouillon tant
   qu'il n'est pas gardé sous un nom ; les brouillons de plus d'un jour sont effacés.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** L'essai en préparation. */
+  interface Saisies {
+    phrase: string;
+    description: string;
+    personnage: string[];
+    seedTexte: string;
+    noms: Record<string, string>;
+    nomImport: string;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -15,8 +30,10 @@
     type OptionsVoix,
     type VoixBibliotheque,
   } from '../lib/api';
+  import { questionJeterVoix } from '../lib/montage';
   import { lireSeed } from '../lib/plateau';
-  import { Bouton, Panneau } from 'aria-interface';
+  import { unALaFois } from '../lib/unALaFois';
+  import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
 
@@ -30,15 +47,23 @@
 
   let { signaler, enFile, rafraichir }: Props = $props();
 
+  const gardees = saisies.lire();
+
   let voix = $state<VoixBibliotheque[]>([]);
   let options = $state<OptionsVoix | null>(null);
-  let phrase = $state('');
-  let description = $state('');
-  let personnage = $state<string[]>([]);
-  let seedTexte = $state('');
-  let noms = $state<Record<string, string>>({});
-  let nomImport = $state('');
+  let phrase = $state(gardees ? gardees.phrase : '');
+  let description = $state(gardees ? gardees.description : '');
+  let personnage = $state<string[]>(gardees ? gardees.personnage : []);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let noms = $state<Record<string, string>>(gardees ? gardees.noms : {});
+  let nomImport = $state(gardees ? gardees.nomImport : '');
   let ecoutee = $state<string | null>(null);
+  /** Une demande à la fois : un double clic ne tourne pas deux essais. */
+  let occupe = $state(false);
+  const uneALaFois = unALaFois((etat) => (occupe = etat));
+  /** La voix qu'on demande à jeter, en attente de confirmation. */
+  let aJeter = $state<VoixBibliotheque | null>(null);
+  const question = $derived(aJeter ? questionJeterVoix(aJeter) : null);
 
   const seed = $derived(lireSeed(seedTexte));
   /** Le dernier essai pas encore gardé : il se garde dans le panneau de l'essai, sous un nom. */
@@ -85,6 +110,12 @@
     }
   }
 
+  function confirmerJet() {
+    const v = aJeter;
+    aJeter = null;
+    if (v) void uneALaFois(() => supprimer(v));
+  }
+
   function importer(e: Event) {
     const champ = e.currentTarget;
     if (!(champ instanceof HTMLInputElement)) return;
@@ -94,13 +125,15 @@
     lecteur.onload = () => {
       const contenu = lecteur.result;
       if (typeof contenu !== 'string') return;
-      void importerVoix(contenu, nomImport || fichier.name.replace(/\.[^.]+$/, ''), fichier.name)
-        .then(async () => {
-          signaler('Voix ajoutée à la bibliothèque.');
-          nomImport = '';
-          await relire();
-        })
-        .catch((err: unknown) => signaler(messageErreur(err), true));
+      void uneALaFois(() =>
+        importerVoix(contenu, nomImport || fichier.name.replace(/\.[^.]+$/, ''), fichier.name)
+          .then(async () => {
+            signaler('Voix ajoutée à la bibliothèque.');
+            nomImport = '';
+            await relire();
+          })
+          .catch((err: unknown) => signaler(messageErreur(err), true)),
+      );
     };
     lecteur.readAsDataURL(fichier);
     champ.value = '';
@@ -109,6 +142,10 @@
   $effect(() => {
     // La file a fini quelque chose (un essai, peut-être) : la bibliothèque se relit.
     if (rafraichir >= 0) void relire();
+  });
+
+  $effect(() => {
+    saisies.garder({ phrase, description, personnage, seedTexte, noms, nomImport });
   });
 
   onMount(() => {
@@ -145,7 +182,7 @@
     <ChoixRushes max={1} bind:selection={personnage} {signaler} />
   </details>
   <div class="actions">
-    <Bouton petit desactive={seed === undefined} onclick={() => void essayer()}>
+    <Bouton petit desactive={occupe || seed === undefined} onclick={() => void uneALaFois(essayer)}>
       {brouillon ? '🔁 Autre prise' : '🎙️ Tourner l’essai'}
     </Bouton>
   </div>
@@ -160,8 +197,8 @@
           <span class="etiquette">Nom de la voix</span>
           <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Voix de Maya, version calme" bind:value={noms[brouillon.id]} />
         </label>
-        <Bouton genre="principal" onclick={() => void garder(brouillon)}>✓ Garder</Bouton>
-        <Bouton genre="discret" petit onclick={() => void supprimer(brouillon)}>✕ Jeter</Bouton>
+        <Bouton genre="principal" desactive={occupe} onclick={() => void uneALaFois(() => garder(brouillon))}>✓ Garder</Bouton>
+        <Bouton genre="discret" petit onclick={() => (aJeter = brouillon)}>✕ Jeter</Bouton>
       </div>
     </div>
   {/if}
@@ -188,9 +225,9 @@
           </Bouton>
           {#if !v.gardee}
             <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Nom" bind:value={noms[v.id]} />
-            <Bouton petit onclick={() => void garder(v)}>Garder</Bouton>
+            <Bouton petit desactive={occupe} onclick={() => void uneALaFois(() => garder(v))}>Garder</Bouton>
           {/if}
-          <Bouton genre="discret" petit onclick={() => void supprimer(v)}>✕ Corbeille</Bouton>
+          <Bouton genre="discret" petit onclick={() => (aJeter = v)}>✕ Corbeille</Bouton>
         </div>
       </li>
     {:else}
@@ -201,11 +238,21 @@
     <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Nom de la voix importée" bind:value={nomImport} aria-label="Nom de la voix importée" />
     <label class="bouton-fichier">
       📁 Importer un fichier audio…
-      <input type="file" accept=".wav,.mp3,.flac,.ogg,audio/*" onchange={importer} />
+      <input type="file" accept=".wav,.mp3,.flac,.ogg,audio/*" disabled={occupe} onchange={importer} />
     </label>
     <span class="discret">{options?.formats.join(', ') ?? 'wav, mp3, flac, ogg'}, {options?.dureeMin ?? 3} s au moins</span>
   </div>
 </Panneau>
+
+{#if question}
+  <Dialogue titre={question.titre} fermer={() => (aJeter = null)}>
+    <p>{question.texte}</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (aJeter = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={confirmerJet}>{question?.bouton}</Bouton>
+    {/snippet}
+  </Dialogue>
+{/if}
 
 <style>
   .grille {

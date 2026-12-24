@@ -10,6 +10,19 @@
   réécrire les idées par chaque candidat, contrôle les prompts, puis les fait rendre par le modèle par défaut de Texte
   vers image.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce que le Casting retrouve quand on y revient. */
+  interface Saisies {
+    sousOnglet: string;
+    tache: import('../lib/api').TacheCasting;
+    exclus: Record<string, boolean>;
+    affiche: string | null;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -51,6 +64,7 @@
     unite,
   } from '../lib/casting';
   import { ASavoir, Bouton, CarteChoix, Dialogue, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import MediaCasting from '../lib/composants/MediaCasting.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
 
@@ -60,12 +74,16 @@
 
   let { signaler }: Props = $props();
 
+  const gardees = saisies.lire();
+
   let etat = $state<EtatCasting | null>(null);
-  let sousOnglet = $state('lancer');
-  let tache = $state<TacheCasting>('texte_vers_image');
+  /** La lecture des castings a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
+  let sousOnglet = $state(gardees ? gardees.sousOnglet : 'lancer');
+  let tache = $state<TacheCasting>(gardees ? gardees.tache : 'texte_vers_image');
   /** Les candidats décochés, par identifiant (les complets sont cochés d'office). */
-  let exclus = $state<Record<string, boolean>>({});
-  let affiche = $state<string | null>(null);
+  let exclus = $state<Record<string, boolean>>(gardees ? gardees.exclus : {});
+  let affiche = $state<string | null>(gardees ? gardees.affiche : null);
   let casting = $state<VueCasting | null>(null);
   let confirmerRevelation = $state(false);
   let occupe = $state(false);
@@ -105,6 +123,7 @@
   const enCours = $derived(actif !== null && (actif.etat === 'attente' || actif.etat === 'en_cours'));
 
   async function relire() {
+    lectureEchouee = false;
     try {
       etat = await lireCastings();
       remarquerFin();
@@ -113,6 +132,7 @@
       if (affiche) casting = await lireCasting(affiche);
       else casting = null;
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -260,6 +280,10 @@
     return v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}${unite}`;
   }
 
+  $effect(() => {
+    saisies.garder({ sousOnglet, tache, exclus, affiche });
+  });
+
   onMount(() => {
     void relire();
     return repeterVisible(() => (enCours ? relire() : undefined), 2000);
@@ -271,7 +295,9 @@
 <SousOnglets {onglets} bind:actif={sousOnglet} />
 <ASavoir>{COMMENTAIRES[sousOnglet] ?? ''}</ASavoir>
 
-{#if sousOnglet === 'lancer'}
+{#if !etat && lectureEchouee}
+  <ReglagesLecture echec {relire} />
+{:else if sousOnglet === 'lancer'}
   {#if etat}
     <Panneau titre="Une tâche, des candidats" accentue>
       <div class="cartes" role="radiogroup" aria-label="Tâche du casting">

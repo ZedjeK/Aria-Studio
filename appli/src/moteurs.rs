@@ -598,7 +598,8 @@ pub fn reprendre(moteurs: &Moteurs) {
 
 /// Demande à ce qui travaille de s'arrêter : l'écriture du LLM et la mise en place d'un moteur.
 pub fn annuler_les_travaux(moteurs: &Moteurs) {
-    moteurs.ecriture_annulee.store(true, Ordering::Relaxed);
+    // Compté comme un ✕ : une écriture encore en attente ne rabaissera pas le drapeau.
+    crate::scenario::annuler_les_ecritures(moteurs);
     moteurs.annuler.store(true, Ordering::Relaxed);
 }
 
@@ -611,11 +612,13 @@ pub fn arreter_sans_attendre(moteurs: &Moteurs, delai: Duration) -> bool {
     true
 }
 
-/// À la fermeture d'Aria : les moteurs qu'elle a lancés s'arrêtent.
+/// Ce que la fermeture attend qu'un moteur lâche la carte.
+const ATTENTE_FERMETURE: Duration = Duration::from_secs(3);
+
+/// À la fermeture d'Aria : les moteurs qu'elle a lancés s'arrêtent. Quitter aboutit toujours : un moteur qui travaille
+/// encore n'est pas attendu, Windows l'arrête avec Aria.
 pub fn arreter(moteurs: &Moteurs) {
-    if let Ok(mut orchestrateur) = moteurs.orchestrateur.lock() {
-        orchestrateur.arreter();
-    }
+    arreter_sans_attendre(moteurs, ATTENTE_FERMETURE);
 }
 
 #[cfg(test)]
@@ -641,5 +644,23 @@ mod tests {
         let attente = std::thread::spawn(move || verrou_tenu(&copie, Duration::from_secs(20)));
         drop(garde);
         assert!(!attente.join().unwrap());
+    }
+
+    #[test]
+    fn quitter_aboutit_meme_quand_un_moteur_travaille() {
+        let temp = tempfile::tempdir().unwrap();
+        let emplacements = Emplacements::decider(&Dossier::a(temp.path().join(".Aria-Studio")));
+        let moteurs = Arc::new(Moteurs::new(&emplacements).unwrap());
+        // Une génération, ou une attente de la carte, tient l'orchestrateur.
+        let occupe = moteurs.orchestrateur.lock().unwrap();
+        let copie = Arc::clone(&moteurs);
+        let (envoi, reception) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            arreter(&copie);
+            let _ = envoi.send(());
+        });
+        let fini = reception.recv_timeout(Duration::from_secs(10));
+        drop(occupe);
+        assert!(fini.is_ok(), "la fermeture attend le moteur sans fin");
     }
 }

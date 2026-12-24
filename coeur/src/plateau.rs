@@ -7,8 +7,8 @@
 //! ComfyUI, image enregistrée dans `data\creations\` avec la fiche de la v2. Le filtre AS-18 relit l'idée et le
 //! prompt au moment de générer, et `Workflow::preparer` relit encore le prompt.
 //!
-//! ✕ Annuler : une commande en attente ne part pas ; celle en cours s'arrête (ComfyUI interrompt la sienne ; une
-//! réécriture en cours va jusqu'au bout, puis rien ne part vers ComfyUI). Les images déjà enregistrées restent.
+//! ✕ Annuler : une commande en attente ne part pas ; celle en cours s'arrête (l'attente de la carte, la réécriture et
+//! la génération de ComfyUI). Les images déjà enregistrées restent.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::comfy_serveur::{ANNULEE, Fichier};
+use crate::garde;
 use crate::llama::{self, Lancement};
 use crate::llm::{self, Lieux};
 use crate::orchestrateur::Orchestrateur;
@@ -94,7 +95,13 @@ pub struct Demande {
     /// « Vérifier les images à la fin » : le LLM qui voit compare chaque image à l'intention, après la génération.
     #[serde(default)]
     pub verifier: bool,
+    /// Relancer avec un prompt corrigé : l'idée d'origine, qui reste l'intention de la nouvelle image.
+    #[serde(default)]
+    pub idee: Option<String>,
 }
+
+/// La longueur maximale de l'idée d'origine gardée avec une relance, en caractères.
+const LONGUEUR_IDEE_GARDEE: usize = 20_000;
 
 const fn liberte_defaut() -> f64 {
     LIBERTE_DEFAUT
@@ -387,7 +394,8 @@ impl Generateur for Arc<Mutex<Orchestrateur>> {
         let mut orchestrateur = self
             .lock()
             .map_err(|_| "orchestrateur des moteurs indisponible".to_owned())?;
-        orchestrateur.llm(lancement)?.generer(demande)
+        let annule = garde::annulation();
+        orchestrateur.llm(lancement)?.generer_annulable(demande, &annule)
     }
 
     fn televerser(&mut self, nom: &str, octets: &[u8]) -> Result<String, String> {
@@ -443,6 +451,8 @@ impl Generateur for EcritureAnnulable {
             .lock()
             .map_err(|_| "orchestrateur des moteurs indisponible".to_owned())?;
         self.verifier()?;
+        // Lu aussi pendant l'attente de la carte.
+        let _suivie = garde::suivre_annulation(Arc::clone(&self.annule));
         let serveur = orchestrateur.llm(lancement)?;
         self.verifier()?;
         serveur.generer_annulable(demande, &self.annule)
@@ -784,6 +794,13 @@ pub fn valider(contexte: &Contexte, demande: &Demande) -> Result<Validee, String
     if prompt.is_empty() {
         return Err("Écris ton idée".to_owned());
     }
+    if demande
+        .idee
+        .as_ref()
+        .is_some_and(|i| i.chars().count() > LONGUEUR_IDEE_GARDEE)
+    {
+        return Err(format!("Idée de {LONGUEUR_IDEE_GARDEE} caractères au plus"));
+    }
     let avec_references = !demande.references.is_empty();
     let id = if avec_references {
         valider_references(contexte, demande)?
@@ -845,6 +862,7 @@ pub fn valider(contexte: &Contexte, demande: &Demande) -> Result<Validee, String
     let loras = valider_loras(contexte, &wf, &demande.loras)?;
     let origine = creations::textes_origine(&contexte.data, &demande.references)?;
     let mut textes: Vec<&str> = vec![prompt.as_str()];
+    textes.extend(demande.idee.as_deref());
     textes.extend(origine.iter().map(String::as_str));
     textes.extend(textes_loras(&loras));
     securite::verifier(&contexte.dossier, &textes).map_err(|e| e.to_string())?;
@@ -919,7 +937,7 @@ struct File {
 pub(crate) struct Partage {
     file: Mutex<File>,
     /// ✕ Annuler sur la commande en cours.
-    annule: AtomicBool,
+    annule: Arc<AtomicBool>,
 }
 
 impl Partage {
@@ -1121,6 +1139,13 @@ impl Plateau {
         if !demande.reecrire {
             commande.prompt = validee.texte;
         }
+        if let Some(idee) = demande
+            .idee
+            .as_ref()
+            .filter(|i| !demande.reecrire && !i.trim().is_empty())
+        {
+            commande.idee.clone_from(idee);
+        }
         commande.reecrire = demande.reecrire;
         commande.llm = validee.llm;
         commande.seed = demande.seed;
@@ -1321,6 +1346,8 @@ fn boucle(
     reception: &Receiver<String>,
     fin: &impl Fn(&Commande),
 ) {
+    // ✕ Annuler arrête aussi une attente de la carte.
+    let _suivie = garde::suivre_annulation(Arc::clone(&partage.annule));
     for id in reception {
         let commande = {
             let mut file = partage.file();
@@ -1750,6 +1777,7 @@ mod tests {
             loras: Vec::new(),
             dossier: None,
             verifier: false,
+            idee: None,
         }
     }
 
@@ -2505,5 +2533,17 @@ mod tests {
         assert_eq!(f["mode_reference"], json!("variation"));
         assert_eq!(f["liberte"], json!(0.4));
         assert_eq!(f["format"], json!(crate::retouche::FORMAT_IMAGE));
+    }
+
+    #[test]
+    fn une_idee_demesuree_est_refusee() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, KREA);
+        let demande = Demande {
+            idee: Some("a".repeat(LONGUEUR_IDEE_GARDEE + 1)),
+            ..demande("a red fox")
+        };
+        let refus = valider(&ctx, &demande).unwrap_err();
+        assert!(refus.starts_with("Idée de"), "{refus}");
     }
 }

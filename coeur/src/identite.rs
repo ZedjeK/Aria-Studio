@@ -26,9 +26,8 @@ pub const EN_FOND: bool = true;
 /// portable seulement. Réglé par init.ps1 d'après la fiche projet.
 pub const INSTALLABLE: bool = true;
 
-/// Cet exe est-il une version d'essai (`X.Y.Z-essai.N`) ? Seules les versions d'essai gardent le mode portable (`data\`
-/// à côté de l'exe, `--portable`, « Lancer sans installer », « Ne plus me proposer ») : il isole l'essai d'une v2
-/// installée. Une version publiée suit la décision 0008 du modèle : chaque appli s'installe, sans lancement portable.
+/// Cet exe est-il une version d'essai (`X.Y.Z-essai.N`) ? Elle s'installe comme une version publiée : il n'y a pas de
+/// mode portable (décision 0008 du modèle, chaque appli s'installe).
 pub fn est_essai() -> bool {
     est_essai_la(VERSION)
 }

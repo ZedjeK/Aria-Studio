@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -131,8 +132,11 @@ fn ecrire(data: &Path, personnages: &Map<String, Value>) -> Result<(), String> {
 
 /// Le fichier, ses anciennes valeurs converties (et le fichier réécrit s'il y en avait).
 fn lire(data: &Path) -> Result<Map<String, Value>, String> {
-    let Ok(texte) = fs::read_to_string(chemin(data)) else {
-        return Ok(Map::new());
+    // Seul un fichier absent est une liste vide : lu comme vide, un fichier illisible serait ensuite réécrit.
+    let texte = match fs::read_to_string(chemin(data)) {
+        Ok(texte) => texte,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Map::new()),
+        Err(e) => return Err(format!("{} illisible : {e}", chemin(data).display())),
     };
     let mut personnages = match serde_json::from_str::<Value>(&texte) {
         Ok(Value::Object(m)) => m,
@@ -285,6 +289,20 @@ mod tests {
         supprimer(&data, "anna").unwrap();
         assert!(supprimer(&data, "anna").is_err());
         assert_eq!(liste(&data).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn un_fichier_illisible_n_est_pas_reecrit() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path());
+        let data = temp.path();
+        // Enregistré en latin-1 par un autre éditeur : la lecture échoue, sans que le fichier soit absent.
+        let abime = b"{\"L\xe9a\": {\"choix\": {}, \"age\": 30}}";
+        fs::write(data.join(FICHIER), abime).unwrap();
+        assert!(liste(data).unwrap_err().contains("illisible"));
+        let choix = [("Genre".to_owned(), "Femme".to_owned())].into_iter().collect();
+        assert!(enregistrer(&dossier, data, "Anna", &choix, Some(30)).is_err());
+        assert_eq!(fs::read(data.join(FICHIER)).unwrap(), abime);
     }
 
     #[test]

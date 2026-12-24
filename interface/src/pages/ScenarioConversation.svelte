@@ -5,6 +5,13 @@
   et un plan d'une séquence (ce que sait le découpage). Chaque conversation est gardée dans ce navigateur ;
   « Utiliser ce prompt » le pose où il va.
 -->
+<script module lang="ts">
+  import { attentesConversation } from '../lib/conversation';
+
+  /** Les réponses attendues : la page quittée est détruite, sa demande continue. La Séquence les fait suivre leur plan. */
+  export const attentes = attentesConversation();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import {
@@ -23,6 +30,8 @@
     conversationGardee,
     demandeRetrait,
     echanges,
+    garderSaisie,
+    lireSaisie,
     pourModifier,
     pourReessayer,
     reponse,
@@ -89,7 +98,9 @@
   const CLE = $derived(cleConversation(forme, sequence?.plan ?? null));
 
   let messages = $state<MessageConversation[]>([]);
-  let saisie = $state('');
+  // Le message pas encore envoyé survit au changement de page (sessionStorage : le temps de la fenêtre).
+  let saisie = $state(untrack(() => lireSaisie(sessionStorage, CLE)));
+  $effect(() => garderSaisie(sessionStorage, CLE, saisie));
 
   // Les réponses du guide arrivent dans le champ, sans doublon, prêtes à envoyer.
   $effect(() => {
@@ -102,9 +113,9 @@
   });
   let enCours = $state(false);
 
-  function garder() {
+  function garder(cle: string = CLE, conversation: MessageConversation[] = messages) {
     try {
-      localStorage.setItem(CLE, JSON.stringify(messages));
+      localStorage.setItem(cle, JSON.stringify(conversation));
     } catch {
       // stockage indisponible : la conversation vaut pour cette fois
     }
@@ -115,12 +126,13 @@
     const propre = texte.trim();
     if (propre === '' || enCours) return;
     const avant = messages;
-    messages = [...base, { role: 'user', texte: propre }];
+    const attente = attentes.commencer(CLE, [...base, { role: 'user', texte: propre }]);
+    messages = attente.messages;
     saisie = '';
     enCours = true;
     try {
       const tour = await conversationScenario({
-        echanges: echanges(messages),
+        echanges: echanges(attente.messages),
         forme,
         workflow,
         contexte,
@@ -135,15 +147,21 @@
         sansSujet,
         sequence,
       });
-      messages = [...messages, { role: 'assistant', tour }];
-      garder();
+      attente.messages = [...attente.messages, { role: 'assistant', tour }];
+      // La clé a pu changer pendant l'attente : la réponse suit son plan.
+      if (attente.cle !== null) garder(attente.cle, attente.messages);
     } catch (e) {
       // La conversation reste comme avant ; le message refusé revient dans la saisie.
-      messages = avant;
-      if (base === avant) saisie = propre === ECRIRE ? '' : propre;
+      attente.messages = avant;
+      if (base === avant) {
+        attente.rendu = propre === ECRIRE ? '' : propre;
+        if (attente.cle !== null && lireSaisie(sessionStorage, attente.cle) === '') {
+          garderSaisie(sessionStorage, attente.cle, attente.rendu);
+        }
+      }
       signaler(estAnnulation(e) ? 'Réponse annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      enCours = false;
+      attentes.finir(attente);
     }
   }
 
@@ -181,12 +199,25 @@
   }
 
   onMount(() => {
-    try {
-      const brut = localStorage.getItem(CLE);
-      if (brut) messages = conversationGardee(JSON.parse(brut));
-    } catch {
-      // conversation illisible ou stockage indisponible : on repart de zéro
+    // Une réponse attendue depuis avant : la conversation reprend où elle en est.
+    const attendue = attentes.pour(CLE);
+    if (attendue) {
+      messages = attendue.messages;
+      enCours = true;
+    } else {
+      try {
+        const brut = localStorage.getItem(CLE);
+        if (brut) messages = conversationGardee(JSON.parse(brut));
+      } catch {
+        // conversation illisible ou stockage indisponible : on repart de zéro
+      }
     }
+    return attentes.ecouter((attente) => {
+      if (attente.cle !== CLE) return;
+      messages = attente.messages;
+      if (attente.rendu !== null && saisie === '') saisie = attente.rendu;
+      enCours = false;
+    });
   });
 </script>
 
