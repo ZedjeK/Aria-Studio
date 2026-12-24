@@ -319,14 +319,14 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
   fiches des images (idée, prompt, modèle, seed) passent par Claude, donc par le compte Claude que tu utilises. Les
   images elles-mêmes restent sur ton PC : Claude ne reçoit que leur chemin, mais il peut ouvrir un fichier si ses
   propres outils le lui permettent.
-- **Le filtre qui protège les mineurs ne lit entièrement que le français et l'anglais.** Pour le chinois, le japonais,
-  le coréen et le russe, il n'a qu'une courte liste de termes.
+- **Le filtre qui protège les mineurs ne lit entièrement que le français et l'anglais.** À partir de la version qui
+  suivra la 3.0.2, il a une courte liste de termes pour le chinois, le japonais, le coréen et le russe.
 - **Les copies de réglages faites par Studio ne se restaurent pas d'un clic.** La page Journal les liste, « à restaurer
   à la main » : il faut copier le fichier soi-même. Son bouton « Restaurer » n'apparaît que pour les copies du socle
   commun des applis Aria (par exemple celle d'un `reglages.json` illisible, faite avant de le remplacer).
-- **L'attente de la carte graphique ne se voit pas.** Un moteur attend jusqu'à deux minutes que les autres applis
-  rendent la carte, sans le dire à l'écran et sans bouton pour forcer. « ✕ Annuler » arrête une création ou une
-  écriture qui attend ; sinon l'attente finit sur un message qui dit quoi fermer.
+- **L'attente de la carte graphique ne se voit pas.** Un moteur attend que les autres applis rendent la carte, sans le
+  dire à l'écran et sans bouton pour forcer. À partir de la version qui suivra la 3.0.2, l'attente dure au plus deux
+  minutes et finit sur un message qui dit quoi fermer ; « ✕ Annuler » arrête une création ou une écriture qui attend.
 - **On ne peut pas glisser un fichier image dans la fenêtre.** La Retouche prend ses images dans les Rushes ou par
   import.
 - **La corbeille garde la place.** Un modèle, une séquence ou un rush supprimé part à la corbeille d'Aria et se
