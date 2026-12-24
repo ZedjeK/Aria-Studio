@@ -65,7 +65,7 @@
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
-  import ScenarioConversation from './ScenarioConversation.svelte';
+  import ScenarioConversation, { attentes } from './ScenarioConversation.svelte';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
   import ScenarioDirections from './ScenarioDirections.svelte';
   import ScenarioEtape from './ScenarioEtape.svelte';
@@ -236,6 +236,7 @@
 
   /** Les conversations 💬 sont gardées par rang : elles suivent leur plan. */
   function suivreConversations(renumeroter: (rang: number) => number | null) {
+    attentes.renumeroter(renumeroter);
     try {
       rangerConversations(localStorage, renumeroter);
       rangerConversations(sessionStorage, renumeroter);

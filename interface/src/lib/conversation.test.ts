@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TourConversation } from './api';
 import {
   ECRIRE,
+  attentesConversation,
   cleConversation,
   conversationGardee,
   dernierPrompt,
@@ -136,5 +137,37 @@ describe('Conversations des plans', () => {
     rangerConversations(s, (r) => (r === 0 ? null : r - 1));
     expect([s.getItem(plan(0)), s.getItem(plan(1)), s.getItem(plan(2))]).toEqual(['un', 'trois', null]);
     expect(s.getItem('autre')).toBe('x');
+  });
+});
+
+describe('Réponses attendues', () => {
+  const plan = (k: number) => cleConversation('plan', k);
+
+  it('se reprennent à la page rouverte, qui apprend leur arrivée', () => {
+    const attentes = attentesConversation();
+    const attente = attentes.commencer(cleConversation('image'), [{ role: 'user', texte: 'un renard' }]);
+    expect(attentes.pour(cleConversation('image'))).toBe(attente);
+    expect(attentes.pour(cleConversation('retouche'))).toBeUndefined();
+    const vues: (string | null)[] = [];
+    const quitter = attentes.ecouter((a) => vues.push(a.cle));
+    attentes.finir(attente);
+    expect(vues).toEqual([cleConversation('image')]);
+    expect(attentes.pour(cleConversation('image'))).toBeUndefined();
+    quitter();
+    attentes.finir(attentes.commencer(cleConversation('clip'), []));
+    expect(vues).toHaveLength(1);
+  });
+
+  it('suivent leur plan quand il change de rang, et tombent avec lui', () => {
+    const attentes = attentesConversation();
+    const premier = attentes.commencer(plan(0), []);
+    const second = attentes.commencer(plan(1), []);
+    const histoire = attentes.commencer(cleConversation('sequence'), []);
+    attentes.renumeroter((r) => (r === 0 ? 1 : r === 1 ? 0 : r));
+    expect([premier.cle, second.cle, histoire.cle]).toEqual([plan(1), plan(0), cleConversation('sequence')]);
+    attentes.renumeroter((r) => (r === 0 ? null : r - 1));
+    expect([premier.cle, second.cle]).toEqual([plan(0), null]);
+    attentes.renumeroter((r) => r + 1);
+    expect(second.cle).toBeNull();
   });
 });

@@ -146,3 +146,45 @@ export function garderSaisie(stockage: Pick<Storage, 'setItem' | 'removeItem'>, 
     // stockage indisponible : le message vaut tant que la page reste ouverte
   }
 }
+
+/** Une réponse attendue du LLM. Sa conversation change de clé si son plan bouge ; elle survit à la page quittée. */
+export interface Attente {
+  /** null : son plan a été supprimé, la réponse ne va nulle part. */
+  cle: string | null;
+  /** La conversation à montrer : avec le message parti, puis avec la réponse (ou comme avant, après un échec). */
+  messages: MessageConversation[];
+  /** Après un échec, le message à remettre dans le champ. */
+  rendu: string | null;
+}
+
+/** Les réponses attendues, et les pages à prévenir quand elles arrivent. */
+export function attentesConversation() {
+  const enAttente = new Set<Attente>();
+  const ecoutes = new Set<(attente: Attente) => void>();
+  return {
+    commencer(cle: string, messages: MessageConversation[]): Attente {
+      const attente: Attente = { cle, messages, rendu: null };
+      enAttente.add(attente);
+      return attente;
+    },
+    /** La réponse attendue de cette conversation : une page rouverte la reprend. */
+    pour: (cle: string): Attente | undefined => [...enAttente].find((a) => a.cle === cle),
+    /** Comme `rangerConversations`, pour les réponses pas encore arrivées. */
+    renumeroter(renumeroter: (rang: number) => number | null): void {
+      for (const attente of enAttente) {
+        const rang = Array.from({ length: PLANS_MAX }, (_, k) => cleConversation('plan', k)).indexOf(attente.cle ?? '');
+        if (rang < 0) continue;
+        const neuf = renumeroter(rang);
+        attente.cle = neuf === null ? null : cleConversation('plan', neuf);
+      }
+    },
+    finir(attente: Attente): void {
+      enAttente.delete(attente);
+      for (const ecoute of ecoutes) ecoute(attente);
+    },
+    ecouter(ecoute: (attente: Attente) => void): () => void {
+      ecoutes.add(ecoute);
+      return () => void ecoutes.delete(ecoute);
+    },
+  };
+}
