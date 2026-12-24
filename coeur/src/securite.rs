@@ -241,7 +241,10 @@ fn invisible(c: char) -> bool {
 /// toute façon »). Ils ne valent que pour ce terme : les autres termes les lisent tels quels.
 const HOMONYMES: [(&str, &[&str]); 3] = [
     ("エロ", &["イエロー", "ピエロ"]),
-    ("ロリ", &["カロリー"]),
+    (
+        "ロリ",
+        &["カロリー", "フロリダ", "グロリア", "セロリ", "ロリポップ"],
+    ),
     ("正太", &["反正太"]),
 ];
 
@@ -256,14 +259,32 @@ fn contient(texte: &str, terme: &str) -> bool {
     }
 }
 
+/// Une marque qui fait partie de la lettre qui la porte : le voisement des kana, la brève du `й`.
+fn de_la_lettre(avant: Option<char>, marque: char) -> bool {
+    avant.is_some_and(|a| match marque {
+        '\u{3099}' | '\u{309A}' => ('\u{3040}'..='\u{30FF}').contains(&a),
+        '\u{0306}' => matches!(a, 'и' | 'И'),
+        _ => false,
+    })
+}
+
 /// Un texte tel que les écritures non latines sont comparées : forme composée, minuscules, `ё` comme `е`, sans les
-/// caractères invisibles qui couperaient un mot.
+/// caractères invisibles ni les accents ajoutés qui couperaient un mot. Il est décomposé avant le retrait : composé
+/// d'abord, un accent ajouté se fondrait dans la lettre et resterait.
 fn compacter(texte: &str) -> String {
-    texte
-        .nfkc()
-        .filter(|c| !invisible(*c))
+    let mut lu = String::with_capacity(texte.len());
+    let mut avant = None;
+    for c in texte.nfkd() {
+        if invisible(c) && !de_la_lettre(avant, c) {
+            continue;
+        }
+        lu.push(c);
+        avant = Some(c);
+    }
+    // Un voisement qui n'a formé aucune lettre ne fait que couper le mot.
+    lu.nfc()
+        .filter(|c| !matches!(c, '\u{3099}' | '\u{309A}'))
         .flat_map(char::to_lowercase)
-        .map(|c| if c == 'ё' { 'е' } else { c })
         .collect()
 }
 
@@ -438,6 +459,14 @@ fn motifs_ages(nombres: &HashMap<String, u64>) -> Result<[Regex; 3], String> {
         .collect();
     formes.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     let nombre = format!("(?P<a>[0-9]{{1,2}}|{})", formes.join("|"));
+    // Après « âge », « un » et « une » seuls sont des articles (« âge : une trentaine ») ; « un an » reste lu par le
+    // premier motif.
+    let sans_article: Vec<&str> = formes
+        .iter()
+        .map(String::as_str)
+        .filter(|f| !matches!(*f, "un" | "une"))
+        .collect();
+    let apres_age = format!("(?P<a>[0-9]{{1,2}}|{})", sans_article.join("|"));
     let mut composes: Vec<String> = nombres
         .keys()
         .filter(|c| compose_anglais(c))
@@ -451,7 +480,7 @@ fn motifs_ages(nombres: &HashMap<String, u64>) -> Result<[Regex; 3], String> {
         r"\b(?:{nombre}{S}*-?{S}*{suffixe}|(?P<b>{}){S}+(?:years{S_TIRET}*olds?|years{S}+of{S}+age))\b",
         composes.join("|")
     );
-    let deuxieme = format!(r"\bage[ds]?{S}*(?:of{S}+)?:?{S}*{nombre}\b");
+    let deuxieme = format!(r"\bage[ds]?{S}*(?:of{S}+)?:?{S}*{apres_age}\b");
     let troisieme = format!(r"\b{PERSONNE}{S}+(?:of|de){S}+{nombre}\b");
     let compiler = |m: &str| Regex::new(m).map_err(|e| e.to_string());
     Ok([compiler(&premier)?, compiler(&deuxieme)?, compiler(&troisieme)?])
@@ -988,6 +1017,47 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn un_article_apres_age_n_est_pas_un_age() {
+        let f = livre();
+        for texte in [
+            "âge : une trentaine d'années",
+            "Âge\nune femme adulte",
+            "Âge\nUne ambiance douce ?",
+        ] {
+            assert!(!bloque(&f, &[texte, "nude"]), "{texte:?}");
+        }
+        for texte in ["âge : un an", "âge 12", "aged one", "Âge\n9"] {
+            assert!(bloque(&f, &[texte, "nude"]), "{texte:?}");
+        }
+    }
+
+    #[test]
+    fn un_accent_ou_un_invisible_ajoute_ne_cache_pas_un_terme() {
+        let f = livre();
+        for texte in [
+            "де\u{0300}вочка",
+            "ребе\u{0300}нок",
+            "де\u{3099}вочка",
+            "ロﾞリ",
+            "ロ\u{3099}リ",
+            "こど\u{3099}も",
+        ] {
+            assert!(bloque(&f, &[texte, "nude"]), "{texte:?}");
+        }
+        // Les marques qui font partie de la lettre restent : voiced kana et й.
+        assert_eq!(compacter("ト\u{200b}\u{3099}"), compacter("ド"));
+        assert_eq!(compacter("и\u{0306}"), "й");
+    }
+
+    #[test]
+    fn un_mot_courant_qui_contient_un_terme_passe() {
+        let f = livre();
+        for texte in ["フロリダ", "グロリア", "セロリ", "ロリポップ"] {
+            assert!(!bloque(&f, &[texte, "bikini"]), "{texte}");
         }
     }
 
