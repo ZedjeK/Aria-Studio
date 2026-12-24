@@ -20,7 +20,7 @@
 
 1. Télécharge `Aria-Studio-{VERSION}.zip` ci-dessous.
 2. Décompresse d'abord le zip en entier (clic droit, « Extraire tout »).
-   Lancé depuis l'aperçu du zip dans l'Explorateur, l'exe démarre sans les fichiers livrés à côté de lui.
+   Lancé depuis l'aperçu du zip dans l'Explorateur, l'exe te demande de le décompresser, et s'arrête.
 3. Lance `Aria-Studio.exe`.
    Choisis « Installer » pour le ranger dans `%USERPROFILE%\.Aria-Studio\programme`.
 4. L'exe n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations
