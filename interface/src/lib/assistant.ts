@@ -95,7 +95,11 @@ export function etatTelechargement(t: Telechargement): string {
   return `en cours · ${pourcent} %`;
 }
 
-/** Les packs à donner à « terminer » : ceux déjà installés et ceux qu'on vient de choisir, sans doublon. */
+/**
+ * Les packs à donner à « terminer », qui règle leurs favoris : ceux qu'on vient de cocher. Un pack installé avant n'en
+ * est pas, pour ne pas réimposer les siens sur un choix fait à la main ; rien de coché, le cœur en demande au moins un :
+ * les installés.
+ */
 export function packsAFinir(packs: Pack[], choisis: string[]): string[] {
-  return [...new Set([...packs.filter((p) => p.installe).map((p) => p.id), ...choisis])];
+  return choisis.length > 0 ? [...choisis] : packs.filter((p) => p.installe).map((p) => p.id);
 }

@@ -69,7 +69,13 @@ describe("l'assistant de premier lancement", () => {
   it('coche les packs conseillés pas encore installés', () => {
     const packs = [pack('images', { conseille: true }), pack('video'), pack('llm', { conseille: true, installe: true })];
     expect(choixInitial(packs)).toEqual(['images']);
-    expect(packsAFinir(packs, ['images', 'llm'])).toEqual(['llm', 'images']);
+  });
+
+  it('ne termine qu’avec les packs cochés : un pack déjà installé ne réimpose pas ses favoris', () => {
+    const packs = [pack('images', { installe: true }), pack('video')];
+    expect(packsAFinir(packs, ['video'])).toEqual(['video']);
+    // Rien de coché : le cœur demande au moins un pack, ceux déjà installés.
+    expect(packsAFinir(packs, [])).toEqual(['images']);
   });
 
   it("annonce à l'étape Moteurs ceux qu'un pack coché demande, même facultatifs", () => {
