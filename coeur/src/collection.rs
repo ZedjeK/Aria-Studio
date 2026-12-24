@@ -845,11 +845,13 @@ pub fn vider_corbeille(dossier: &Dossier, data: &Path, modeles_dir: &Path) -> Re
             .get("dossier_modeles")
             .and_then(Value::as_str)
             .map_or_else(|| modeles_dir.to_path_buf(), PathBuf::from);
+        // Disque débranché ou partage absent : le fichier y est peut-être encore, son entrée reste.
+        let disque_la = base.ancestors().last().is_some_and(Path::is_dir);
         let efface = dans(&base.join(CORBEILLE), &cle).and_then(|chemin| {
             let taille = fs::metadata(&chemin).map(|m| m.len()).unwrap_or(0);
             match fs::remove_file(&chemin) {
                 Ok(()) => Ok(taille),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound && disque_la => Ok(0),
                 Err(e) => Err(e.to_string()),
             }
         });
@@ -1052,6 +1054,27 @@ mod tests {
             .unwrap();
         assert!(mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
         assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn un_disque_debranche_garde_son_entree_de_corbeille() {
+        let b = banc();
+        let absent = ('D'..='Z')
+            .rev()
+            .map(|lettre| format!("{lettre}:\\"))
+            .find(|disque| !Path::new(disque).exists())
+            .unwrap();
+        let entrees = json!({
+            "llm/ailleurs.gguf": {"dossier_modeles": format!("{absent}modeles")},
+            // Celui-là a été effacé à la main : son entrée s'en va.
+            "llm/efface.gguf": {"dossier_modeles": b.modeles.display().to_string()},
+        });
+        ecrire_json(&fichier_corbeille(&b.data), &entrees, 2).unwrap();
+        assert_eq!(vider_corbeille(&b.dossier, &b.data, &b.modeles), Ok((1, 0)));
+        let restes = corbeille(&b.data, &b.modeles).modeles;
+        assert_eq!(restes.len(), 1);
+        assert_eq!(restes[0].cle, "llm/ailleurs.gguf");
     }
 
     #[test]
