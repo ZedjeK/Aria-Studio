@@ -342,7 +342,15 @@ pub async fn garder_voix(
 #[tauri::command]
 pub async fn supprimer_voix(plateau: State<'_, Arc<Plateau>>, id: String) -> Result<(), String> {
     hors_interface(&plateau, move |p| {
-        voix::supprimer(&p.contexte().data, &id).map(|_| ())
+        let data = &p.contexte().data;
+        // Le tournage réécrit sa séquence plan après plan : le retrait de la voix y serait écrasé.
+        if sequences::utilisent_voix(data, &p.sequences_en_tournage(), &id) {
+            return Err(
+                "Cette voix sert à une séquence en tournage : attends la fin, ou annule-le dans la file"
+                    .to_owned(),
+            );
+        }
+        voix::supprimer(data, &id).map(|_| ())
     })
     .await
 }

@@ -890,6 +890,13 @@ pub fn vider_corbeille(contexte: &Contexte) -> Result<usize, String> {
     Ok(effacees)
 }
 
+/// Une des séquences `ids` prend-elle sa voix de référence dans la voix `id_voix` de la bibliothèque ?
+pub fn utilisent_voix(data: &Path, ids: &[String], id_voix: &str) -> bool {
+    let valeur = format!("{}{id_voix}", voix::PREFIXE);
+    ids.iter()
+        .any(|id| lire(data, id).is_ok_and(|s| voix_du_casting(&s).as_deref() == Some(valeur.as_str())))
+}
+
 /// Une voix de la bibliothèque est supprimée : les séquences qui l'utilisaient repassent en Auto (tous leurs plans à
 /// retourner) et le disent. Rend leurs identifiants.
 ///
@@ -1831,6 +1838,10 @@ mod tests {
             json!({"voix": "voix:20261122-101500-abcdef"}),
         );
         ecrire(temp.path(), &s).unwrap();
+        let ids = ["20261122-101500-abcdef".to_owned()];
+        assert!(utilisent_voix(temp.path(), &ids, "20261122-101500-abcdef"));
+        assert!(!utilisent_voix(temp.path(), &ids, "autre"));
+        assert!(!utilisent_voix(temp.path(), &[], "20261122-101500-abcdef"));
         let touchees = oublier_voix(temp.path(), "20261122-101500-abcdef", "Léa").unwrap();
         assert_eq!(touchees, ["20261122-101500-abcdef"]);
         let relue = lire(temp.path(), "20261122-101500-abcdef").unwrap();
