@@ -315,10 +315,24 @@ impl Telechargeur {
             return Err(format!("Déjà installé sous un autre nom : {deja}"));
         }
         let actifs = ["attente", "en_cours", "verification"];
-        if self.partage.taches().iter().any(|t| {
-            actifs.contains(&t.etat.as_str()) && t.fiche.as_ref().is_some_and(|f| f.url == fiche.url)
-        }) {
-            return Err("Ce fichier est déjà dans la file".to_owned());
+        for t in self.partage.taches().iter() {
+            if !actifs.contains(&t.etat.as_str()) {
+                continue;
+            }
+            let Some(autre) = &t.fiche else { continue };
+            // Deux tâches vers la même place partageraient le `.part` et le second écraserait le premier (Windows
+            // ignore la casse).
+            let meme_place = t.dossier.to_lowercase() == dossier.to_lowercase()
+                && t.nom.to_lowercase() == fiche.nom.to_lowercase();
+            if autre.url == fiche.url || (meme_place && autre.sha256 == fiche.sha256) {
+                return Err("Ce fichier est déjà dans la file".to_owned());
+            }
+            if meme_place {
+                return Err(format!(
+                    "Un autre fichier de ce nom est déjà dans la file : {dossier}/{}",
+                    fiche.nom
+                ));
+            }
         }
         let part = part_de(&destination);
         let deja = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
@@ -536,6 +550,13 @@ fn telecharger(
         return Err("Empreinte SHA-256 incorrecte : fichier rejeté".to_owned());
     }
     si_annule()?;
+    // Posé entre-temps (à la main, par une autre appli) : rien n'est remplacé.
+    if destination.exists() {
+        return Err(format!(
+            "Déjà présent : {dossier}/{}, rien n'est remplacé",
+            fiche.nom
+        ));
+    }
     fs::rename(&part, &destination).map_err(|e| format!("{} : {e}", destination.display()))?;
     let cle = format!("{dossier}/{}", fiche.nom);
     inscrire(contexte, &cle, dossier, fiche, recu, &sha256)
@@ -773,6 +794,47 @@ mod tests {
                 Box::new(Pause(corps, Some(Arc::clone(&self.rendez_vous)))),
             ))
         }
+    }
+
+    #[test]
+    fn un_fichier_du_meme_nom_n_est_ni_mis_en_file_ni_ecrase() {
+        let temp = tempfile::tempdir().unwrap();
+        let faux = Faux::default();
+        let octets = vec![5u8; BLOC / 2];
+        let f = fiche("petit.gguf", &octets);
+        faux.fichiers
+            .lock()
+            .unwrap()
+            .insert(f.url.clone(), octets.clone());
+        let rendez_vous = Arc::new(std::sync::Barrier::new(2));
+        let reseau = Retenu {
+            faux,
+            a_la_fin: true,
+            rendez_vous: Arc::clone(&rendez_vous),
+        };
+        let t = Telechargeur::demarrer(contexte(&temp, GRAND), reseau);
+        let tache = t.ajouter(f.clone(), "llm").unwrap();
+        // Le même nom dans le même dossier, d'ailleurs : il prendrait sa place.
+        let mut autre = fiche("Petit.gguf", b"autre modele");
+        autre.url = "https://huggingface.co/y/resolve/main/Petit.gguf".to_owned();
+        assert_eq!(
+            t.ajouter(autre, "llm").unwrap_err(),
+            "Un autre fichier de ce nom est déjà dans la file : llm/Petit.gguf"
+        );
+        let mut miroir = f;
+        miroir.url = "https://ailleurs.example/petit.gguf".to_owned();
+        assert_eq!(
+            t.ajouter(miroir, "llm").unwrap_err(),
+            "Ce fichier est déjà dans la file"
+        );
+        // Un fichier posé à la main pendant le téléchargement reste.
+        rendez_vous.wait();
+        let posee = temp.path().join("modeles/llm/petit.gguf");
+        fs::write(&posee, b"le mien").unwrap();
+        rendez_vous.wait();
+        let fin = attendre(&t, &tache.id);
+        assert_eq!(fin.etat, "erreur");
+        assert_eq!(fs::read(&posee).unwrap(), b"le mien");
     }
 
     #[test]
