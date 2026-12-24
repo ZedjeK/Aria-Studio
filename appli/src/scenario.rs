@@ -2,37 +2,118 @@
 //! traduction des précisions par le LLM (`studio_coeur::scenario`). Le travail est dans le cœur ; ici, les commandes.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::time::Duration;
 
+use studio_coeur::comfy_serveur::Fichier;
 use studio_coeur::conversation::{self, DemandeConversation, Tour};
 use studio_coeur::decoupage::{self, Decoupe, DemandeDecoupage};
 use studio_coeur::directions::{self, DemandeDirections, Directions};
 use studio_coeur::emplacements::Emplacements;
 use studio_coeur::expliquer::{self, DemandeExplication, Explication, Situation};
 use studio_coeur::listes::{self, Assemblage, DemandeAssemblage, Structure, Sujet};
+use studio_coeur::llama::{self, Lancement};
 use studio_coeur::moteurs::Statut;
 use studio_coeur::orchestrateur::Actif;
 use studio_coeur::personnages::{self, Personnage};
-use studio_coeur::plateau::{EcritureAnnulable, Plateau};
+use studio_coeur::plateau::{EcritureAnnulable, Generateur, Plateau};
 use studio_coeur::scenario::{self, DemandeEcriture, Ecrit};
 use tauri::State;
 
 use crate::moteurs::Moteurs;
 
+/// Les ✕ Annuler et les écritures pas encore revenues. Toutes lisent le même drapeau : une neuve ne le rabaisse
+/// qu'après le retour de celles que ✕ a arrêtées, sans quoi elles reprendraient.
+struct Suite {
+    annulations: u64,
+    /// Chaque écriture en cours, par le nombre de ✕ faits à son départ.
+    en_vie: Vec<Weak<u64>>,
+}
+
+static SUITE: Mutex<Suite> = Mutex::new(Suite {
+    annulations: 0,
+    en_vie: Vec::new(),
+});
+
+/// Une écriture part : ce qu'elle garde jusqu'à son retour.
+fn partir(suite: &Mutex<Suite>) -> Arc<u64> {
+    let mut s = suite.lock().unwrap_or_else(PoisonError::into_inner);
+    s.en_vie.retain(|e| e.strong_count() > 0);
+    let depart = Arc::new(s.annulations);
+    s.en_vie.push(Arc::downgrade(&depart));
+    depart
+}
+
+/// ✕ Annuler : lève le drapeau de toutes les écritures parties.
+fn arreter(suite: &Mutex<Suite>, drapeau: &AtomicBool) {
+    let mut s = suite.lock().unwrap_or_else(PoisonError::into_inner);
+    s.annulations += 1;
+    drapeau.store(true, Ordering::Relaxed);
+}
+
+/// Rabaisse le drapeau pour l'écriture partie à `depart`, une fois revenues celles que ✕ avait arrêtées avant elle.
+/// Arrêtée elle-même entre-temps, elle le trouve levé.
+fn reprendre(suite: &Mutex<Suite>, depart: &u64, drapeau: &AtomicBool) {
+    loop {
+        {
+            let s = suite.lock().unwrap_or_else(PoisonError::into_inner);
+            if s.annulations != *depart {
+                return;
+            }
+            if !s.en_vie.iter().filter_map(Weak::upgrade).any(|d| *d < *depart) {
+                drapeau.store(false, Ordering::Relaxed);
+                return;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// Une écriture du Scénario, que ✕ Annuler arrête ; une nouvelle écriture repart sans annulation.
-pub(crate) fn ecriture(moteurs: &Moteurs) -> EcritureAnnulable {
-    moteurs.ecriture_annulee.store(false, Ordering::Relaxed);
-    EcritureAnnulable {
-        orchestrateur: Arc::clone(&moteurs.orchestrateur),
-        annule: Arc::clone(&moteurs.ecriture_annulee),
+pub(crate) struct Ecriture {
+    ecriture: EcritureAnnulable,
+    depart: Arc<u64>,
+}
+
+impl Generateur for Ecriture {
+    fn ecrire(&mut self, lancement: Lancement, demande: &llama::Demande) -> Result<llama::Reponse, String> {
+        reprendre(&SUITE, &self.depart, &self.ecriture.annule);
+        self.ecriture.ecrire(lancement, demande)
+    }
+
+    fn televerser(&mut self, nom: &str, octets: &[u8]) -> Result<String, String> {
+        self.ecriture.televerser(nom, octets)
+    }
+
+    fn generer(
+        &mut self,
+        api: &serde_json::Value,
+        progression: &mut dyn FnMut(u64, u64),
+        annule: &AtomicBool,
+    ) -> Result<Vec<Fichier>, String> {
+        self.ecriture.generer(api, progression, annule)
+    }
+
+    fn liberer(&mut self) -> Result<(), String> {
+        self.ecriture.liberer()
+    }
+}
+
+pub(crate) fn ecriture(moteurs: &Moteurs) -> Ecriture {
+    Ecriture {
+        ecriture: EcritureAnnulable {
+            orchestrateur: Arc::clone(&moteurs.orchestrateur),
+            annule: Arc::clone(&moteurs.ecriture_annulee),
+        },
+        depart: partir(&SUITE),
     }
 }
 
 /// ✕ Annuler : l'écriture en cours s'arrête (le LLM cesse d'écrire, la connexion est coupée).
 #[tauri::command]
 pub fn annuler_ecriture(moteurs: State<'_, Moteurs>) {
-    moteurs.ecriture_annulee.store(true, Ordering::Relaxed);
+    arreter(&SUITE, &moteurs.ecriture_annulee);
 }
 
 /// Les sujets du Scénario.
@@ -219,4 +300,45 @@ pub async fn conversation_scenario(
     tauri::async_runtime::spawn_blocking(move || conversation::tour(&contexte, &mut orchestrateur, &demande))
         .await
         .map_err(|e| format!("Scénario indisponible : {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn suite() -> Arc<Mutex<Suite>> {
+        Arc::new(Mutex::new(Suite {
+            annulations: 0,
+            en_vie: Vec::new(),
+        }))
+    }
+
+    #[test]
+    fn une_ecriture_neuve_ne_relance_pas_celle_qui_vient_d_etre_annulee() {
+        let suite = suite();
+        let drapeau = Arc::new(AtomicBool::new(false));
+        let ancienne = partir(&suite);
+        arreter(&suite, &drapeau);
+        let neuve = partir(&suite);
+        let (s, d) = (Arc::clone(&suite), Arc::clone(&drapeau));
+        let fil = std::thread::spawn(move || reprendre(&s, &neuve, &d));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            drapeau.load(Ordering::Relaxed),
+            "l'annulée n'est pas encore revenue"
+        );
+        drop(ancienne);
+        fil.join().unwrap();
+        assert!(!drapeau.load(Ordering::Relaxed), "la neuve écrit");
+    }
+
+    #[test]
+    fn annuler_arrete_aussi_l_ecriture_qui_attend() {
+        let suite = suite();
+        let drapeau = AtomicBool::new(false);
+        let neuve = partir(&suite);
+        arreter(&suite, &drapeau);
+        reprendre(&suite, &neuve, &drapeau);
+        assert!(drapeau.load(Ordering::Relaxed));
+    }
 }
