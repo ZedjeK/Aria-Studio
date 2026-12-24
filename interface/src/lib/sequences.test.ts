@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { OptionsSequence, PlanSequence, QualiteVideo } from './api';
 import {
   aTourner,
+  actionTournage,
   deplacer,
   estimationSequence,
   nouveauPlan,
@@ -62,5 +63,19 @@ describe('séquences', () => {
     expect(deplaces.map((p) => p.enchainement)).toEqual(['texte', 'couper']);
     expect(deplaces.every((p) => !p.a_jour)).toBe(true);
     expect(retirer(plans, 0).map((p) => p.enchainement)).toEqual(['texte']);
+  });
+});
+
+describe('Bouton de la séquence', () => {
+  const plans = [plan({}), plan({})];
+
+  it('tourne ce qui reste, sinon retourne tout', () => {
+    expect(actionTournage({ plans }, [1])).toEqual({ libelle: 'Tourner la séquence', demandes: [] });
+    expect(actionTournage({ plans }, [])).toEqual({ libelle: 'Tout retourner', demandes: [0, 1] });
+  });
+
+  it('assemble le film seul quand aucun plan n’est à tourner', () => {
+    expect(actionTournage({ plans, a_assembler: true }, [])).toEqual({ libelle: 'Assembler le film', demandes: [] });
+    expect(actionTournage({ plans, a_assembler: true }, [0]).libelle).toBe('Tourner la séquence');
   });
 });

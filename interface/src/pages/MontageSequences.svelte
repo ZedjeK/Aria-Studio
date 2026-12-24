@@ -43,6 +43,7 @@
   import {
     AIDE_ENCHAINEMENT,
     aTourner,
+    actionTournage,
     avecRush,
     DEPARTS,
     deplacer,
@@ -114,6 +115,9 @@
   const enTournage = $derived(courante?.id ? (etat?.enTournage.includes(courante.id) ?? false) : false);
   const bloque = $derived(occupe || enTournage);
   const indices = $derived(courante ? aTourner(courante.plans) : []);
+  const action = $derived(courante ? actionTournage(courante, indices) : null);
+  /** Rien à tourner, le film reste à assembler. */
+  const filmSeul = $derived(indices.length === 0 && courante?.a_assembler === true);
   const qualite = $derived(options.qualites.find((q) => q.cle === courante?.qualite));
   const estimation = $derived(
     courante && qualite && opts ? estimationSequence(courante, indices, qualite, opts) : 0,
@@ -209,12 +213,15 @@
     if ((nonEnregistree || !courante.id) && !(await enregistrer())) return;
     const id = courante.id;
     if (!id) return;
-    // Rien à tourner : « Tout retourner ».
-    const demandes = plans.length > 0 || indices.length > 0 ? plans : courante.plans.map((_, k) => k);
+    const assemblage = plans.length === 0 && filmSeul;
     occupe = true;
     try {
-      await tournerSequence(id, demandes);
-      signaler('Séquence en file : les plans se tournent dans l’ordre, puis le film est assemblé.');
+      await tournerSequence(id, plans);
+      signaler(
+        assemblage
+          ? 'Assemblage du film en file.'
+          : 'Séquence en file : les plans se tournent dans l’ordre, puis le film est assemblé.',
+      );
       enFile();
       etat = await lireSequences();
     } catch (e) {
@@ -655,10 +662,16 @@
       <span class="discret">
         {indices.length > 0
           ? `${indices.length} plan${indices.length > 1 ? 's' : ''} à tourner · ≈ ${dureeLisible(estimation)} sur la carte de la mesure`
-          : 'Tous les plans sont à jour'} · film d'environ {dureeFilm} s
+          : filmSeul
+            ? 'Tous les plans sont à jour, le film reste à assembler'
+            : 'Tous les plans sont à jour'} · film d'environ {dureeFilm} s
       </span>
-      <Bouton genre="principal" desactive={bloque || workflow.modeles.length === 0} onclick={() => void tourner()}>
-        {indices.length > 0 ? 'Tourner la séquence' : 'Tout retourner'}
+      <Bouton
+        genre="principal"
+        desactive={bloque || workflow.modeles.length === 0}
+        onclick={() => void tourner(action?.demandes)}
+      >
+        {action?.libelle}
       </Bouton>
     </div>
 
