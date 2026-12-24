@@ -5,6 +5,19 @@
   propose, pour tous les LLM installés, les réglages officiels et ceux que la carte graphique demande : avant → après,
   rien sans confirmation.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce qui est tapé et pas enregistré : retrouvé en revenant sur l'onglet. */
+  interface Gardees {
+    fichier: string;
+    saisies: import('../lib/reglages').Saisies;
+    consignes: Record<string, string | null>;
+    brouillons: Record<string, { saisies: import('../lib/reglages').Saisies; consignes: Record<string, string | null> }>;
+  }
+  const memoireLlm = memoire<Gardees>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -43,11 +56,14 @@
 
   let etat = $state<EtatReglages | null>(null);
   let lectureEchouee = $state(false);
-  let fichier = $state('');
-  let saisies = $state<Saisies>({});
-  let consignes = $state<Record<string, string | null>>({});
+  const gardees = memoireLlm.lire();
+  let fichier = $state(gardees ? gardees.fichier : '');
+  let saisies = $state<Saisies>(gardees ? gardees.saisies : {});
+  let consignes = $state<Record<string, string | null>>(gardees ? gardees.consignes : {});
   /** Ce qui est tapé et pas enregistré pour les autres LLM, repris quand on revient sur eux. */
-  let brouillons = $state<Record<string, { saisies: Saisies; consignes: Record<string, string | null> }>>({});
+  let brouillons = $state<Record<string, { saisies: Saisies; consignes: Record<string, string | null> }>>(
+    gardees ? gardees.brouillons : {},
+  );
 
   const llm = $derived(etat?.llm.find((l) => l.fichier === fichier));
   /** Les réglages et les consignes qui diffèrent de ce qui est enregistré. */
@@ -65,7 +81,8 @@
       etat = await etatReglages();
       lectureEchouee = false;
       if (!etat.llm.some((l) => l.fichier === fichier)) {
-        fichier = (etat.llm.find((l) => l.fichier === etat?.defautLlm) ?? etat.llm[0])?.fichier ?? '';
+        // Le LLM affiché a disparu : ses saisies ne passent pas à un autre.
+        choisir((etat.llm.find((l) => l.fichier === etat?.defautLlm) ?? etat.llm[0])?.fichier ?? '');
       }
     } catch (e) {
       lectureEchouee = true;
@@ -134,6 +151,8 @@
       signaler(messageErreur(e), true);
     }
   }
+
+  $effect(() => memoireLlm.garder({ fichier, saisies, consignes, brouillons }));
 
   onMount(() => void relire());
 </script>

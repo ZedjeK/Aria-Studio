@@ -4,6 +4,22 @@
   workflow gardée ou non, steps). Seuls les écarts à l'origine sont enregistrés. « Recommander » montre ce que la fiche
   du modèle recommande, avant → après, et n'applique que ce qui est confirmé.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce qui est tapé et pas enregistré : retrouvé en revenant sur l'onglet. */
+  interface Gardees {
+    id: string;
+    saisies: import('../lib/reglages').Saisies;
+    saisiesVariantes: Record<string, import('../lib/reglages').Saisies>;
+    brouillons: Record<
+      string,
+      { saisies: import('../lib/reglages').Saisies; saisiesVariantes: Record<string, import('../lib/reglages').Saisies> }
+    >;
+  }
+  const memoireWorkflows = memoire<Gardees>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -44,11 +60,14 @@
 
   let etat = $state<EtatReglages | null>(null);
   let lectureEchouee = $state(false);
-  let id = $state('');
-  let saisies = $state<Saisies>({});
-  let saisiesVariantes = $state<Record<string, Saisies>>({});
+  const gardees = memoireWorkflows.lire();
+  let id = $state(gardees ? gardees.id : '');
+  let saisies = $state<Saisies>(gardees ? gardees.saisies : {});
+  let saisiesVariantes = $state<Record<string, Saisies>>(gardees ? gardees.saisiesVariantes : {});
   /** Ce qui est tapé et pas enregistré pour les autres workflows, repris quand on revient sur eux. */
-  let brouillons = $state<Record<string, { saisies: Saisies; saisiesVariantes: Record<string, Saisies> }>>({});
+  let brouillons = $state<Record<string, { saisies: Saisies; saisiesVariantes: Record<string, Saisies> }>>(
+    gardees ? gardees.brouillons : {},
+  );
 
   const workflow = $derived(etat?.workflows.find((w) => w.id === id));
   /** Les variantes qui ont des changements à enregistrer. */
@@ -115,7 +134,8 @@
     try {
       etat = await etatReglages();
       lectureEchouee = false;
-      if (!etat.workflows.some((w) => w.id === id)) id = etat.workflows[0]?.id ?? '';
+      // Le workflow affiché a disparu : ses saisies ne passent pas à un autre.
+      if (!etat.workflows.some((w) => w.id === id)) choisir(etat.workflows[0]?.id ?? '');
     } catch (e) {
       lectureEchouee = true;
       signaler(messageErreur(e), true);
@@ -161,6 +181,8 @@
       signaler(messageErreur(e), true);
     }
   }
+
+  $effect(() => memoireWorkflows.garder({ id, saisies, saisiesVariantes, brouillons }));
 
   onMount(() => void relire());
 </script>
