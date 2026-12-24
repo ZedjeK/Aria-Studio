@@ -542,7 +542,13 @@ fn telecharger(
                 }
                 partage.modifier(id, |t| t.debit = 0.0);
                 std::thread::sleep(Duration::from_secs(1 << essais.min(5)));
+                let avant = recu;
                 recu = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                // Le fichier a avancé avant la coupure : les essais repartent, sinon un gros fichier sur une liaison
+                // instable finirait toujours en échec.
+                if recu > avant {
+                    essais = 0;
+                }
             }
             Err(Ok(arret)) => {
                 if partage.annulee(id) {
@@ -820,6 +826,41 @@ mod tests {
         c.espace_libre = Box::new(|_| None);
         let t = Telechargeur::demarrer(c, Faux::default());
         assert!(t.ajouter(fiche("petit.gguf", b"x"), "llm").is_ok());
+    }
+
+    /// Un réseau qui coupe après chaque tranche de 1 000 octets.
+    struct Hache(Vec<u8>);
+
+    struct Tranche(Cursor<Vec<u8>>, bool);
+
+    impl Read for Tranche {
+        fn read(&mut self, tampon: &mut [u8]) -> io::Result<usize> {
+            let n = self.0.read(tampon)?;
+            if n == 0 && self.1 {
+                return Err(io::Error::other("coupure"));
+            }
+            Ok(n)
+        }
+    }
+
+    impl Reseau for Hache {
+        fn ouvrir(&self, _: &str, _: &[(String, String)], depuis: u64) -> io::Result<(u16, Box<dyn Read>)> {
+            let debut = usize::try_from(depuis).unwrap();
+            let fin = (debut + 1000).min(self.0.len());
+            let tranche = Tranche(Cursor::new(self.0[debut..fin].to_vec()), fin < self.0.len());
+            Ok((if depuis > 0 { 206 } else { 200 }, Box::new(tranche)))
+        }
+    }
+
+    #[test]
+    fn une_coupure_apres_un_progres_ne_compte_pas_dans_les_essais_perdus() {
+        let temp = tempfile::tempdir().unwrap();
+        // Une coupure de plus qu'il n'y a d'essais, chacune après avoir avancé.
+        let octets = vec![9u8; 1000 * (ESSAIS_RESEAU as usize + 2)];
+        let t = Telechargeur::demarrer(contexte(&temp, GRAND), Hache(octets.clone()));
+        let tache = t.ajouter(fiche("long.gguf", &octets), "llm").unwrap();
+        let fin = attendre(&t, &tache.id);
+        assert_eq!(fin.etat, "termine", "{:?}", fin.erreur);
     }
 
     #[test]
