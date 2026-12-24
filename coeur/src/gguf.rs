@@ -16,6 +16,8 @@ pub const TYPES_OFFICIELS: u32 = 43;
 const MAXI: u64 = 100_000_000;
 const CHAINE: u32 = 8;
 const TABLEAU: u32 = 9;
+/// Les tableaux dans un tableau : au-delà, fichier forgé ou abîmé (chaque niveau prend de la pile).
+const EMBOITES_MAXI: u8 = 4;
 
 /// Taille des valeurs fixes des métadonnées, par type GGUF (8 chaîne et 9 tableau ont leur propre longueur).
 fn taille_fixe(type_: u32) -> Option<u64> {
@@ -64,7 +66,7 @@ impl<R: Read + Seek> Lecteur<R> {
             .map_err(|e| format!("GGUF illisible : {e}"))
     }
 
-    fn sauter_valeur(&mut self, type_: u32) -> Result<(), String> {
+    fn sauter_valeur(&mut self, type_: u32, emboites: u8) -> Result<(), String> {
         if let Some(taille) = taille_fixe(type_) {
             return self.sauter(taille);
         }
@@ -74,13 +76,16 @@ impl<R: Read + Seek> Lecteur<R> {
                 self.sauter(n)
             }
             TABLEAU => {
+                if emboites >= EMBOITES_MAXI {
+                    return Err("GGUF illisible : tableaux trop emboîtés".to_owned());
+                }
                 let type_element = self.u32()?;
                 let n = self.compte()?;
                 if let Some(taille) = taille_fixe(type_element) {
                     self.sauter(taille * n)
                 } else {
                     for _ in 0..n {
-                        self.sauter_valeur(type_element)?;
+                        self.sauter_valeur(type_element, emboites + 1)?;
                     }
                     Ok(())
                 }
@@ -112,7 +117,7 @@ pub fn types_tenseurs_de(entree: impl Read + Seek) -> Result<BTreeSet<u32>, Stri
         let nom = l.compte()?;
         l.sauter(nom)?;
         let type_ = l.u32()?;
-        l.sauter_valeur(type_)?;
+        l.sauter_valeur(type_, 0)?;
     }
     let mut types = BTreeSet::new();
     for _ in 0..tenseurs {
@@ -233,6 +238,26 @@ mod tests {
             lus.get() <= taille,
             "{} octets lus pour un fichier de {taille}",
             lus.get()
+        );
+    }
+
+    #[test]
+    fn des_tableaux_emboites_sans_fin_sont_refuses() {
+        let mut o = b"GGUF".to_vec();
+        o.extend_from_slice(&3u32.to_le_bytes());
+        o.extend_from_slice(&0u64.to_le_bytes());
+        o.extend_from_slice(&1u64.to_le_bytes());
+        o.extend_from_slice(&1u64.to_le_bytes());
+        o.push(b'a');
+        // Une métadonnée « tableau d'un tableau d'un tableau… » : sans borne, la pile déborde et Aria s'arrête.
+        o.extend_from_slice(&TABLEAU.to_le_bytes());
+        for _ in 0..200_000 {
+            o.extend_from_slice(&TABLEAU.to_le_bytes());
+            o.extend_from_slice(&1u64.to_le_bytes());
+        }
+        assert_eq!(
+            types_tenseurs_de(Cursor::new(o)).unwrap_err(),
+            "GGUF illisible : tableaux trop emboîtés"
         );
     }
 
