@@ -207,8 +207,20 @@ impl Workflow {
 
     /// Les fichiers de la fiche absents du disque. Le checkpoint d'origine n'est pas exigé si la famille en a déjà un.
     pub fn manquants(&self, dossier_modeles: &Path) -> Vec<Value> {
+        self.absents(dossier_modeles, !self.presents(dossier_modeles).is_empty())
+    }
+
+    /// [`Self::manquants`] pour proposer un téléchargement : un checkpoint à valider ne dispense pas du modèle
+    /// d'origine, sans quoi rien ne tournerait et rien ne se proposerait.
+    pub fn a_proposer(&self, dossier_modeles: &Path, reglages: Option<&ReglagesWorkflow>) -> Vec<Value> {
+        self.absents(
+            dossier_modeles,
+            !self.variantes(dossier_modeles, reglages).is_empty(),
+        )
+    }
+
+    fn absents(&self, dossier_modeles: &Path, un_checkpoint: bool) -> Vec<Value> {
         let famille = self.dossier_modeles();
-        let un_checkpoint = !self.presents(dossier_modeles).is_empty();
         self.fichiers_fiche()
             .into_iter()
             .filter(|f| {

@@ -11,6 +11,7 @@ use studio_coeur::telechargement::{self, Telechargeur};
 use tauri::State;
 
 use crate::moteurs::{Moteurs, lecteur_etats};
+use crate::telechargements::mettre_en_file;
 
 /// Ce que l'assistant a mis dans la file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -93,19 +94,11 @@ pub async fn telecharger_assistant(
     hors_interface(move || {
         let c = plateau.contexte();
         let a_faire = assistant::a_telecharger(&c.dossier, &c.modeles, &packs, libre(&file))?;
-        let mut envoi = Envoi {
-            ajoutes: Vec::new(),
-            deja_en_file: Vec::new(),
-        };
-        for (fiche, dossier) in a_faire {
-            let nom = fiche.nom.clone();
-            match file.ajouter(fiche, &dossier) {
-                Ok(tache) => envoi.ajoutes.push(tache.id),
-                Err(e) if e == "Ce fichier est déjà dans la file" => envoi.deja_en_file.push(nom),
-                Err(e) => return Err(format!("{nom} : {e}")),
-            }
-        }
-        Ok(envoi)
+        let envoi = mettre_en_file(&file, a_faire)?;
+        Ok(Envoi {
+            ajoutes: envoi.ajoutes,
+            deja_en_file: envoi.deja_en_file,
+        })
     })
     .await
 }

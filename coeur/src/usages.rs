@@ -291,16 +291,15 @@ fn workflow_usage(
     favoris: &Map<String, Value>,
 ) -> WorkflowUsage {
     let reglage = section.get(&wf.id).and_then(Value::as_object);
-    let manquants: Vec<Manquant> = wf
-        .manquants(modeles_dir)
+    let a_proposer = wf.a_proposer(modeles_dir, reglage);
+    let manquants: Vec<Manquant> = a_proposer
         .iter()
         .map(|f| Manquant {
             dossier: texte(f.get("dossier")),
             nom: texte(f.get("nom")),
         })
         .collect();
-    let a_telecharger = wf
-        .manquants(modeles_dir)
+    let a_telecharger = a_proposer
         .iter()
         .filter_map(|f| f.get("taille").and_then(Value::as_u64))
         .sum();
@@ -515,7 +514,9 @@ mod tests {
         );
         assert!(definir_favori(&dossier, &modeles, "retouche", "krea2_turbo").is_err());
         assert!(definir_favori(&dossier, &modeles, "inconnu", "krea2_turbo").is_err());
-        for (fiche, dossier_fichier) in installations::manquants(&modeles, "krea2_turbo").unwrap() {
+        for (fiche, dossier_fichier) in
+            installations::manquants(&modeles, &Map::new(), "krea2_turbo").unwrap()
+        {
             let chemin = crate::modeles::destination(&modeles, &dossier_fichier, &fiche.nom).unwrap();
             fs::create_dir_all(chemin.parent().unwrap()).unwrap();
             fs::write(chemin, b"x").unwrap();
@@ -541,14 +542,14 @@ mod tests {
         for etape in 0..2 {
             if etape == 1 {
                 // Le premier workflow est complet, les autres restent à vide.
-                let tous = installations::workflows(&modeles);
+                let tous = installations::workflows(&modeles, &Map::new());
                 for f in &tous[0].fichiers {
                     let chemin = crate::modeles::destination(&modeles, &f.dossier, &f.nom).unwrap();
                     fs::create_dir_all(chemin.parent().unwrap()).unwrap();
                     fs::write(chemin, b"x").unwrap();
                 }
             }
-            let etats = installations::workflows(&modeles);
+            let etats = installations::workflows(&modeles, &Map::new());
             let llms = installations::llm(&modeles);
             let u = usages(&dossier, &data, &modeles);
             let mut vus = 0;
@@ -556,7 +557,7 @@ mod tests {
                 for w in &usage.workflows {
                     vus += 1;
                     let e = etats.iter().find(|e| e.id == w.id).unwrap();
-                    let a_faire = installations::manquants(&modeles, &w.id).unwrap();
+                    let a_faire = installations::manquants(&modeles, &Map::new(), &w.id).unwrap();
                     assert_eq!(w.pret, e.pret, "{}", w.id);
                     assert_eq!(w.a_telecharger, e.a_telecharger, "{}", w.id);
                     assert_eq!(w.pret, w.manquants.is_empty(), "{}", w.id);
@@ -569,6 +570,28 @@ mod tests {
             }
             assert!(vus > 0, "aucun workflow dans les onglets d'usage");
         }
+    }
+
+    #[test]
+    fn un_checkpoint_a_valider_ne_dispense_pas_du_modele_d_origine() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path());
+        let data = temp.path().join("data");
+        let modeles = temp.path().join("modeles");
+        let krea = workflows::obtenir("krea2_turbo").unwrap();
+        let famille = modeles.join(krea.dossier_modeles());
+        fs::create_dir_all(&famille).unwrap();
+        fs::write(famille.join("mon_modele.safetensors"), b"x").unwrap();
+        let origine = krea.modele_origine().unwrap();
+        let u = usages(&dossier, &data, &modeles);
+        let w = u.usages[0]
+            .workflows
+            .iter()
+            .find(|w| w.id == "krea2_turbo")
+            .unwrap();
+        assert_eq!(w.a_valider, ["mon_modele.safetensors"]);
+        assert!(!w.pret, "rien ne tourne, et rien ne se propose");
+        assert!(w.manquants.iter().any(|m| m.nom == origine), "{:?}", w.manquants);
     }
 
     #[test]
