@@ -814,7 +814,9 @@ pub fn alerte_replique(k: usize, p: &Plan) -> Vec<String> {
 /// Ce qui a le droit d'être dit (ou écrit entre guillemets) : le reste est une réplique inventée par le LLM. Sans
 /// aucune réplique nulle part, tout texte entre guillemets du LLM en est une.
 pub fn source_repliques(synopsis: &str, contrainte: &str, plans: &[Plan]) -> String {
+    // La contrainte compte aussi : une enseigne demandée entre guillemets doit rester.
     let parle = !h3::repliques(synopsis).is_empty()
+        || !h3::repliques(contrainte).is_empty()
         || plans
             .iter()
             .any(|p| !h3::repliques(&p.note).is_empty() || !p.replique.is_empty());
@@ -1610,5 +1612,17 @@ overall_soundscape: Snow crunches.\n\nnon_diegetic_music: N/A\n\nSHOT 2\nFR: Il 
         };
         let refus = preparer(&contexte, &demande).err().unwrap_or_default();
         assert!(refus.contains("AS-18"), "{refus}");
+    }
+
+    #[test]
+    fn une_enseigne_de_la_contrainte_reste_quand_personne_ne_parle() {
+        let source = source_repliques(
+            "Elle marche.",
+            "une enseigne \"OUVERT\" au fond",
+            &[plan("texte")],
+        );
+        let (texte, retirees) = sans_repliques_inventees(&source, "A sign reading \"OUVERT\" glows.");
+        assert!(retirees.is_empty(), "{retirees:?}");
+        assert!(texte.contains("OUVERT"), "{texte}");
     }
 }
