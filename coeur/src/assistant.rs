@@ -637,6 +637,7 @@ pub fn demande_essai(dossier: &Dossier, modeles_dir: &Path) -> Result<(Demande, 
         loras: Vec::new(),
         dossier: None,
         verifier: false,
+        idee: None,
     };
     let mut imposees = Map::new();
     imposees.insert("steps".to_owned(), json!(10));

@@ -95,6 +95,9 @@ pub struct Demande {
     /// « Vérifier les images à la fin » : le LLM qui voit compare chaque image à l'intention, après la génération.
     #[serde(default)]
     pub verifier: bool,
+    /// Relancer avec un prompt corrigé : l'idée d'origine, qui reste l'intention de la nouvelle image.
+    #[serde(default)]
+    pub idee: Option<String>,
 }
 
 const fn liberte_defaut() -> f64 {
@@ -849,6 +852,7 @@ pub fn valider(contexte: &Contexte, demande: &Demande) -> Result<Validee, String
     let loras = valider_loras(contexte, &wf, &demande.loras)?;
     let origine = creations::textes_origine(&contexte.data, &demande.references)?;
     let mut textes: Vec<&str> = vec![prompt.as_str()];
+    textes.extend(demande.idee.as_deref());
     textes.extend(origine.iter().map(String::as_str));
     textes.extend(textes_loras(&loras));
     securite::verifier(&contexte.dossier, &textes).map_err(|e| e.to_string())?;
@@ -1124,6 +1128,13 @@ impl Plateau {
         );
         if !demande.reecrire {
             commande.prompt = validee.texte;
+        }
+        if let Some(idee) = demande
+            .idee
+            .as_ref()
+            .filter(|i| !demande.reecrire && !i.trim().is_empty())
+        {
+            commande.idee.clone_from(idee);
         }
         commande.reecrire = demande.reecrire;
         commande.llm = validee.llm;
@@ -1756,6 +1767,7 @@ mod tests {
             loras: Vec::new(),
             dossier: None,
             verifier: false,
+            idee: None,
         }
     }
 

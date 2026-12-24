@@ -975,6 +975,7 @@ pub fn relance(contexte: &Contexte, id: &str, prompt_corrige: &str) -> Result<Re
                 loras,
                 dossier: texte("dossier"),
                 verifier: false,
+                idee: texte("idee"),
             }))
         }
         Some("clip") => {
@@ -1282,5 +1283,16 @@ mod tests {
         assert_eq!(fiche(&ids[2])["meilleure"]["rang"], json!(1));
         // Une seule image : rien à comparer.
         assert!(choisir(&ctx, &mut faux(&[]), &ids[..1], None).is_err());
+    }
+
+    #[test]
+    fn relancer_avec_un_prompt_corrige_garde_l_idee_d_origine() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp, false);
+        let id = creation(&ctx, "A grey fox.");
+        let Relance::Image(demande) = relance(&ctx, &id, PROMPT_CORRIGE).unwrap() else {
+            panic!("une image était attendue");
+        };
+        assert_eq!(demande.idee.as_deref(), Some("un renard dans la neige"));
     }
 }
