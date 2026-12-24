@@ -352,8 +352,9 @@ impl Telechargeur {
         }
         let part = part_de(&destination);
         let deja = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-        let libre = (self.contexte.espace_libre)(&premier_existant(&self.contexte.modeles)).unwrap_or(0);
-        if libre.saturating_sub(fiche.taille.saturating_sub(deja)) < MARGE_DISQUE {
+        // Place inconnue (lecture refusée, lecteur réseau) : pas un disque plein. Le téléchargement le dira.
+        let libre = (self.contexte.espace_libre)(&premier_existant(&self.contexte.modeles));
+        if libre.is_some_and(|l| l.saturating_sub(fiche.taille.saturating_sub(deja)) < MARGE_DISQUE) {
             return Err("Espace disque insuffisant".to_owned());
         }
         let tache = Tache {
@@ -810,6 +811,15 @@ mod tests {
                 Box::new(Pause(corps, Some(Arc::clone(&self.rendez_vous)))),
             ))
         }
+    }
+
+    #[test]
+    fn une_place_libre_inconnue_ne_refuse_pas() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut c = contexte(&temp, 0);
+        c.espace_libre = Box::new(|_| None);
+        let t = Telechargeur::demarrer(c, Faux::default());
+        assert!(t.ajouter(fiche("petit.gguf", b"x"), "llm").is_ok());
     }
 
     #[test]
