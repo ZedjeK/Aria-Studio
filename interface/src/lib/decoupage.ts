@@ -2,6 +2,7 @@
 // prêt, changé depuis l'écriture), ce qui part au LLM et ce qui part au Montage. Le cœur contrôle tout à nouveau.
 
 import type {
+  Decoupe,
   Enchainement,
   MomentReplique,
   PlanDemandeDecoupage,
@@ -223,6 +224,16 @@ export function poserPlan(p: PlanDecoupage, ecrit: PlanEcrit): PlanDecoupage {
 export function majAlertes(avant: string[], nouvelles: string[], k: number | null): string[] {
   if (k === null) return nouvelles;
   return [...avant.filter((a) => !a.startsWith(`Plan ${k + 1} :`)), ...nouvelles];
+}
+
+/** Pose ce que le LLM a écrit : tous les plans (`k` null), ou le plan `k` seul. */
+export function appliquerDecoupage(e: EtatDecoupage, k: number | null, r: Decoupe): EtatDecoupage {
+  const plans = e.plans.map((p, i) => {
+    if (k !== null && i !== k) return p;
+    const ecrit = r.plans[k === null ? i : 0];
+    return ecrit ? poserPlan(p, ecrit) : p;
+  });
+  return { ...e, plans, alertes: majAlertes(e.alertes, r.alertes, k), contrainteEn: r.contrainteEn };
 }
 
 /** Les plans remplis qu'un passage à `n` plans supprimerait. */

@@ -6,6 +6,14 @@
   d'un coup. 💬 M'aider à préciser l'histoire écrit le fil en conversation. Le personnage et le décor viennent des
   compléments. Puis la séquence part au Montage (créée, ou mise à jour), prête à tourner. Le brouillon est gardé.
 -->
+<script module lang="ts">
+  import type { Decoupe } from '../lib/api';
+  import { boite } from '../lib/livraisons';
+
+  /** L'atelier est détruit quand on le quitte : une écriture en cours attend ici son retour. */
+  const llmDecoupage = boite<number | 'tout', { plan: number | null; decoupe: Decoupe }>();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import {
@@ -30,6 +38,7 @@
     TYPES_DEPART,
     TYPES_SUITE,
     alertesJusqua,
+    appliquerDecoupage,
     alertesRenumerotees,
     compterMots,
     corrigerEnchainements,
@@ -43,7 +52,6 @@
     nouveauPlan,
     plansDemande,
     plansPourMontage,
-    poserPlan,
     redimensionner,
     remplisAuDela,
     retirer,
@@ -114,7 +122,7 @@
   let durees = $state<number[]>([5, 8, 10, 15]);
   let formats = $state<string[]>([]);
   /** Le LLM écrit : tous les plans, ou celui-ci. */
-  let ecriture = $state<'tout' | number | null>(null);
+  let ecriture = $state<'tout' | number | null>(llmDecoupage.enCours());
   let envoi = $state(false);
   let erreurEnvoi = $state('');
   let question = $state<Question | null>(null);
@@ -162,20 +170,10 @@
   async function ecrire(plan: number | null) {
     if (occupe) return;
     ecriture = plan ?? 'tout';
+    const livrer = llmDecoupage.commencer(ecriture);
     try {
       const r = await decouperSequence(demande(plan));
-      if (plan === null) {
-        e.plans = e.plans.map((p, k) => {
-          const ecrit = r.plans[k];
-          return ecrit ? poserPlan(p, ecrit) : p;
-        });
-      } else {
-        const ecrit = r.plans[0];
-        const p = e.plans[plan];
-        if (ecrit && p) e.plans[plan] = poserPlan(p, ecrit);
-      }
-      e.alertes = majAlertes(e.alertes, r.alertes, plan);
-      e.contrainteEn = r.contrainteEn;
+      livrer({ plan, decoupe: r });
       signaler(
         plan === null
           ? `${r.llm} · tous les plans écrits en ${r.dureeS} s : relis-les, retouche si besoin.`
@@ -184,7 +182,7 @@
     } catch (err) {
       signaler(estAnnulation(err) ? 'Écriture annulée.' : messageErreur(err), !estAnnulation(err));
     } finally {
-      ecriture = null;
+      llmDecoupage.finir();
     }
   }
 
@@ -377,6 +375,7 @@
       recuLu();
       const remplis = e.plans.some((p) => p.note.trim() || p.prompt.trim());
       const charger = () => {
+        llmDecoupage.oublier();
         e = depuisSequence(s, e);
         signaler(`« ${s.titre} » est revenue au Scénario : le prochain envoi la met à jour.`);
       };
@@ -394,6 +393,10 @@
   });
 
   onMount(() => {
+    const arreterReception = llmDecoupage.recevoir(
+      ({ plan, decoupe }) => (e = appliquerDecoupage(e, plan, decoupe)),
+      () => (ecriture = null),
+    );
     void (async () => {
       try {
         const o = await optionsMontage();
@@ -403,6 +406,7 @@
         signaler(messageErreur(err), true);
       }
     })();
+    return arreterReception;
   });
 </script>
 
@@ -424,7 +428,8 @@
     disponible={llms.length > 0}
     bloque={ecriture !== null || envoi}
     ecritureEnCours={ecriture !== null}
-    bind:etat={directions}
+    etat={directions}
+    changer={(_, nouveau) => (directions = nouveau)}
     bind:occupe={directionsEnCours}
     {signaler}
     prendre={(d) => {

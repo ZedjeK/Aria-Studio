@@ -3,6 +3,7 @@ import type { PlanEcrit, Sequence } from './api';
 import {
   alertesJusqua,
   alertesRenumerotees,
+  appliquerDecoupage,
   corrigerEnchainements,
   depuisBrouillon,
   deplacer,
@@ -136,5 +137,25 @@ describe('plans déplacés, retirés, renumérotés', () => {
     const transition = { ...nouveauPlan(1, null, 'transition'), rush: 'r2' };
     expect(corrigerEnchainements([a, transition], null)[1]?.rush).toBe('r2');
     expect(corrigerEnchainements([{ ...transition, enchainement: 'couper' }], null)[0]?.rush).toBeNull();
+  });
+
+  it('pose ce que le LLM a écrit sur le brouillon relu, plan par plan', () => {
+    const e = etatVide();
+    const [premier, second] = plansDemande(e.plans);
+    const r = {
+      plans: [{ ...second!, prompt: 'He leaves.', idee: 'Il sort.' }],
+      cible: 1,
+      alertes: ['Plan 2 : à relire'],
+      dureeS: 3,
+      llm: 'mistral.gguf',
+      contrainteEn: null,
+      reference: null,
+      contrainte: '',
+    };
+    const un = appliquerDecoupage(e, 1, r);
+    expect(un.plans.map((p) => p.prompt)).toEqual(['', 'He leaves.', '']);
+    expect(un.alertes).toEqual(['Plan 2 : à relire']);
+    const tous = appliquerDecoupage(e, null, { ...r, plans: [{ ...premier!, prompt: 'A.', idee: '' }] });
+    expect(tous.plans.map((p) => p.prompt)).toEqual(['A.', '', '']);
   });
 });

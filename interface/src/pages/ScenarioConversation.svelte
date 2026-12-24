@@ -102,9 +102,9 @@
   });
   let enCours = $state(false);
 
-  function garder() {
+  function garder(cle: string = CLE) {
     try {
-      localStorage.setItem(CLE, JSON.stringify(messages));
+      localStorage.setItem(cle, JSON.stringify(messages));
     } catch {
       // stockage indisponible : la conversation vaut pour cette fois
     }
@@ -115,6 +115,8 @@
     const propre = texte.trim();
     if (propre === '' || enCours) return;
     const avant = messages;
+    // La clé d'avant l'attente : la réponse revient à la conversation qui l'a demandée.
+    const cle = CLE;
     messages = [...base, { role: 'user', texte: propre }];
     saisie = '';
     enCours = true;
@@ -136,7 +138,7 @@
         sequence,
       });
       messages = [...messages, { role: 'assistant', tour }];
-      garder();
+      garder(cle);
     } catch (e) {
       // La conversation reste comme avant ; le message refusé revient dans la saisie.
       messages = avant;

@@ -7,6 +7,21 @@
   Séquence (ScenarioSequence) découpe une histoire en plans, le personnage et le décor tirés des mêmes compléments, et
   l'envoie au Montage. Les règles sont appliquées ici pour guider ; c'est le cœur qui fait foi.
 -->
+<script module lang="ts">
+  import { boite } from '../lib/livraisons';
+  import type { Atelier } from '../lib/brouillonScenario';
+  import type { EtatDirections } from '../lib/directions';
+
+  /** Ce que le LLM rend au Scénario, avec l'atelier qui l'a demandé. */
+  type Recu =
+    | { type: 'prompt'; pour: Atelier; prompt: string; alertes: string[] }
+    | { type: 'traduction'; de: string; en: string }
+    | { type: 'directions'; pour: 'image' | 'retouche' | 'clip'; etat: EtatDirections };
+
+  /** La page est détruite quand on la quitte : une écriture en cours attend ici la suivante. */
+  const llmScenario = boite<'ecrire' | 'traduire', Recu>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -52,10 +67,16 @@
     sousListeVisible,
     valeursProposees,
   } from '../lib/scenario';
-  import { finalDuBrouillon } from '../lib/brouillonScenario';
+  import {
+    finalDuBrouillon,
+    passerAtelier,
+    poserFinal,
+    type Brouillon,
+    type EtatAteliers,
+  } from '../lib/brouillonScenario';
   import { motsPourDuree } from '../lib/decoupage';
   import { repereVision, rushesMax, workflowsPour } from '../lib/plateau';
-  import { etatVide, versIdee, type EtatDirections } from '../lib/directions';
+  import { etatVide, versIdee } from '../lib/directions';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
   import { ASavoir, Bouton, CarteChoix, Panneau, SousOnglets } from 'aria-interface';
   import CasesRushes from './CasesRushes.svelte';
@@ -83,7 +104,6 @@
 
   let { signaler, envoyer, versMontage, recuSequence, recuLu, envoyerRetouche, envoyerClip }: Props = $props();
 
-  type Atelier = 'image' | 'retouche' | 'clip' | 'sequence';
   const ATELIERS: Atelier[] = ['image', 'retouche', 'clip', 'sequence'];
   /** L'atelier : une image (Plateau), une retouche, un clip (Montage), ou une séquence découpée en plans (Montage). */
   let atelier = $state<Atelier>('image');
@@ -102,7 +122,7 @@
     sequence: "Raconte une histoire : Aria la découpe en 2 à 12 plans, que le Montage tourne l'un après l'autre.",
   };
   /** Le brouillon des autres ateliers : leur idée et leur prompt final. */
-  let brouillons = $state<Record<string, { idee: string; final: string; finalRetouche: boolean }>>({});
+  let brouillons = $state<Record<string, Brouillon>>({});
   let workflowsRetouche = $state<ChoixWorkflow[]>([]);
   let workflowRetouche = $state<string | null>(null);
   let montage = $state<OptionsMontage | null>(null);
@@ -194,7 +214,7 @@
   /** La traduction des précisions, et le texte qu'elle traduit (elle ne vaut plus s'il change). */
   let traduction = $state<{ de: string; en: string } | null>(null);
   /** Le LLM travaille (écriture ou traduction). */
-  let ecriture = $state<'ecrire' | 'traduire' | null>(null);
+  let ecriture = $state<'ecrire' | 'traduire' | null>(llmScenario.enCours());
   let personnages = $state<Personnage[]>([]);
   /** Le nom sous lequel enregistrer le personnage en cours. */
   let nomPersonnage = $state('');
@@ -425,15 +445,17 @@
   /** Le LLM de l'atelier : celui choisi, sinon celui du modèle cible. */
   const llmEffectif = $derived(llmChoisi || (cible ? (llmParWorkflow[cible] ?? null) : null));
 
-  /** Change d'atelier : celui qu'on quitte garde son idée et son prompt final, celui qu'on ouvre retrouve les siens. */
+  const etatAteliers = (): EtatAteliers => ({ atelier, courant: { idee, final, finalRetouche }, autres: brouillons });
+
+  function poserAteliers(etat: EtatAteliers) {
+    atelier = etat.atelier;
+    ({ idee, final, finalRetouche } = etat.courant);
+    brouillons = etat.autres;
+  }
+
   function changerAtelier(nouvel: Atelier) {
     if (nouvel === atelier) return;
-    brouillons = { ...brouillons, [atelier]: { idee, final, finalRetouche } };
-    atelier = nouvel;
-    const b = brouillons[nouvel];
-    idee = b?.idee ?? '';
-    final = b?.final ?? '';
-    finalRetouche = b?.finalRetouche ?? false;
+    poserAteliers(passerAtelier(etatAteliers(), nouvel));
     imageAtelier = [];
     if (nouvel === 'sequence' || (modeIdee === 'guider' && nouvel !== 'image' && nouvel !== 'clip')) modeIdee = 'ecrire';
     planifier();
@@ -450,31 +472,43 @@
     const de = precisions.trim();
     if (de === '' || ecriture) return;
     ecriture = 'traduire';
+    const livrer = llmScenario.commencer('traduire');
     try {
-      traduction = { de, en: await traduirePrecisions(de, llmEffectif) };
-      planifier();
+      livrer({ type: 'traduction', de, en: await traduirePrecisions(de, llmEffectif) });
     } catch (e) {
       signaler(estAnnulation(e) ? 'Traduction annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = null;
+      llmScenario.finir();
     }
   }
 
-  /** Ce que le contrôle qualité (et les heures de coupe) disent du dernier prompt écrit par le LLM. */
-  let alertesFinal = $state<string[]>([]);
+  /** Ce que le contrôle qualité (et les heures de coupe) disent du dernier prompt écrit par le LLM, et pour quel atelier. */
+  let alertesFinal = $state<{ pour: Atelier; liste: string[] }>({ pour: 'image', liste: [] });
 
   /** Ce que le contrôle reproche au prompt : les règles des listes, puis ce que le LLM a écrit de travers. */
-  const alertesAffichees = $derived([...new Set([...(assemblage?.alertes ?? []), ...alertesFinal])]);
+  const alertesAffichees = $derived([
+    ...new Set([...(assemblage?.alertes ?? []), ...(alertesFinal.pour === atelier ? alertesFinal.liste : [])]),
+  ]);
 
-  // Un autre atelier : les alertes du prompt écrit pour le précédent ne valent plus.
-  $effect(() => {
-    void atelier;
-    alertesFinal = [];
-  });
+  /** Un résultat du LLM, demandé par cette page ou par celle d'avant : il va à l'atelier qui l'a demandé. */
+  function recevoirDuLlm(recu: Recu) {
+    if (recu.type === 'prompt') {
+      poserAteliers(poserFinal(etatAteliers(), recu.pour, recu.prompt));
+      alertesFinal = { pour: recu.pour, liste: recu.alertes };
+      garder();
+    } else if (recu.type === 'traduction') {
+      traduction = { de: recu.de, en: recu.en };
+      planifier();
+    } else {
+      directions[recu.pour] = recu.etat;
+    }
+  }
 
   async function ecrire() {
     if (ecriture) return;
     ecriture = 'ecrire';
+    const livrer = llmScenario.commencer('ecrire');
+    const pour = atelier;
     try {
       const r = await ecrirePromptScenario({
         atelier: atelier === 'retouche' || atelier === 'clip' ? atelier : 'image',
@@ -489,16 +523,13 @@
         musique: atelier === 'clip' ? musiqueClip.trim() : null,
         format: formatEnvoye,
       });
-      final = r.prompt;
-      finalRetouche = true;
-      alertesFinal = r.alertes;
-      garder();
+      livrer({ type: 'prompt', pour, prompt: r.prompt, alertes: r.alertes });
       const coupes = r.alertes.length > 0 ? ` · ⚠ ${r.alertes.join(' ')}` : '';
       signaler(`Prompt écrit par ${r.llm} en ${r.dureeS} s.${coupes}`, r.alertes.length > 0);
     } catch (e) {
       signaler(estAnnulation(e) ? 'Écriture annulée.' : messageErreur(e), !estAnnulation(e));
     } finally {
-      ecriture = null;
+      llmScenario.finir();
     }
   }
 
@@ -571,6 +602,7 @@
   onMount(() => {
     relireBrouillon();
     if (recuSequence) atelier = 'sequence';
+    const arreterReception = llmScenario.recevoir(recevoirDuLlm, () => (ecriture = null));
     void (async () => {
       try {
         sujets = await sujetsScenario();
@@ -592,7 +624,10 @@
       }
       await choisirSujet(sujets.some((s) => s.id === sujet) ? sujet : 'personnage');
     })();
-    return () => clearTimeout(minuteur);
+    return () => {
+      arreterReception();
+      clearTimeout(minuteur);
+    };
   });
 </script>
 
@@ -821,7 +856,7 @@
         utiliser={(p, alertes) => {
           final = p;
           finalRetouche = true;
-          alertesFinal = alertes;
+          alertesFinal = { pour: atelier, liste: alertes };
           garder();
           const coupes = alertes.length > 0 ? ` · ⚠ ${alertes.join(' ')}` : '';
           signaler(
@@ -889,7 +924,10 @@
     duree={atelier === 'clip' ? dureeClip : null}
     disponible={llms.length > 0}
     bloque={ecriture !== null}
-    bind:etat={directions[atelierDirections]}
+    etat={directions[atelierDirections]}
+    changer={(pour, etat) => {
+      if (pour !== 'sequence') llmScenario.livrer({ type: 'directions', pour, etat });
+    }}
     bind:occupe={directionsEnCours}
     {signaler}
     prendre={(d) => {
