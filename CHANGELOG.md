@@ -6,10 +6,51 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Modifié
+
+- Supprimer ou écraser un personnage, jeter une voix ou un essai, supprimer un dossier de Rushes ou de Bobines et « Tout
+  réinitialiser » demandent confirmation.
+- Changer de page, d'onglet, de LLM ou de workflow garde ce que tu avais saisi, le temps que l'appli reste ouverte.
+- Une lecture qui échoue le dit et se relance d'un bouton, au lieu d'afficher « Lecture… » sans fin ou une liste vide.
+- L'attente de la carte graphique s'arrête avec « ✕ Annuler », et finit d'elle-même au bout de deux minutes sur un
+  message qui dit quoi fermer.
+- Une séquence dont tous les plans sont à jour, sans son film, propose « Assembler le film ».
+- « Aucun modèle prêt », au Plateau et au Montage, a son bouton « Ouvrir Modèles ».
+
+### Corrigé
+
+- **Moteurs** : un ComfyUI planté est relancé ; les moteurs ne survivent plus à Aria, et « Quitter » aboutit toujours,
+  même pendant qu'un moteur travaille ; une archive déjà reçue en entier s'installe ; un remplacement refusé garde la
+  version d'avant.
+- **Téléchargements** : « ✕ » annule pour de bon ; un fichier du même nom ne s'écrase plus ; la place des fichiers déjà
+  en file est comptée ; un fichier installé sous un autre nom n'arrête plus les suivants ; une liaison instable ne fait
+  plus échouer un gros fichier.
+- **Modèles** : le bouton pour télécharger le modèle d'origine revient quand aucun checkpoint n'est prêt ; les boutons
+  suivent la file et les pages se relisent ; la corbeille ne perd plus la trace d'un modèle, même sur un disque
+  débranché ; un lien changé après « Préparer » ne télécharge plus le fichier sous la fiche d'un autre.
+- **Assistant** : un échec d'installation se dit ; il ne remplace plus tes favoris ; « Plus tard » ne fait plus perdre
+  les saisies de la page dessous.
+- **Fichiers** : un fichier de suivi illisible n'est plus réécrit comme s'il était vide (modèles, corbeille, rushes,
+  personnages) ; deux réglages enregistrés en même temps n'en perdent plus aucun.
+- **Scénario** : le prompt final reste dans le brouillon ; ce qu'écrit le LLM arrive dans le bon atelier et n'est plus
+  perdu quand tu changes de page ; les conversations suivent leur plan ; « Retravailler au Scénario » n'efface plus
+  l'idée d'image ; une longue réponse ne bloque plus la conversation.
+- **Séquences** : un plan n'est plus dit à jour sur son ancienne version ; un titre avec « ² » ou « ½ » ne fait plus
+  échouer la création ; une voix ne se supprime plus pendant le tournage qui s'en sert.
+- **Retouche** : « Résultat » ne montre que des retouches et des agrandissements ; le masque peint survit au passage par
+  « Agrandir ».
+- **Casting** : noter ou révéler pendant qu'il tourne n'est plus écrasé.
+- **Vérification d'image** : « Relancer avec ce prompt » garde ton idée d'origine, et ta correction du prompt survit au
+  rechargement de la galerie.
+- **Divers** : « ✕ Annuler » arrête aussi la réécriture d'un prompt, y compris au Plateau et par le serveur MCP ; une
+  enseigne demandée entre guillemets reste dans un découpage ; un double clic n'envoie plus deux fois une demande sur
+  les voix ; un fichier de modèle mal formé est refusé au lieu d'arrêter Aria.
+
 ### Sécurité
 
 - Le filtre qui protège les mineurs lit davantage d'écritures (chinois, japonais, coréen et russe compris) et contrôle
   tout le texte envoyé au LLM.
+- « Expliquer une erreur » masque le nom du compte Windows dans davantage de formes de chemin avant de l'envoyer au LLM.
 
 ## 3.0.2
 
