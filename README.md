@@ -322,8 +322,9 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
 - **Les copies de réglages faites par Studio ne se restaurent pas d'un clic.** La page Journal les liste, « à restaurer
   à la main » : il faut copier le fichier soi-même. Son bouton « Restaurer » n'apparaît que pour les copies du socle
   commun des applis Aria (par exemple celle d'un `reglages.json` illisible, faite avant de le remplacer).
-- **La garde de la carte graphique n'a pas de bouton.** Un moteur attend que les autres applis rendent la carte
-  graphique avant de démarrer, mais l'interface ne propose ni de forcer ni d'annuler cette attente.
+- **L'attente de la carte graphique ne se voit pas.** Un moteur attend jusqu'à deux minutes que les autres applis
+  rendent la carte, sans le dire à l'écran et sans bouton pour forcer. « ✕ Annuler » arrête une création ou une
+  écriture qui attend ; sinon l'attente finit sur un message qui dit quoi fermer.
 - **On ne peut pas glisser un fichier image dans la fenêtre.** La Retouche prend ses images dans les Rushes ou par
   import.
 - **La corbeille garde la place.** Un modèle, une séquence ou un rush supprimé part à la corbeille d'Aria et se
