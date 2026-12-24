@@ -147,15 +147,16 @@ fn noter_le_registre(
 
 /// Les autres applis que Studio qui se servent de ce modèle (`cle` : son chemin relatif dans `modeles\`). Vide si les
 /// modèles de Studio ne sont pas dans le dossier commun.
-pub fn autres_applis(dossier: &Dossier, modeles_dir: &Path, cle: &str) -> Vec<String> {
+///
+/// # Errors
+/// Le registre commun ne se lit pas : on ne sait pas qui s'en sert, ce qui ne veut pas dire personne.
+pub fn autres_applis(dossier: &Dossier, modeles_dir: &Path, cle: &str) -> Result<Vec<String>, String> {
     let Some(commun) = commun_des_modeles(dossier, modeles_dir) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    moteurs::registre(&commun)
-        .modeles
-        .get(&cle_du_registre(cle))
-        .map(|applis| applis.iter().filter(|a| a.as_str() != APPLI).cloned().collect())
-        .unwrap_or_default()
+    let mut applis = moteurs::utilisateurs_du_modele(&commun, &cle_du_registre(cle))?;
+    applis.retain(|a| a != APPLI);
+    Ok(applis)
 }
 
 #[cfg(test)]
@@ -221,7 +222,26 @@ mod tests {
         poser(&ancien, "llm/Qwen3.gguf");
         assert_eq!(declarer_modeles(&p.dossier, &ancien), Ok(0));
         assert!(!p.commun.racine().exists());
-        assert!(autres_applis(&p.dossier, &ancien, "llm/Qwen3.gguf").is_empty());
+        assert_eq!(
+            autres_applis(&p.dossier, &ancien, "llm/Qwen3.gguf"),
+            Ok(Vec::new())
+        );
+    }
+
+    #[test]
+    fn un_registre_commun_illisible_ne_veut_pas_dire_personne() {
+        let p = profil();
+        let modeles = p.commun.modeles();
+        let pose = poser(&modeles, "llm/Qwen3.gguf");
+        fs::write(p.commun.registre(), "{ abime").unwrap();
+        let data = p.dossier.racine().join("data");
+        let erreur = crate::collection::mettre_a_la_corbeille(&p.dossier, &data, &modeles, "llm/Qwen3.gguf")
+            .expect_err("jeté sans savoir qui s'en sert");
+        assert!(
+            erreur.contains("on ne sait pas quelles applis s'en servent"),
+            "{erreur}"
+        );
+        assert!(pose.is_file());
     }
 
     #[test]
@@ -234,14 +254,17 @@ mod tests {
         // Seules les autres applis comptent, pas Studio lui-même.
         assert_eq!(
             autres_applis(&p.dossier, &modeles, "llm/Qwen3.gguf"),
-            vec!["Aria Etabli".to_owned()]
+            Ok(vec!["Aria Etabli".to_owned()])
         );
         // Le chemin à la Windows se lit pareil.
         assert_eq!(
             autres_applis(&p.dossier, &modeles, "llm\\Qwen3.gguf"),
-            vec!["Aria Etabli".to_owned()]
+            Ok(vec!["Aria Etabli".to_owned()])
         );
-        assert!(autres_applis(&p.dossier, &modeles, "llm/Inconnu.gguf").is_empty());
+        assert_eq!(
+            autres_applis(&p.dossier, &modeles, "llm/Inconnu.gguf"),
+            Ok(Vec::new())
+        );
     }
 
     #[test]
@@ -250,7 +273,10 @@ mod tests {
         let modeles = p.commun.modeles();
         poser(&modeles, "llm/Qwen3.gguf");
         declarer_modeles(&p.dossier, &modeles).unwrap();
-        assert!(autres_applis(&p.dossier, &modeles, "llm/Qwen3.gguf").is_empty());
+        assert_eq!(
+            autres_applis(&p.dossier, &modeles, "llm/Qwen3.gguf"),
+            Ok(Vec::new())
+        );
     }
 
     #[test]

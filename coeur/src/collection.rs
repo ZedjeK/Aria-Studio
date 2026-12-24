@@ -638,7 +638,7 @@ pub fn mettre_a_la_corbeille(
 ) -> Result<(), String> {
     let fichier = dans(modeles_dir, cle)?;
     // Dans le dossier commun, un modèle qu'une autre appli utilise ne part pas à la corbeille : il lui manquerait.
-    let autres = usage_commun::autres_applis(dossier, modeles_dir, cle);
+    let autres = usage_commun::autres_applis(dossier, modeles_dir, cle)?;
     if !autres.is_empty() {
         return Err(format!(
             "Ce modèle sert aussi à : {}. Retire-le d'abord de cette appli, ou supprime le fichier à la main.",
