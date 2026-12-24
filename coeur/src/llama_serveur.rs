@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::llama::{
     Demande, Lancement, Reponse, VARIABLE_CLE, erreur_http, lire_flux_annulable, nouvelle_cle,
 };
-use crate::local;
+use crate::{enfants, local};
 
 /// Le délai de démarrage par défaut.
 pub const DELAI_DEMARRAGE: Duration = Duration::from_secs(120);
@@ -90,6 +90,7 @@ impl ServeurLlama {
             &[(VARIABLE_CLE, cle.as_str())],
         )
         .map_err(|e| format!("llama-server ne se lance pas : {e}"))?;
+        enfants::rattacher(processus.id());
         self.processus = Some(processus);
         self.cle = Some(cle);
         self.actif = Some(lancement);

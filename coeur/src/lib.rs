@@ -20,6 +20,7 @@ pub mod decoupage;
 pub mod decouvrir;
 pub mod directions;
 pub mod emplacements;
+mod enfants;
 pub mod estimation;
 pub mod expliquer;
 pub mod fiches;
