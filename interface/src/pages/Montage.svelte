@@ -80,9 +80,12 @@
     recuClipLu?: () => void;
     /** Ouvre le Scénario (le bouton n'apparaît que si la page peut y aller). */
     ouvrirScenario?: () => void;
+    /** Ouvre la page Modèles, quand aucun modèle vidéo n'est prêt. */
+    ouvrirModeles?: () => void;
   }
 
-  let { signaler, recu, recuLu, retravailler, recuClip = null, recuClipLu = () => {}, ouvrirScenario }: Props = $props();
+  let { signaler, recu, recuLu, retravailler, recuClip = null, recuClipLu = () => {}, ouvrirScenario, ouvrirModeles }: Props =
+    $props();
 
   const ONGLETS = [
     { id: 'tourner', titre: '🎬 Tourner' },
@@ -390,6 +393,9 @@
     <p>Télécharge MiniMax H3 dans Modèles, et valide les steps de son checkpoint dans Ma collection.</p>
     {#if incomplets.length > 0}
       <p class="discret">Incomplets : {incomplets.join(', ')}</p>
+    {/if}
+    {#if ouvrirModeles}
+      <Bouton petit onclick={ouvrirModeles}>Ouvrir Modèles</Bouton>
     {/if}
   </Panneau>
 {/snippet}

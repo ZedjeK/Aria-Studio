@@ -157,6 +157,7 @@
           recu={versPlateau}
           recuLu={() => (versPlateau = null)}
           ouvrirScenario={() => outils.ouvrir('scenario')}
+          ouvrirModeles={() => outils.ouvrir('modeles')}
           versPage={(action, rush) => depuisRush(outils, action, rush)}
         />
       {/key}
@@ -174,6 +175,7 @@
         <Montage
           signaler={outils.signaler}
           ouvrirScenario={() => outils.ouvrir('scenario')}
+          ouvrirModeles={() => outils.ouvrir('modeles')}
           recu={versMontage}
           recuLu={() => (versMontage = null)}
           recuClip={versClip}

@@ -92,11 +92,13 @@
     recuLu?: () => void;
     /** Ouvre le Scénario (le bouton n'apparaît que si la page peut y aller). */
     ouvrirScenario?: () => void;
+    /** Ouvre la page Modèles, quand aucun modèle n'est prêt. */
+    ouvrirModeles?: () => void;
     /** Un rush de la galerie part vers une autre page (fiche et clic droit). */
     versPage?: (action: VersPage, rush: Creation) => void;
   }
 
-  let { signaler, recu = null, recuLu, ouvrirScenario, versPage }: Props = $props();
+  let { signaler, recu = null, recuLu, ouvrirScenario, ouvrirModeles, versPage }: Props = $props();
 
   const gardees = saisies.lire();
 
@@ -419,6 +421,9 @@
       Workflows et LLM. Un fichier déposé à la main dans le dossier des modèles compte aussi, dès que tu reviens sur
       cette page.
     </p>
+    {#if ouvrirModeles}
+      <Bouton petit onclick={ouvrirModeles}>Ouvrir Modèles</Bouton>
+    {/if}
   </Panneau>
 {:else}
   <Panneau titre="Créer une image" accentue>
