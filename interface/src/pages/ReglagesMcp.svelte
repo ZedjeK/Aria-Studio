@@ -7,6 +7,7 @@
   import { commandeMcp, messageErreur, type DeclarationMcp } from '../lib/api';
   import { blocMcp, OUTILS_MCP } from '../lib/mcp';
   import { ASavoir, Bouton, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -15,6 +16,7 @@
   let { signaler }: Props = $props();
 
   let declaration = $state<DeclarationMcp | null>(null);
+  let lectureEchouee = $state(false);
   const bloc = $derived(declaration ? blocMcp(declaration) : '');
 
   async function copier(texte: string) {
@@ -26,13 +28,17 @@
     }
   }
 
-  onMount(() => {
-    void commandeMcp()
-      .then((d) => {
-        declaration = d;
-      })
-      .catch((e: unknown) => signaler(messageErreur(e), true));
-  });
+  async function relire() {
+    lectureEchouee = false;
+    try {
+      declaration = await commandeMcp();
+    } catch (e) {
+      lectureEchouee = true;
+      signaler(messageErreur(e), true);
+    }
+  }
+
+  onMount(() => void relire());
 </script>
 
 <ASavoir>
@@ -53,7 +59,7 @@
     <pre class="bloc">{bloc}</pre>
     <div class="actions"><Bouton petit onclick={() => void copier(bloc)}>Copier</Bouton></div>
   {:else}
-    <p class="discret">Lecture…</p>
+    <ReglagesLecture echec={lectureEchouee} {relire} />
   {/if}
 </Panneau>
 

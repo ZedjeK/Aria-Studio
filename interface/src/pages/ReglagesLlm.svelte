@@ -29,6 +29,7 @@
   } from '../lib/reglages';
   import ApercuPropositions from '../lib/composants/ApercuPropositions.svelte';
   import { ASavoir, Bouton, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ChampReglage from '../lib/composants/ChampReglage.svelte';
   import RechercheReglage from '../lib/composants/RechercheReglage.svelte';
 
@@ -41,6 +42,7 @@
   let { signaler, recherche = $bindable(), modifies = $bindable() }: Props = $props();
 
   let etat = $state<EtatReglages | null>(null);
+  let lectureEchouee = $state(false);
   let fichier = $state('');
   let saisies = $state<Saisies>({});
   let consignes = $state<Record<string, string | null>>({});
@@ -61,10 +63,12 @@
   async function relire() {
     try {
       etat = await etatReglages();
+      lectureEchouee = false;
       if (!etat.llm.some((l) => l.fichier === fichier)) {
         fichier = (etat.llm.find((l) => l.fichier === etat?.defautLlm) ?? etat.llm[0])?.fichier ?? '';
       }
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -229,7 +233,7 @@
     </Panneau>
   {/if}
 {:else}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {/if}
 
 <style>

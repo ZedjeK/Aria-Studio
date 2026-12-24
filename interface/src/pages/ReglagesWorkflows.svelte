@@ -30,6 +30,7 @@
   import { ASavoir, Bouton, Panneau } from 'aria-interface';
   import ChampReglage from '../lib/composants/ChampReglage.svelte';
   import RechercheReglage from '../lib/composants/RechercheReglage.svelte';
+  import ReglagesLecture from './ReglagesLecture.svelte';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -42,6 +43,7 @@
   let { signaler, ouvrirModeles, recherche = $bindable(), modifies = $bindable() }: Props = $props();
 
   let etat = $state<EtatReglages | null>(null);
+  let lectureEchouee = $state(false);
   let id = $state('');
   let saisies = $state<Saisies>({});
   let saisiesVariantes = $state<Record<string, Saisies>>({});
@@ -112,8 +114,10 @@
   async function relire() {
     try {
       etat = await etatReglages();
+      lectureEchouee = false;
       if (!etat.workflows.some((w) => w.id === id)) id = etat.workflows[0]?.id ?? '';
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -252,7 +256,7 @@
     </div>
   </Panneau>
 {:else}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} {relire} />
 {/if}
 
 <style>
