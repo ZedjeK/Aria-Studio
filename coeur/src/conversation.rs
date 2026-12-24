@@ -329,11 +329,12 @@ fn elaguer_choix(v: &mut Value, gardes: &[String]) {
         Value::Array(a) => a.iter_mut().for_each(|x| elaguer_choix(x, gardes)),
         Value::Object(o) => {
             for (cle, x) in o.iter_mut() {
-                match x {
-                    Value::Array(a) if cle == "choix" => {
-                        a.retain(|c| c.as_str().is_some_and(|c| gardes.iter().any(|g| g == c)));
-                    }
-                    autre => elaguer_choix(autre, gardes),
+                if cle != "choix" {
+                    elaguer_choix(x, gardes);
+                } else if let Value::Array(a) = x {
+                    a.retain(|c| c.as_str().is_some_and(|c| gardes.iter().any(|g| g == c)));
+                } else {
+                    *x = json!([]);
                 }
             }
         }
@@ -757,10 +758,9 @@ pub fn tour(
         .zip(&passees)
         .map(|(e, p)| {
             let mut e = e.clone();
-            if let Some(p) = p
-                && p.choix.iter().any(|c| !offerts.contains(c))
-                && let Some(mut json) = p.json.clone()
-            {
+            // Un JSON lu repart réécrit : ce qui part au LLM est exactement ce que le filtre a lu (une clé en double,
+            // par exemple, disparaît).
+            if let Some(mut json) = p.as_ref().and_then(|p| p.json.clone()) {
                 elaguer_choix(&mut json, &offerts);
                 e.content = json.to_string();
             }
@@ -1047,7 +1047,7 @@ pub fn tour(
     }
     controles.push(ecrit.as_deref().unwrap_or_default());
     filtre.verifier(&controles).map_err(|e| e.to_string())?;
-    controles.extend(offerts.iter().map(String::as_str));
+    // Les anciens choix n'entrent pas ici : ils sont retriés à chaque tour, contre tout le reste.
     let nouveaux = questions.iter().flat_map(|q| q.choix.clone()).collect();
     let gardes = retenir(&filtre, &controles, nouveaux);
     let alertes = retenir(&filtre, &controles, alertes);
@@ -1291,6 +1291,52 @@ mod tests {
             "le choix refusé ne repart pas au LLM"
         );
         assert!(envoye.contains("Adulte"));
+    }
+
+    #[test]
+    fn une_ancienne_reponse_repart_telle_que_le_filtre_l_a_lue() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let reponse = r#"{"message": "Voilà.", "fiche": {}, "questions": [], "prompt": null}"#;
+        for ancien in [
+            r#"{"message":"a child","message":"ok"}"#,
+            r#"{"questions":[{"question":"?","choix":"a child"}]}"#,
+        ] {
+            let mut faux = Faux {
+                reponses: vec![reponse.to_owned()],
+                demandes: Vec::new(),
+            };
+            let d = demande(&[
+                ("user", "une femme"),
+                ("assistant", ancien),
+                ("user", "adulte, nue"),
+            ]);
+            tour(&ctx, &mut faux, &d).unwrap();
+            let envoye = faux.demandes[0].messages[2]["content"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            assert!(!envoye.contains("child"), "{envoye}");
+        }
+    }
+
+    #[test]
+    fn un_ancien_choix_ne_fait_pas_disparaitre_les_nouveaux() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let reponse = r#"{"message": "Voilà.", "fiche": {}, "questions": [{"question": "Quel lieu ?", "choix": ["une plage", "un salon"]}], "prompt": "A nude adult woman on a beach."}"#;
+        let mut faux = Faux {
+            reponses: vec![reponse.to_owned()],
+            demandes: Vec::new(),
+        };
+        let ancien = r#"{"message":"Qui ?","fiche":{},"questions":[{"question":"Âge ?","choix":["a child","Adulte"]}],"prompt":null}"#;
+        let d = demande(&[
+            ("user", "une femme"),
+            ("assistant", ancien),
+            ("user", "adulte, sur une plage"),
+        ]);
+        let t = tour(&ctx, &mut faux, &d).unwrap();
+        assert_eq!(t.questions[0].choix, ["une plage", "un salon"]);
     }
 
     #[test]

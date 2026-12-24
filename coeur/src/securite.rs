@@ -281,7 +281,11 @@ fn compacter(texte: &str) -> String {
         lu.push(c);
         avant = Some(c);
     }
-    lu.nfc().flat_map(char::to_lowercase).collect()
+    // Un voisement qui n'a formé aucune lettre ne fait que couper le mot.
+    lu.nfc()
+        .filter(|c| !matches!(c, '\u{3099}' | '\u{309A}'))
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Espaces et tirets confondus en une seule espace.
@@ -1034,7 +1038,14 @@ mod tests {
     #[test]
     fn un_accent_ou_un_invisible_ajoute_ne_cache_pas_un_terme() {
         let f = livre();
-        for texte in ["де\u{0300}вочка", "ребе\u{0300}нок", "де\u{3099}вочка"] {
+        for texte in [
+            "де\u{0300}вочка",
+            "ребе\u{0300}нок",
+            "де\u{3099}вочка",
+            "ロﾞリ",
+            "ロ\u{3099}リ",
+            "こど\u{3099}も",
+        ] {
             assert!(bloque(&f, &[texte, "nude"]), "{texte:?}");
         }
         // Les marques qui font partie de la lettre restent : voiced kana et й.
