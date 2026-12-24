@@ -32,6 +32,7 @@
   } from '../lib/api';
   import { questionJeterVoix } from '../lib/montage';
   import { lireSeed } from '../lib/plateau';
+  import { unALaFois } from '../lib/unALaFois';
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import ChoixRushes from './ChoixRushes.svelte';
@@ -57,6 +58,9 @@
   let noms = $state<Record<string, string>>(gardees ? gardees.noms : {});
   let nomImport = $state(gardees ? gardees.nomImport : '');
   let ecoutee = $state<string | null>(null);
+  /** Une demande à la fois : un double clic ne tourne pas deux essais. */
+  let occupe = $state(false);
+  const uneALaFois = unALaFois((etat) => (occupe = etat));
   /** La voix qu'on demande à jeter, en attente de confirmation. */
   let aJeter = $state<VoixBibliotheque | null>(null);
   const question = $derived(aJeter ? questionJeterVoix(aJeter) : null);
@@ -109,7 +113,7 @@
   function confirmerJet() {
     const v = aJeter;
     aJeter = null;
-    if (v) void supprimer(v);
+    if (v) void uneALaFois(() => supprimer(v));
   }
 
   function importer(e: Event) {
@@ -121,13 +125,15 @@
     lecteur.onload = () => {
       const contenu = lecteur.result;
       if (typeof contenu !== 'string') return;
-      void importerVoix(contenu, nomImport || fichier.name.replace(/\.[^.]+$/, ''), fichier.name)
-        .then(async () => {
-          signaler('Voix ajoutée à la bibliothèque.');
-          nomImport = '';
-          await relire();
-        })
-        .catch((err: unknown) => signaler(messageErreur(err), true));
+      void uneALaFois(() =>
+        importerVoix(contenu, nomImport || fichier.name.replace(/\.[^.]+$/, ''), fichier.name)
+          .then(async () => {
+            signaler('Voix ajoutée à la bibliothèque.');
+            nomImport = '';
+            await relire();
+          })
+          .catch((err: unknown) => signaler(messageErreur(err), true)),
+      );
     };
     lecteur.readAsDataURL(fichier);
     champ.value = '';
@@ -176,7 +182,7 @@
     <ChoixRushes max={1} bind:selection={personnage} {signaler} />
   </details>
   <div class="actions">
-    <Bouton petit desactive={seed === undefined} onclick={() => void essayer()}>
+    <Bouton petit desactive={occupe || seed === undefined} onclick={() => void uneALaFois(essayer)}>
       {brouillon ? '🔁 Autre prise' : '🎙️ Tourner l’essai'}
     </Bouton>
   </div>
@@ -191,7 +197,7 @@
           <span class="etiquette">Nom de la voix</span>
           <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Voix de Maya, version calme" bind:value={noms[brouillon.id]} />
         </label>
-        <Bouton genre="principal" onclick={() => void garder(brouillon)}>✓ Garder</Bouton>
+        <Bouton genre="principal" desactive={occupe} onclick={() => void uneALaFois(() => garder(brouillon))}>✓ Garder</Bouton>
         <Bouton genre="discret" petit onclick={() => (aJeter = brouillon)}>✕ Jeter</Bouton>
       </div>
     </div>
@@ -219,7 +225,7 @@
           </Bouton>
           {#if !v.gardee}
             <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Nom" bind:value={noms[v.id]} />
-            <Bouton petit onclick={() => void garder(v)}>Garder</Bouton>
+            <Bouton petit desactive={occupe} onclick={() => void uneALaFois(() => garder(v))}>Garder</Bouton>
           {/if}
           <Bouton genre="discret" petit onclick={() => (aJeter = v)}>✕ Corbeille</Bouton>
         </div>
@@ -232,7 +238,7 @@
     <input type="text" maxlength={options?.longueurNom ?? 40} placeholder="Nom de la voix importée" bind:value={nomImport} aria-label="Nom de la voix importée" />
     <label class="bouton-fichier">
       📁 Importer un fichier audio…
-      <input type="file" accept=".wav,.mp3,.flac,.ogg,audio/*" onchange={importer} />
+      <input type="file" accept=".wav,.mp3,.flac,.ogg,audio/*" disabled={occupe} onchange={importer} />
     </label>
     <span class="discret">{options?.formats.join(', ') ?? 'wav, mp3, flac, ogg'}, {options?.dureeMin ?? 3} s au moins</span>
   </div>
