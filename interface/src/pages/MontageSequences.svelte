@@ -4,6 +4,18 @@
   retouche, on règle le tournage (personnage, voix, checkpoint, résolution, LoRA) et on tourne. Un plan modifié n'est
   plus « à jour » : il sera retourné, avec ceux qui partent de lui.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** La séquence ouverte, ses changements non enregistrés compris. */
+  interface Saisies {
+    courante: import('../lib/api').Sequence | null;
+    modifiee: boolean;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import {
@@ -76,10 +88,12 @@
     agir: () => void | Promise<void>;
   }
 
+  const gardees = saisies.lire();
+
   let etat = $state<EtatSequences | null>(null);
-  let courante = $state<Sequence | null>(null);
-  let modifiee = $state(false);
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  let courante = $state<Sequence | null>(gardees ? gardees.courante : null);
+  let modifiee = $state(gardees ? gardees.modifiee : false);
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   let voixGardees = $state<VoixBibliotheque[]>([]);
   let clipsVoix = $state<Creation[]>([]);
   let erreur = $state('');
@@ -360,7 +374,17 @@
     }
   });
 
+  $effect(() => {
+    saisies.garder({
+      courante: $state.snapshot(courante),
+      modifiee,
+      lignesLoras: $state.snapshot(lignesLoras),
+    });
+  });
+
   onMount(() => {
+    // Des LoRA ajoutées depuis la dernière visite reçoivent leur ligne.
+    if (gardees) lignesLoras = lignesPour(workflow.loras, lignesLoras);
     void relire();
     void relireVoix();
   });

@@ -4,6 +4,28 @@
   famille ; estimation du temps ; file suivie en direct ; les Bobines, rangées comme les Rushes. Puis les séquences (plans
   enchaînés et assemblés en un film) et la bibliothèque des voix de référence.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce que le Montage retrouve quand on y revient. */
+  interface Saisies {
+    onglet: string;
+    depart: 'animer' | 'sequence' | 'texte';
+    mode: 'animer' | 'texte';
+    source: string[];
+    prompt: string;
+    qualite: string;
+    duree: number;
+    format: string;
+    nombre: number;
+    seedTexte: string;
+    modele: string;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+    texteOrigine: string | null;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -71,24 +93,26 @@
   /** Les cartes du départ : animer un rush, une séquence (elle se tourne dans son onglet) ou un texte. */
   type Depart = 'animer' | 'sequence' | 'texte';
 
-  let onglet = $state('tourner');
-  let depart = $state<Depart>('animer');
+  const gardees = saisies.lire();
+
+  let onglet = $state(gardees ? gardees.onglet : 'tourner');
+  let depart = $state<Depart>(gardees ? gardees.depart : 'animer');
   /** Le dialogue « Quel rush choisir ? » est ouvert. */
   let choixRush = $state(false);
   /** « Écrire avec le LLM » : le prompt d'avant, que « Retrouver mon texte » remet ; le LLM écrit en ce moment. */
-  let texteOrigine = $state<string | null>(null);
+  let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
   let ecriture = $state(false);
   let options = $state<OptionsMontage | null>(null);
-  let mode = $state<'animer' | 'texte'>('animer');
-  let source = $state<string[]>([]);
-  let prompt = $state('');
-  let qualite = $state('compromis');
-  let duree = $state(5);
-  let format = $state(FORMAT_IMAGE);
-  let nombre = $state(1);
-  let seedTexte = $state('');
-  let modele = $state('');
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  let mode = $state<'animer' | 'texte'>(gardees ? gardees.mode : 'animer');
+  let source = $state<string[]>(gardees ? gardees.source : []);
+  let prompt = $state(gardees ? gardees.prompt : '');
+  let qualite = $state(gardees ? gardees.qualite : 'compromis');
+  let duree = $state(gardees ? gardees.duree : 5);
+  let format = $state(gardees ? gardees.format : FORMAT_IMAGE);
+  let nombre = $state(gardees ? gardees.nombre : 1);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let modele = $state(gardees ? gardees.modele : '');
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   let commandes = $state<Commande[]>([]);
   /** Change quand la file a enregistré quelque chose : la bibliothèque des voix se relit. */
   let rafraichir = $state(0);
@@ -164,8 +188,11 @@
   async function relireOptions() {
     try {
       options = await optionsMontage();
-      qualite = options.defautQualite;
+      // La première fois, les valeurs par défaut ; ensuite, tes choix s'ils sont encore proposés.
+      if (gardees === null || !options.qualites.some((q) => q.cle === qualite)) qualite = options.defautQualite;
+      const avant = modele;
       preparerWorkflow();
+      if (workflow?.modeles.includes(avant)) modele = avant;
     } catch (e) {
       signaler(messageErreur(e), true);
     }
@@ -304,6 +331,24 @@
     }
   }
 
+  $effect(() => {
+    saisies.garder({
+      onglet,
+      depart,
+      mode,
+      source,
+      prompt,
+      qualite,
+      duree,
+      format,
+      nombre,
+      seedTexte,
+      modele,
+      lignesLoras,
+      texteOrigine,
+    });
+  });
+
   onMount(() => {
     if (recu) {
       sequenceAOuvrir = recu;
@@ -316,7 +361,9 @@
       if (recuClip) {
         const envoi = recuClip;
         recuClipLu();
+        onglet = 'tourner';
         choisirMode(envoi.mode);
+        texteOrigine = null;
         prompt = envoi.prompt;
         source = envoi.source ? [envoi.source] : [];
         if (options?.durees.includes(envoi.duree)) duree = envoi.duree;

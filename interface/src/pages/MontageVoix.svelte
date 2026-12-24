@@ -3,6 +3,21 @@
   plan en cabine silencieuse, dont seul le son est gardé) ou d'un fichier audio. Un essai reste un brouillon tant
   qu'il n'est pas gardé sous un nom ; les brouillons de plus d'un jour sont effacés.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** L'essai en préparation. */
+  interface Saisies {
+    phrase: string;
+    description: string;
+    personnage: string[];
+    seedTexte: string;
+    noms: Record<string, string>;
+    nomImport: string;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -31,14 +46,16 @@
 
   let { signaler, enFile, rafraichir }: Props = $props();
 
+  const gardees = saisies.lire();
+
   let voix = $state<VoixBibliotheque[]>([]);
   let options = $state<OptionsVoix | null>(null);
-  let phrase = $state('');
-  let description = $state('');
-  let personnage = $state<string[]>([]);
-  let seedTexte = $state('');
-  let noms = $state<Record<string, string>>({});
-  let nomImport = $state('');
+  let phrase = $state(gardees ? gardees.phrase : '');
+  let description = $state(gardees ? gardees.description : '');
+  let personnage = $state<string[]>(gardees ? gardees.personnage : []);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let noms = $state<Record<string, string>>(gardees ? gardees.noms : {});
+  let nomImport = $state(gardees ? gardees.nomImport : '');
   let ecoutee = $state<string | null>(null);
   /** La voix qu'on demande à jeter, en attente de confirmation. */
   let aJeter = $state<VoixBibliotheque | null>(null);
@@ -119,6 +136,10 @@
   $effect(() => {
     // La file a fini quelque chose (un essai, peut-être) : la bibliothèque se relit.
     if (rafraichir >= 0) void relire();
+  });
+
+  $effect(() => {
+    saisies.garder({ phrase, description, personnage, seedTexte, noms, nomImport });
   });
 
   onMount(() => {

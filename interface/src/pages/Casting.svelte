@@ -10,6 +10,19 @@
   réécrire les idées par chaque candidat, contrôle les prompts, puis les fait rendre par le modèle par défaut de Texte
   vers image.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce que le Casting retrouve quand on y revient. */
+  interface Saisies {
+    sousOnglet: string;
+    tache: import('../lib/api').TacheCasting;
+    exclus: Record<string, boolean>;
+    affiche: string | null;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -60,12 +73,14 @@
 
   let { signaler }: Props = $props();
 
+  const gardees = saisies.lire();
+
   let etat = $state<EtatCasting | null>(null);
-  let sousOnglet = $state('lancer');
-  let tache = $state<TacheCasting>('texte_vers_image');
+  let sousOnglet = $state(gardees ? gardees.sousOnglet : 'lancer');
+  let tache = $state<TacheCasting>(gardees ? gardees.tache : 'texte_vers_image');
   /** Les candidats décochés, par identifiant (les complets sont cochés d'office). */
-  let exclus = $state<Record<string, boolean>>({});
-  let affiche = $state<string | null>(null);
+  let exclus = $state<Record<string, boolean>>(gardees ? gardees.exclus : {});
+  let affiche = $state<string | null>(gardees ? gardees.affiche : null);
   let casting = $state<VueCasting | null>(null);
   let confirmerRevelation = $state(false);
   let occupe = $state(false);
@@ -259,6 +274,10 @@
     const v = r?.[cle];
     return v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}${unite}`;
   }
+
+  $effect(() => {
+    saisies.garder({ sousOnglet, tache, exclus, affiche });
+  });
 
   onMount(() => {
     void relire();

@@ -3,8 +3,38 @@
   l'original. La consigne de retouche part telle quelle, ou traduite par le LLM ; la précision d'un agrandissement est
   traduite d'office quand un LLM est installé. Le bouton orange agit sur le panneau accentué.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce que la Retouche retrouve quand on y revient. */
+  interface Saisies {
+    source: import('../lib/api').Creation | null;
+    mode: 'retouche' | 'agrandissement';
+    workflowId: string;
+    modele: string;
+    llmChoisi: string;
+    consigne: string;
+    reecrire: boolean;
+    fondu: number;
+    format: string;
+    nombre: number;
+    seedTexte: string;
+    largeur: number;
+    hauteur: number;
+    ancrage: string;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+    pinceau: number;
+    gomme: boolean;
+    choisiResultat: string | null;
+    cote: boolean;
+  }
+  const saisies = memoire<Saisies>();
+  /** Le masque peint, et l'image qu'il couvre. */
+  const masque = memoire<{ source: string; points: ImageData } | null>();
+</script>
+
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import {
     FORMAT_IMAGE,
     annulerCommande,
@@ -57,25 +87,27 @@
 
   type Mode = 'retouche' | 'agrandissement';
 
+  const gardees = saisies.lire();
+
   let options = $state<OptionsPlateau | null>(null);
   let rushes = $state<Creation[]>([]);
   let vignettes = $state<Record<string, string>>({});
   let commandes = $state<Commande[]>([]);
-  let source = $state<Creation | null>(null);
-  let mode = $state<Mode>('retouche');
+  let source = $state<Creation | null>(gardees ? gardees.source : null);
+  let mode = $state<Mode>(gardees ? gardees.mode : 'retouche');
 
-  let workflowId = $state('');
-  let modele = $state('');
-  let llmChoisi = $state('');
-  let consigne = $state('');
-  let reecrire = $state(false);
-  let fondu = $state(FONDU_RETOUCHE);
-  let format = $state(FORMAT_IMAGE);
-  let nombre = $state(1);
-  let seedTexte = $state('');
-  let largeur = $state(0);
-  let hauteur = $state(0);
-  let ancrage = $state('centre');
+  let workflowId = $state(gardees ? gardees.workflowId : '');
+  let modele = $state(gardees ? gardees.modele : '');
+  let llmChoisi = $state(gardees ? gardees.llmChoisi : '');
+  let consigne = $state(gardees ? gardees.consigne : '');
+  let reecrire = $state(gardees ? gardees.reecrire : false);
+  let fondu = $state(gardees ? gardees.fondu : FONDU_RETOUCHE);
+  let format = $state(gardees ? gardees.format : FORMAT_IMAGE);
+  let nombre = $state(gardees ? gardees.nombre : 1);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let largeur = $state(gardees ? gardees.largeur : 0);
+  let hauteur = $state(gardees ? gardees.hauteur : 0);
+  let ancrage = $state(gardees ? gardees.ancrage : 'centre');
   let envoi = $state(false);
   /** « Ranger dans » : le dossier des prochaines créations. */
   let dossier = $state<string | null>(null);
@@ -85,20 +117,20 @@
   let choixRush = $state(false);
   let choisie = $state<string[]>([]);
   /** Avant · après : la variante regardée, le mode côte à côte, la place du curseur (en %). */
-  let choisiResultat = $state<string | null>(null);
-  let cote = $state(false);
+  let choisiResultat = $state<string | null>(gardees ? gardees.choisiResultat : null);
+  let cote = $state(gardees ? gardees.cote : false);
   let curseur = $state(50);
 
   // Le masque : un canevas à la taille de l'image, peint en blanc opaque sur fond transparent.
   let canevas = $state<HTMLCanvasElement | null>(null);
-  let pinceau = $state(40);
-  let gomme = $state(false);
+  let pinceau = $state(gardees ? gardees.pinceau : 40);
+  let gomme = $state(gardees ? gardees.gomme : false);
   let peint = $state(false);
   let dernier: { x: number; y: number } | null = null;
 
   const workflow = $derived(options?.workflows.find((w) => w.id === workflowId));
   /** Les LoRA de la famille du workflow : cochées, force, mots déclencheurs. */
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   const seed = $derived(lireSeed(seedTexte));
   const probleme = $derived(source && mode === 'agrandissement' ? problemeTaille(source, largeur, hauteur) : null);
   const resultats = $derived(commandes.filter((c) => c.type !== 'creation'));
@@ -166,11 +198,14 @@
     }
   }
 
-  async function relireRushes() {
+  /** Vrai si la liste est lue. */
+  async function relireRushes(): Promise<boolean> {
     try {
       rushes = await lireRushes('tous', null);
+      return true;
     } catch (e) {
       signaler(messageErreur(e), true);
+      return false;
     }
   }
 
@@ -196,6 +231,22 @@
     const ctx = canevas?.getContext('2d');
     if (ctx && canevas) ctx.clearRect(0, 0, canevas.width, canevas.height);
     peint = false;
+  }
+
+  /** Le masque suit le canevas : reposé quand il apparaît, gardé quand la page le détruit. */
+  function suivreMasque(noeud: HTMLCanvasElement) {
+    return untrack(() => {
+      const garde = masque.lire();
+      if (garde && garde.source === source?.id) {
+        noeud.getContext('2d')?.putImageData(garde.points, 0, 0);
+        peint = true;
+      }
+      const image = source?.id;
+      return () => {
+        const points = peint ? noeud.getContext('2d')?.getImageData(0, 0, noeud.width, noeud.height) : undefined;
+        masque.garder(points && image ? { source: image, points } : null);
+      };
+    });
   }
 
   function prendre(rush: Creation) {
@@ -306,15 +357,46 @@
     }
   }
 
+  $effect(() => {
+    saisies.garder({
+      source,
+      mode,
+      workflowId,
+      modele,
+      llmChoisi,
+      consigne,
+      reecrire,
+      fondu,
+      format,
+      nombre,
+      seedTexte,
+      largeur,
+      hauteur,
+      ancrage,
+      lignesLoras,
+      pinceau,
+      gomme,
+      choisiResultat,
+      cote,
+    });
+  });
+
   onMount(() => {
     void (async () => {
-      await Promise.all([relireOptions(), relireRushes()]);
+      const [, lus] = await Promise.all([relireOptions(), relireRushes()]);
+      // L'image gardée de la dernière visite : sa vignette se relit ; effacée entre-temps, elle est oubliée.
+      if (source && lus) {
+        const id = source.id;
+        if (rushes.some((r) => r.id === id)) void vignette(id);
+        else source = null;
+      }
       // Une consigne écrite au Scénario : son image, sa consigne (déjà en anglais) et son modèle.
       if (recu) {
         const envoi = recu;
         recuLu();
         const rush = rushes.find((r) => r.id === envoi.source);
-        if (rush) prendre(rush);
+        // La même image qu'à la dernière visite garde son masque.
+        if (rush && rush.id !== source?.id) prendre(rush);
         changerMode('retouche');
         consigne = envoi.instruction;
         reecrire = false;
@@ -367,6 +449,7 @@
             {#if mode === 'retouche'}
               <canvas
                 bind:this={canevas}
+                {@attach suivreMasque}
                 width={source.largeur}
                 height={source.hauteur}
                 aria-label="Masque : peins la zone à retoucher"

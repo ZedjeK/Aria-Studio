@@ -3,6 +3,31 @@
   file, voir les dernières créations. Le LLM qui voit peut vérifier les images à la fin, puis les comparer pour
   retenir les meilleures (nouveauté de la v3). Le bouton orange (Créer) agit sur le panneau accentué.
 -->
+<script module lang="ts">
+  import { memoire } from '../lib/saisies';
+
+  /** Ce que le Plateau retrouve quand on y revient. */
+  interface Saisies {
+    workflowId: string;
+    prompt: string;
+    modele: string;
+    format: string;
+    nombre: number;
+    seedTexte: string;
+    reecrire: boolean;
+    llmChoisi: string;
+    modeReference: import('../lib/api').ModeReference | null;
+    carte: 'aucune' | import('../lib/api').ModeReference;
+    references: string[];
+    texteOrigine: string | null;
+    liberte: number;
+    stepsSaisis: Record<string, number>;
+    lignesLoras: Record<string, import('../lib/loras').LigneLora>;
+    verifierALaFin: boolean;
+  }
+  const saisies = memoire<Saisies>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
@@ -73,39 +98,41 @@
 
   let { signaler, recu = null, recuLu, ouvrirScenario, versPage }: Props = $props();
 
+  const gardees = saisies.lire();
+
   let options = $state<OptionsPlateau | null>(null);
   let commandes = $state<Commande[]>([]);
   // Change quand de nouvelles images sont enregistrées : les Rushes se relisent.
   let rafraichir = $state(0);
 
-  let workflowId = $state('');
-  let prompt = $state('');
-  let modele = $state('');
-  let format = $state('');
-  let nombre = $state(1);
-  let seedTexte = $state('');
-  let reecrire = $state(true);
-  let llmChoisi = $state('');
-  let premiereLecture = true;
+  let workflowId = $state(gardees ? gardees.workflowId : '');
+  let prompt = $state(gardees ? gardees.prompt : '');
+  let modele = $state(gardees ? gardees.modele : '');
+  let format = $state(gardees ? gardees.format : '');
+  let nombre = $state(gardees ? gardees.nombre : 1);
+  let seedTexte = $state(gardees ? gardees.seedTexte : '');
+  let reecrire = $state(gardees ? gardees.reecrire : true);
+  let llmChoisi = $state(gardees ? gardees.llmChoisi : '');
+  let premiereLecture = gardees === null;
   /** Le dernier envoi du Scénario reçu : une relecture des options ne le relance pas. */
   let envoiTraite: EnvoiPlateau | null = null;
   // Partir de rushes : s'en inspirer (workflows de retouche à références), ou en redessiner un.
-  let modeReference = $state<ModeReference | null>(null);
-  let carte = $state<Depart>('aucune');
-  let references = $state<string[]>([]);
+  let modeReference = $state<ModeReference | null>(gardees ? gardees.modeReference : null);
+  let carte = $state<Depart>(gardees ? gardees.carte : 'aucune');
+  let references = $state<string[]>(gardees ? gardees.references : []);
   /** Le dialogue « Quel rush choisir ? » est ouvert. */
   let choixRush = $state(false);
   /** « Écrire avec le LLM » : l'idée d'avant, que « Retrouver mon texte » remet ; le LLM écrit en ce moment. */
-  let texteOrigine = $state<string | null>(null);
+  let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
   let ecriture = $state(false);
-  let liberte = $state(LIBERTE.defaut);
+  let liberte = $state(gardees ? gardees.liberte : LIBERTE.defaut);
   let optionsInspirer = $state<OptionsPlateau | null>(null);
-  let stepsSaisis = $state<Record<string, number>>({});
+  let stepsSaisis = $state<Record<string, number>>(gardees ? gardees.stepsSaisis : {});
   let envoi = $state(false);
   /** « Ranger dans » : le dossier des prochaines créations. */
   let dossier = $state<string | null>(null);
   /** « Vérifier les images à la fin » : le LLM qui voit compare chaque image à l'intention. */
-  let verifierALaFin = $state(false);
+  let verifierALaFin = $state(gardees ? gardees.verifierALaFin : false);
   let vision = $state<EtatVision | null>(null);
   /** La commande dont les images sont en cours de vérification ou de comparaison. */
   let lotEnCours = $state<string | null>(null);
@@ -113,7 +140,7 @@
   const proposes = $derived(options ? workflowsPour(modeReference, options, optionsInspirer) : []);
   const workflow = $derived(proposes.find((w) => w.id === workflowId));
   /** Les LoRA de la famille du workflow : cochées, force, mots déclencheurs. */
-  let lignesLoras = $state<Record<string, LigneLora>>({});
+  let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
   const maxRushes = $derived(rushesMax(modeReference, workflow));
   const seed = $derived(lireSeed(seedTexte));
   const nombreValide = $derived(Number.isInteger(nombre) && nombre >= 1 && nombre <= (options?.nombreMax ?? 1));
@@ -146,7 +173,7 @@
     try {
       options = await optionsPlateau();
       // Sans LLM installé, la case part décochée : le prompt est alors envoyé tel quel.
-      if (premiereLecture) reecrire = options.llm.length > 0;
+      if (premiereLecture || options.llm.length === 0) reecrire = options.llm.length > 0;
       premiereLecture = false;
       optionsInspirer = await optionsRetouche();
       const liste = workflowsPour(modeReference, options, optionsInspirer);
@@ -171,6 +198,7 @@
         if (recu.prompt !== '') {
           prompt = recu.prompt;
           reecrire = false;
+          texteOrigine = null;
         }
         // S'inspirer ou redessiner : le départ, puis le modèle cible parmi ceux de ce départ, puis les images.
         const depart = recu.modeReference;
@@ -337,6 +365,27 @@
       vision = null;
     }
   }
+
+  $effect(() => {
+    saisies.garder({
+      workflowId,
+      prompt,
+      modele,
+      format,
+      nombre,
+      seedTexte,
+      reecrire,
+      llmChoisi,
+      modeReference,
+      carte,
+      references,
+      texteOrigine,
+      liberte,
+      stepsSaisis,
+      lignesLoras,
+      verifierALaFin,
+    });
+  });
 
   onMount(() => {
     void relireOptions();
