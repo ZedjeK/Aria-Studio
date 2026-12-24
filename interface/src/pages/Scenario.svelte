@@ -64,8 +64,10 @@
     formatDemande,
     incompatible,
     poserChoix,
+    questionPersonnage,
     sousListeVisible,
     valeursProposees,
+    type Question,
   } from '../lib/scenario';
   import {
     finalDuBrouillon,
@@ -78,7 +80,7 @@
   import { repereVision, rushesMax, workflowsPour } from '../lib/plateau';
   import { etatVide, versIdee } from '../lib/directions';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
-  import { ASavoir, Bouton, CarteChoix, Panneau, SousOnglets } from 'aria-interface';
+  import { ASavoir, Bouton, CarteChoix, Dialogue, Panneau, SousOnglets } from 'aria-interface';
   import CasesRushes from './CasesRushes.svelte';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
   import ScenarioEtape from './ScenarioEtape.svelte';
@@ -378,6 +380,23 @@
     nomPersonnage = p.nom;
     planifier();
   }
+
+  /** La question avant de perdre quelque chose, et ce qu'elle lance. */
+  let question = $state<(Question & { agir: () => void | Promise<void> }) | null>(null);
+
+  /** Agit tout de suite s'il n'y a rien à perdre, sinon après confirmation. */
+  function demander(posee: Question | null, agir: () => void | Promise<void>) {
+    if (posee) question = { ...posee, agir };
+    else void agir();
+  }
+
+  function repondre() {
+    const q = question;
+    question = null;
+    if (q) void q.agir();
+  }
+
+  const nomsPersonnages = $derived(personnages.map((p) => p.nom));
 
   async function enregistrer() {
     try {
@@ -998,9 +1017,21 @@
           <span class="etiquette">Nom</span>
           <input type="text" maxlength="40" bind:value={nomPersonnage} placeholder="Léa" />
         </label>
-        <Bouton petit desactive={nomPersonnage.trim() === ''} onclick={() => void enregistrer()}>Enregistrer</Bouton>
+        <Bouton
+          petit
+          desactive={nomPersonnage.trim() === ''}
+          onclick={() => demander(questionPersonnage('enregistrer', nomPersonnage, nomsPersonnages), enregistrer)}
+        >
+          Enregistrer
+        </Bouton>
         {#if personnages.some((p) => p.nom === nomPersonnage.trim())}
-          <Bouton genre="discret" petit onclick={() => void supprimer()}>Supprimer</Bouton>
+          <Bouton
+            genre="discret"
+            petit
+            onclick={() => demander(questionPersonnage('supprimer', nomPersonnage, nomsPersonnages), supprimer)}
+          >
+            Supprimer
+          </Bouton>
         {/if}
       </div>
       <div class="ligne">
@@ -1152,6 +1183,16 @@
     {/if}
   </div>
 </Panneau>
+{/if}
+
+{#if question}
+  <Dialogue titre={question.titre} fermer={() => (question = null)}>
+    <p>{question.texte}</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (question = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={repondre}>{question?.bouton}</Bouton>
+    {/snippet}
+  </Dialogue>
 {/if}
 
 <style>

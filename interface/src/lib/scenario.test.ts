@@ -7,6 +7,7 @@ import {
   formatDemande,
   incompatible,
   poserChoix,
+  questionPersonnage,
   sousListeVisible,
   valeursProposees,
 } from './scenario';
@@ -161,5 +162,14 @@ describe('Format de l’atelier Image', () => {
     expect(formatDemande('image', 'variation', '1:1 (Square)', formats)).toBeNull();
     expect(formatDemande('clip', null, '1:1 (Square)', formats)).toBeNull();
     expect(formatDemande('retouche', null, '1:1 (Square)', formats)).toBeNull();
+  });
+});
+
+describe('Questions avant de perdre', () => {
+  it('demande avant d’écraser ou de supprimer un personnage', () => {
+    expect(questionPersonnage('enregistrer', 'Maya', ['Léa'])).toBeNull();
+    expect(questionPersonnage('enregistrer', ' Léa ', ['Léa'])?.bouton).toBe('Remplacer');
+    expect(questionPersonnage('supprimer', 'Léa', ['Léa'])?.bouton).toBe('Supprimer');
+    expect(questionPersonnage('supprimer', 'Maya', ['Léa'])).toBeNull();
   });
 });

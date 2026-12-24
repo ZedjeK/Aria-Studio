@@ -187,3 +187,29 @@ export function aideReference(
   }
   return "Pas d'image : le modèle crée tout à partir de ton idée et de tes compléments (sujet, décor, mise en scène).";
 }
+
+/** Ce qu'on demande avant d'agir sur ce qui ne se récupère pas. */
+export interface Question {
+  titre: string;
+  texte: string;
+  bouton: string;
+}
+
+/** La question avant d'enregistrer ou de supprimer un personnage ; null : rien n'est perdu, on agit. */
+export function questionPersonnage(action: 'enregistrer' | 'supprimer', nom: string, noms: string[]): Question | null {
+  // Le cœur retire les blancs autour du nom et tient compte de la casse.
+  const propre = nom.trim();
+  if (!noms.includes(propre)) return null;
+  if (action === 'enregistrer') {
+    return {
+      titre: 'Remplacer un personnage',
+      texte: `« ${propre} » est déjà enregistré : remplacer ses choix et son âge par ceux d'aujourd'hui ? Les anciens ne se récupèrent pas.`,
+      bouton: 'Remplacer',
+    };
+  }
+  return {
+    titre: 'Supprimer un personnage',
+    texte: `Supprimer « ${propre} » de tes personnages enregistrés ? Il ne se récupère pas.`,
+    bouton: 'Supprimer',
+  };
+}
