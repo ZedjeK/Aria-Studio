@@ -46,7 +46,8 @@
   import VignetteCreation from '../lib/composants/VignetteCreation.svelte';
 
   interface Props {
-    fermer: (termine: boolean) => void;
+    /** `aChange` : des moteurs, des licences, des téléchargements ou des favoris ont bougé pendant qu'il était ouvert. */
+    fermer: (aChange: boolean) => void;
   }
 
   let { fermer }: Props = $props();
@@ -66,6 +67,8 @@
   let essai = $state<Commande | null>(null);
   let occupe = $state(false);
   let message = $state('');
+  /** Rien lancé : la page dessous n'a rien à relire, et garde ses saisies. */
+  let aChange = false;
 
   const modeles = $derived(lieux?.dossiers.find((d) => d.cle === 'modeles') ?? null);
   const libreModeles = $derived(lieux?.libres['modeles'] ?? null);
@@ -142,13 +145,15 @@
     try {
       if (etape === 3 && choisis.length > 0) {
         await accepterLicencesAssistant(choisis);
+        aChange = true;
         const envoi = await telechargerAssistant(choisis);
         taches = envoi.ajoutes;
         enAttente = envoi.dejaEnFile;
       } else if (etape === 4) {
         fin = await terminerAssistant(packsAFinir(packs, choisis));
+        aChange = true;
       } else if (etape === 5) {
-        fermer(true);
+        fermer(aChange);
         return;
       }
       occupe = false;
@@ -168,6 +173,7 @@
   async function installer(id: string) {
     try {
       await installerMoteur(id);
+      aChange = true;
       await relireMoteurs();
     } catch (e) {
       message = messageErreur(e);
@@ -215,7 +221,7 @@
   });
 </script>
 
-<Dialogue titre="Bienvenue dans Aria Studio" fermer={() => fermer(false)}>
+<Dialogue titre="Bienvenue dans Aria Studio" fermer={() => fermer(aChange)}>
   <ol class="etapes">
     {#each ETAPES as titre, i (titre)}
       <li class:actif={i === etape} class:fait={i < etape}>{titre}</li>
@@ -392,7 +398,7 @@
   {#snippet pied()}
     {#if message}<span class="ko etat">{message}</span>{/if}
     {#if etape < 5}
-      <Bouton genre="discret" onclick={() => fermer(false)}>Plus tard</Bouton>
+      <Bouton genre="discret" onclick={() => fermer(aChange)}>Plus tard</Bouton>
     {/if}
     <Bouton desactive={occupe || etape === 0 || etape >= 4} onclick={() => void entrer(etape - 1)}>← Précédent</Bouton>
     <Bouton

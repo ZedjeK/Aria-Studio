@@ -55,8 +55,8 @@
 
   /** L'assistant de premier lancement : ouvert tout seul tant qu'il manque de quoi générer, ou depuis Réglages. */
   let assistant = $state(false);
-  /** Change à chaque fermeture de l'assistant : la page dessous se recrée et relit ses listes (favoris, moteurs, modèles),
-   * « Plus tard » compris, des moteurs ayant pu s'installer. */
+  /** Change quand l'assistant se ferme après avoir lancé quelque chose : la page dessous se recrée et relit ses listes
+   * (favoris, moteurs, modèles). Sinon elle reste telle quelle, ses saisies avec. */
   let apresAssistant = $state(0);
   /** Un prompt écrit au Scénario, en route vers le Plateau. */
   let versPlateau = $state<EnvoiPlateau | null>(null);
@@ -205,9 +205,9 @@
 
 {#if assistant}
   <DialogueAssistant
-    fermer={() => {
+    fermer={(aChange) => {
       assistant = false;
-      apresAssistant += 1;
+      if (aChange) apresAssistant += 1;
     }}
   />
 {/if}
