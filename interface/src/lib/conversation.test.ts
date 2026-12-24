@@ -5,6 +5,8 @@ import {
   cleConversation,
   conversationGardee,
   dernierPrompt,
+  garderSaisie,
+  lireSaisie,
   echanges,
   comprisDernier,
   demandeRetrait,
@@ -111,6 +113,21 @@ describe('Conversations des plans', () => {
     };
   };
   const plan = (k: number) => cleConversation('plan', k);
+
+  it('gardent le message pas encore envoyé, qui suit aussi son plan', () => {
+    const s = stockage({});
+    garderSaisie(s, plan(1), 'sous la pluie');
+    expect(lireSaisie(s, plan(1))).toBe('sous la pluie');
+    rangerConversations(s, (r) => (r === 1 ? 0 : r));
+    expect(lireSaisie(s, plan(0))).toBe('sous la pluie');
+    garderSaisie(s, plan(0), '');
+    expect(s.garde.size).toBe(0);
+    const refuse = () => {
+      throw new Error('stockage indisponible');
+    };
+    expect(lireSaisie({ getItem: refuse }, plan(0))).toBe('');
+    expect(() => garderSaisie({ setItem: refuse, removeItem: refuse }, plan(0), 'x')).not.toThrow();
+  });
 
   it('suivent leur plan quand il change de rang ou disparaît', () => {
     const s = stockage({ [plan(0)]: 'un', [plan(1)]: 'deux', [plan(2)]: 'trois', autre: 'x' });

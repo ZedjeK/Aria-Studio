@@ -23,6 +23,8 @@
     conversationGardee,
     demandeRetrait,
     echanges,
+    garderSaisie,
+    lireSaisie,
     pourModifier,
     pourReessayer,
     reponse,
@@ -89,7 +91,9 @@
   const CLE = $derived(cleConversation(forme, sequence?.plan ?? null));
 
   let messages = $state<MessageConversation[]>([]);
-  let saisie = $state('');
+  // Le message pas encore envoyé survit au changement de page (sessionStorage : le temps de la fenêtre).
+  let saisie = $state(untrack(() => lireSaisie(sessionStorage, CLE)));
+  $effect(() => garderSaisie(sessionStorage, CLE, saisie));
 
   // Les réponses du guide arrivent dans le champ, sans doublon, prêtes à envoyer.
   $effect(() => {

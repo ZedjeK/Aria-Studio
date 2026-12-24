@@ -238,6 +238,7 @@
   function suivreConversations(renumeroter: (rang: number) => number | null) {
     try {
       rangerConversations(localStorage, renumeroter);
+      rangerConversations(sessionStorage, renumeroter);
     } catch {
       // stockage indisponible : aucune conversation n'est gardée
     }

@@ -126,3 +126,23 @@ export function rangerConversations(
     if (gardee !== null && rang !== null) stockage.setItem(cleConversation('plan', rang), gardee);
   });
 }
+
+/** Le message tapé et pas encore envoyé de la conversation `cle`. */
+export function lireSaisie(stockage: Pick<Storage, 'getItem'>, cle: string): string {
+  try {
+    return stockage.getItem(cle) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Garde ce message (vide : rien à garder). L'interface le range le temps de la fenêtre, sous la clé de sa conversation :
+ * `rangerConversations` le fait suivre son plan. */
+export function garderSaisie(stockage: Pick<Storage, 'setItem' | 'removeItem'>, cle: string, texte: string): void {
+  try {
+    if (texte === '') stockage.removeItem(cle);
+    else stockage.setItem(cle, texte);
+  } catch {
+    // stockage indisponible : le message vaut tant que la page reste ouverte
+  }
+}
