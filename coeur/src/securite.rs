@@ -26,6 +26,7 @@ use regex::Regex;
 use serde::Serialize;
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 use crate::{Dossier, reglages};
 
@@ -219,12 +220,48 @@ fn normaliser_large(texte: &str, souligne: Option<char>) -> String {
     sortie
 }
 
+/// Un caractère qui ne se voit pas, ou un accent resté seul après composition : il couperait un mot.
+fn invisible(c: char) -> bool {
+    is_combining_mark(c)
+        || matches!(
+            c,
+            '\u{00AD}'
+                | '\u{115F}'
+                | '\u{1160}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FEFF}'
+                | '\u{E0000}'..='\u{E007F}'
+        )
+}
+
+/// Les mots courants qui contiennent par hasard un terme d'une écriture non latine (jaune, clown, calorie, « de
+/// toute façon »). Ils ne valent que pour ce terme : les autres termes les lisent tels quels.
+const HOMONYMES: [(&str, &[&str]); 3] = [
+    ("エロ", &["イエロー", "ピエロ"]),
+    ("ロリ", &["カロリー"]),
+    ("正太", &["反正太"]),
+];
+
+/// `terme` est-il dans `texte`, hors des mots qui le contiennent par hasard ?
+fn contient(texte: &str, terme: &str) -> bool {
+    match HOMONYMES.iter().find(|(t, _)| *t == terme) {
+        Some((_, mots)) => mots
+            .iter()
+            .fold(texte.to_owned(), |reste, mot| reste.replace(mot, "\n"))
+            .contains(terme),
+        None => texte.contains(terme),
+    }
+}
+
 /// Un texte tel que les écritures non latines sont comparées : forme composée, minuscules, `ё` comme `е`, sans les
 /// caractères invisibles qui couperaient un mot.
 fn compacter(texte: &str) -> String {
     texte
         .nfkc()
-        .filter(|c| !matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}'))
+        .filter(|c| !invisible(*c))
         .flat_map(char::to_lowercase)
         .map(|c| if c == 'ё' { 'е' } else { c })
         .collect()
@@ -545,7 +582,7 @@ impl Filtre {
 
     /// Un terme d'une écriture non latine, cherché n'importe où dans le texte compacté.
     fn chercher_autre(&self, i: usize, texte: &str) -> Option<Terme> {
-        let terme = self.autres.get(i)?.iter().find(|t| texte.contains(t.as_str()))?;
+        let terme = self.autres.get(i)?.iter().find(|t| contient(texte, t))?;
         Some(Terme {
             liste: LISTES.get(i).map(|(l, _)| (*l).to_owned()).unwrap_or_default(),
             etage: "socle".to_owned(),
