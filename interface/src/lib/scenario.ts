@@ -213,3 +213,25 @@ export function questionPersonnage(action: 'enregistrer' | 'supprimer', nom: str
     bouton: 'Supprimer',
   };
 }
+
+/** La question avant « Tout réinitialiser » ; null : il n'y a rien à perdre. */
+export function questionReinitialiser(saisie: {
+  choix: ChoixListes;
+  age: number | null;
+  texte: string;
+  precisions: string;
+  finalRetouche: boolean;
+}): Question | null {
+  const complements =
+    Object.values(saisie.choix).some((bloc) => Object.keys(bloc).length > 0) ||
+    saisie.age !== null ||
+    saisie.texte.trim() !== '' ||
+    saisie.precisions.trim() !== '';
+  if (!complements && !saisie.finalRetouche) return null;
+  const prompt = saisie.finalRetouche ? " Ton prompt final, écrit ou retouché, est remplacé par l'assemblage." : '';
+  return {
+    titre: 'Tout réinitialiser',
+    texte: `Effacer les compléments de ce sujet : listes, âge précis, texte dans l'image et précisions ?${prompt}`,
+    bouton: 'Réinitialiser',
+  };
+}

@@ -81,6 +81,7 @@
     incompatible,
     poserChoix,
     questionPersonnage,
+    questionReinitialiser,
     sousListeVisible,
     valeursProposees,
     type Question,
@@ -1182,7 +1183,13 @@
       </div>
     {/if}
     <div class="actions">
-      <Bouton genre="discret" petit onclick={toutEffacer}>Tout réinitialiser</Bouton>
+      <Bouton
+        genre="discret"
+        petit
+        onclick={() => demander(questionReinitialiser({ choix, age, texte, precisions, finalRetouche }), toutEffacer)}
+      >
+        Tout réinitialiser
+      </Bouton>
     </div>
   </Panneau>
 {:else}

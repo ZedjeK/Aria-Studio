@@ -8,6 +8,7 @@ import {
   incompatible,
   poserChoix,
   questionPersonnage,
+  questionReinitialiser,
   sousListeVisible,
   valeursProposees,
 } from './scenario';
@@ -171,5 +172,25 @@ describe('Questions avant de perdre', () => {
     expect(questionPersonnage('enregistrer', ' Léa ', ['Léa'])?.bouton).toBe('Remplacer');
     expect(questionPersonnage('supprimer', 'Léa', ['Léa'])?.bouton).toBe('Supprimer');
     expect(questionPersonnage('supprimer', 'Maya', ['Léa'])).toBeNull();
+  });
+});
+
+describe('Tout réinitialiser', () => {
+  const rien = { choix: { personnage: {} }, age: null, texte: ' ', precisions: '', finalRetouche: false };
+
+  it('agit sans demander quand il n’y a rien à perdre', () => {
+    expect(questionReinitialiser(rien)).toBeNull();
+  });
+
+  it('demande dès qu’un complément ou un prompt écrit partirait', () => {
+    for (const saisie of [
+      { ...rien, choix: { personnage: { Genre: 'Femme' } } },
+      { ...rien, age: 30 },
+      { ...rien, texte: 'OPEN' },
+      { ...rien, precisions: 'sous la pluie' },
+    ]) {
+      expect(questionReinitialiser(saisie)?.bouton).toBe('Réinitialiser');
+    }
+    expect(questionReinitialiser({ ...rien, finalRetouche: true })?.texte).toContain('prompt final');
   });
 });
