@@ -59,6 +59,7 @@
     traductionValide,
     type EtatDecoupage,
   } from '../lib/decoupage';
+  import { rangerConversations } from '../lib/conversation';
   import { etatVide, versIdee } from '../lib/directions';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
@@ -203,6 +204,8 @@
   function changerNombre(n: number) {
     const remplis = remplisAuDela(e.plans, n);
     const appliquer = () => {
+      const gardes = Math.min(n, e.plans.length);
+      suivreConversations((r) => (r < gardes ? r : null));
       e.plans = redimensionner(e.plans, n, e.reference);
       e.alertes = alertesJusqua(e.alertes, n);
     };
@@ -231,13 +234,24 @@
     ouverts = o;
   }
 
+  /** Les conversations 💬 sont gardées par rang : elles suivent leur plan. */
+  function suivreConversations(renumeroter: (rang: number) => number | null) {
+    try {
+      rangerConversations(localStorage, renumeroter);
+    } catch {
+      // stockage indisponible : aucune conversation n'est gardée
+    }
+  }
+
   /** ↑ ↓ : le plan change de rang avec son voisin (ses alertes, sa conversation et son pli le suivent). */
   function deplacerPlan(k: number, delta: -1 | 1) {
     const vers = k + delta;
     if (vers < 0 || vers >= e.plans.length) return;
     e.plans = corrigerEnchainements(deplacer(e.plans, k, delta), e.reference);
     ouverts = deplacer(ouvertsAjustes(), k, delta);
-    e.alertes = alertesRenumerotees(e.alertes, (r) => (r === k ? vers : r === vers ? k : r));
+    const echanger = (r: number) => (r === k ? vers : r === vers ? k : r);
+    e.alertes = alertesRenumerotees(e.alertes, echanger);
+    suivreConversations(echanger);
     if (aide === k) aide = vers;
     else if (aide === vers) aide = k;
   }
@@ -249,7 +263,9 @@
     const appliquer = () => {
       e.plans = corrigerEnchainements(retirer(e.plans, k), e.reference);
       ouverts = retirer(ouvertsAjustes(), k);
-      e.alertes = alertesRenumerotees(e.alertes, (r) => (r === k ? null : r > k ? r - 1 : r));
+      const sansLui = (r: number) => (r === k ? null : r > k ? r - 1 : r);
+      e.alertes = alertesRenumerotees(e.alertes, sansLui);
+      suivreConversations(sansLui);
       if (aide === k) aide = null;
       else if (typeof aide === 'number' && aide > k) aide -= 1;
     };
@@ -268,6 +284,8 @@
   function ajouterPlan() {
     if (e.plans.length >= PLANS_MAX) return;
     ouverts = [...ouvertsAjustes(), true];
+    const gardes = e.plans.length;
+    suivreConversations((r) => (r < gardes ? r : null));
     e.plans = [...e.plans, nouveauPlan(e.plans.length, e.reference)];
   }
 
@@ -376,7 +394,15 @@
       const remplis = e.plans.some((p) => p.note.trim() || p.prompt.trim());
       const charger = () => {
         llmDecoupage.oublier();
+        const avant = e.plans;
         e = depuisSequence(s, e);
+        // Seule la conversation d'un plan qui revient du Montage reste, à son rang d'aujourd'hui.
+        suivreConversations((r) => {
+          const id = avant[r]?.idMontage;
+          const rang = id ? e.plans.findIndex((p) => p.idMontage === id) : -1;
+          return rang < 0 ? null : rang;
+        });
+        aide = null;
         signaler(`« ${s.titre} » est revenue au Scénario : le prochain envoi la met à jour.`);
       };
       if (remplis && e.sequenceId !== s.id) {

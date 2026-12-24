@@ -1,6 +1,7 @@
 // « 💬 M'aider à préciser » : la conversation gardée par l'interface, et ce qui en repart vers le LLM.
 
 import type { EchangeConversation, FormeConversation, TourConversation } from './api';
+import { PLANS_MAX } from './decoupage';
 
 /** Le message qui demande d'écrire le prompt (comme le cœur). */
 export const ECRIRE = 'ÉCRIS LE PROMPT';
@@ -110,4 +111,18 @@ export function cleConversation(forme: FormeConversation, plan: number | null = 
   if (forme === 'image') return 'aria-scenario-conversation';
   if (forme === 'plan') return `aria-scenario-conversation-plan-${plan ?? 0}`;
   return `aria-scenario-conversation-${forme}`;
+}
+
+/** Les conversations des plans suivent leur plan : `renumeroter` rend le nouveau rang (0 = le premier) de celui qui
+ * était au rang donné, ou null s'il disparaît (sa conversation aussi). */
+export function rangerConversations(
+  stockage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  renumeroter: (rang: number) => number | null,
+): void {
+  const avant = Array.from({ length: PLANS_MAX }, (_, k) => stockage.getItem(cleConversation('plan', k)));
+  avant.forEach((_, k) => stockage.removeItem(cleConversation('plan', k)));
+  avant.forEach((gardee, k) => {
+    const rang = gardee === null ? null : renumeroter(k);
+    if (gardee !== null && rang !== null) stockage.setItem(cleConversation('plan', rang), gardee);
+  });
 }
