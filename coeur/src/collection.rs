@@ -671,9 +671,6 @@ pub fn mettre_a_la_corbeille(
         if let Some(parent) = cible.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        fs::rename(&fichier, &cible).map_err(|e| {
-            format!("{nom} n'a pas pu aller à la corbeille ({e}) : il est peut-être ouvert par ComfyUI. Arrête-le, puis réessaie")
-        })?;
         let mut garde = match fiche {
             Some(Value::Object(f)) => f,
             _ => Map::new(),
@@ -686,8 +683,18 @@ pub fn mettre_a_la_corbeille(
         if a_la_main {
             garde.insert("depose_a_la_main".to_owned(), json!(true));
         }
+        // L'entrée d'abord : un fichier déplacé sans elle ne se restaurerait plus.
         corbeille.insert(cle.to_owned(), Value::Object(garde));
-        ecrire_json(&fichier_corbeille(data), &Value::Object(corbeille), 2)?;
+        ecrire_json(&fichier_corbeille(data), &Value::Object(corbeille.clone()), 2)?;
+        if let Err(e) = fs::rename(&fichier, &cible) {
+            corbeille.remove(cle);
+            // Si ce retrait ne s'écrit pas, la corbeille montre une entrée sans fichier : la vider l'efface.
+            let _ = ecrire_json(&fichier_corbeille(data), &Value::Object(corbeille), 2);
+            return Err(format!(
+                "{nom} n'a pas pu aller à la corbeille ({e}) : il est peut-être ouvert par ComfyUI. Arrête-le, puis \
+                 réessaie"
+            ));
+        }
     }
     if !a_la_main {
         // Sans fichier (déjà effacé à la main), seule sa fiche s'en va.
@@ -1017,6 +1024,34 @@ mod tests {
         assert!(restaurer(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
         assert!(vider_corbeille(&b.dossier, &b.data, &b.modeles).is_err());
         assert_eq!(fs::read_to_string(&chemin).unwrap(), "{ abime");
+    }
+
+    #[test]
+    fn une_corbeille_qui_ne_s_ecrit_pas_laisse_le_modele_en_place() {
+        let b = banc();
+        poser(&b, "llm/mistral.gguf", b"poids", true);
+        // Un dossier à la place du fichier provisoire : l'entrée de corbeille ne peut pas s'écrire.
+        fs::create_dir_all(b.data.join("corbeille_modeles.json.tmp")).unwrap();
+        assert!(mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
+        assert!(b.modeles.join("llm/mistral.gguf").is_file());
+        assert!(registre(&b.data).contains_key("llm/mistral.gguf"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn un_modele_ouvert_ailleurs_ne_laisse_pas_d_entree_de_corbeille() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let b = banc();
+        poser(&b, "llm/mistral.gguf", b"poids", true);
+        // Ouvert sans partage, comme par un moteur : Windows refuse le déplacement.
+        let _ouvert = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(b.modeles.join("llm/mistral.gguf"))
+            .unwrap();
+        assert!(mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
+        assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
     }
 
     #[test]
