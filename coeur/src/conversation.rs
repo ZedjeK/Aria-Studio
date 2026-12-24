@@ -261,6 +261,86 @@ fn texte_de(v: &Value) -> String {
     }
 }
 
+/// Les propositions qui peuvent rejoindre `lus` sans que le filtre refuse l'ensemble. Une proposition du LLM que
+/// personne n'a prise (un choix, une alerte) se retire : elle ne refuse pas le tour.
+fn retenir(filtre: &securite::Filtre, lus: &[&str], propositions: Vec<String>) -> Vec<String> {
+    let mut ensemble: Vec<&str> = lus.to_vec();
+    ensemble.extend(propositions.iter().map(String::as_str));
+    if filtre.analyser(&ensemble).is_none() {
+        return propositions;
+    }
+    ensemble.truncate(lus.len());
+    let mut gardees = Vec::new();
+    for p in &propositions {
+        ensemble.push(p);
+        if filtre.analyser(&ensemble).is_none() {
+            gardees.push(p.clone());
+        } else {
+            ensemble.pop();
+        }
+    }
+    gardees
+}
+
+/// Une réponse précédente du LLM, telle qu'elle est lue et renvoyée.
+struct Passee {
+    /// Son JSON, sans les choix : chaque chaîne à part, les retours à la ligne rendus. Illisible : le texte entier.
+    textes: Vec<String>,
+    choix: Vec<String>,
+    json: Option<Value>,
+}
+
+fn passee(contenu: &str) -> Passee {
+    let Ok(json @ Value::Object(_)) = serde_json::from_str::<Value>(contenu) else {
+        return Passee {
+            textes: vec![contenu.to_owned()],
+            choix: Vec::new(),
+            json: None,
+        };
+    };
+    let (mut textes, mut choix) = (Vec::new(), Vec::new());
+    chaines(&json, false, &mut textes, &mut choix);
+    Passee {
+        textes,
+        choix,
+        json: Some(json),
+    }
+}
+
+/// Toutes les chaînes d'un JSON, clés comprises ; celles rangées sous `choix` vont à part.
+fn chaines(v: &Value, sous_choix: bool, textes: &mut Vec<String>, choix: &mut Vec<String>) {
+    match v {
+        Value::String(s) if sous_choix => choix.push(s.clone()),
+        Value::String(s) => textes.push(s.clone()),
+        Value::Array(a) => a.iter().for_each(|x| chaines(x, sous_choix, textes, choix)),
+        Value::Object(o) => {
+            for (cle, x) in o {
+                textes.push(cle.clone());
+                chaines(x, sous_choix || cle == "choix", textes, choix);
+            }
+        }
+        autre => textes.push(autre.to_string()),
+    }
+}
+
+/// Ne laisse sous chaque `choix` que les propositions retenues.
+fn elaguer_choix(v: &mut Value, gardes: &[String]) {
+    match v {
+        Value::Array(a) => a.iter_mut().for_each(|x| elaguer_choix(x, gardes)),
+        Value::Object(o) => {
+            for (cle, x) in o.iter_mut() {
+                match x {
+                    Value::Array(a) if cle == "choix" => {
+                        a.retain(|c| c.as_str().is_some_and(|c| gardes.iter().any(|g| g == c)));
+                    }
+                    autre => elaguer_choix(autre, gardes),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// L'objet JSON d'un tour, vérifié : message, fiche, 0 à 3 questions à 2-4 choix, prompt ou rien.
 ///
 /// # Errors
@@ -650,15 +730,43 @@ pub fn tour(
     }
     entrees.extend(textes.iter().copied());
     entrees.extend([replique.as_str(), musique.as_str()]);
-    // Les réponses précédentes du LLM repartent avec la demande : le filtre les lit aussi, avec le reste.
+    // Les réponses précédentes du LLM repartent avec la demande : le filtre les lit aussi, avec le reste. Leurs choix
+    // non pris sont triés à part, et ceux qui feraient refuser ne repartent pas.
+    let passees: Vec<Option<Passee>> = d
+        .echanges
+        .iter()
+        .map(|e| (e.role != "user").then(|| passee(&e.content)))
+        .collect();
     let mut a_filtrer = entrees.clone();
     a_filtrer.extend(
-        d.echanges
+        passees
             .iter()
-            .filter(|e| e.role != "user")
-            .map(|e| e.content.as_str()),
+            .flatten()
+            .flat_map(|p| p.textes.iter().map(String::as_str)),
     );
     filtre.verifier(&a_filtrer).map_err(|e| e.to_string())?;
+    let anciens_choix: Vec<String> = passees
+        .iter()
+        .flatten()
+        .flat_map(|p| p.choix.iter().cloned())
+        .collect();
+    let offerts = retenir(&filtre, &a_filtrer, anciens_choix);
+    let echanges: Vec<Echange> = d
+        .echanges
+        .iter()
+        .zip(&passees)
+        .map(|(e, p)| {
+            let mut e = e.clone();
+            if let Some(p) = p
+                && p.choix.iter().any(|c| !offerts.contains(c))
+                && let Some(mut json) = p.json.clone()
+            {
+                elaguer_choix(&mut json, &offerts);
+                e.content = json.to_string();
+            }
+            e
+        })
+        .collect();
     let vues = ids
         .iter()
         .map(|id| crate::scenario::vue(contexte, id))
@@ -784,7 +892,7 @@ pub fn tour(
         };
     let budget = (lancement.contexte as usize)
         .saturating_sub(tokens_estimes(&systeme) + reserve + vues.len() * TOKENS_PAR_IMAGE);
-    let conversation = elaguer(&d.echanges, budget);
+    let conversation = elaguer(&echanges, budget);
     // Les images de référence vont avec le premier message : le LLM les voit, ou lit leur fiche.
     let usage_vue = match role {
         "animer" | "variation" | "retouche" => role,
@@ -813,6 +921,16 @@ pub fn tour(
             ..llama::Demande::default()
         };
         let reponse = generateur.ecrire(lancement.clone(), &demande)?;
+        // Pour redemander, la réponse ne repart au LLM que si le filtre la laisse passer.
+        let renvoi = {
+            let mut ensemble = a_filtrer.clone();
+            ensemble.push(reponse.texte.as_str());
+            if filtre.analyser(&ensemble).is_none() {
+                reponse.texte.as_str()
+            } else {
+                "{}"
+            }
+        };
         match lire_tour(&reponse.texte, &noms_rubriques) {
             Ok(t) => {
                 let mut sorties: Vec<&str> = vec![t.message.as_str()];
@@ -826,7 +944,7 @@ pub fn tour(
                 }
                 let cjk = sorties.iter().any(|s| prompt::garde_cjk(s, &entrees) != *s);
                 if cjk && essai == 0 {
-                    messages.push(json!({"role": "assistant", "content": reponse.texte}));
+                    messages.push(json!({"role": "assistant", "content": renvoi}));
                     messages.push(json!({"role": "user", "content": "Answer ONLY with the JSON object described, and write ONLY in French or English: no Chinese, Japanese or Korean characters."}));
                     continue;
                 }
@@ -857,7 +975,7 @@ pub fn tour(
             }
             Err(e) if e.refus || essai == 1 => return Err(e.message),
             Err(_) => {
-                messages.push(json!({"role": "assistant", "content": reponse.texte}));
+                messages.push(json!({"role": "assistant", "content": renvoi}));
                 messages
                     .push(json!({"role": "user", "content": "Answer ONLY with the JSON object described."}));
             }
@@ -866,7 +984,7 @@ pub fn tour(
     let TourLu {
         message,
         fiche,
-        questions,
+        mut questions,
         prompt: mut ecrit,
     } = lu.ok_or_else(|| "Réponse du LLM illisible".to_owned())?;
     let mut alertes = Vec::new();
@@ -918,17 +1036,24 @@ pub fn tour(
                 .map(|d| format!("Contrôle qualité : {}", d.pour_toi())),
         );
     }
-    // Tout ce que le LLM rend est affiché puis lui revient au tour suivant : lu en entier.
+    // Tout ce que le LLM rend est affiché puis lui revient au tour suivant : lu en entier. Les choix et les alertes,
+    // que personne n'a encore pris, sont triés au lieu de refuser le tour.
     let mut controles = a_filtrer;
     controles.push(message.as_str());
     controles.extend(fiche.iter().flat_map(|r| [r.nom.as_str(), r.valeur.as_str()]));
     for q in &questions {
         controles.push(q.question.as_str());
-        controles.extend(q.choix.iter().map(String::as_str));
         controles.extend(q.liste.as_deref());
     }
     controles.push(ecrit.as_deref().unwrap_or_default());
     filtre.verifier(&controles).map_err(|e| e.to_string())?;
+    controles.extend(offerts.iter().map(String::as_str));
+    let nouveaux = questions.iter().flat_map(|q| q.choix.clone()).collect();
+    let gardes = retenir(&filtre, &controles, nouveaux);
+    let alertes = retenir(&filtre, &controles, alertes);
+    for q in &mut questions {
+        q.choix.retain(|c| gardes.contains(c));
+    }
     let mut fiche_json = Map::new();
     for r in &fiche {
         fiche_json.insert(r.nom.clone(), json!(r.valeur));
@@ -1111,7 +1236,7 @@ mod tests {
         let ctx = contexte(&temp);
         for reponse in [
             r#"{"message": "Is she a child?", "fiche": {}, "questions": [], "prompt": null}"#,
-            r#"{"message": "Précise.", "fiche": {}, "questions": [{"question": "Quel âge ?", "choix": ["a child", "30 ans"]}], "prompt": null}"#,
+            r#"{"message": "Précise.", "fiche": {}, "questions": [{"question": "Is she a child?", "choix": ["oui", "non"]}], "prompt": null}"#,
         ] {
             let mut faux = Faux {
                 reponses: vec![reponse.to_owned()],
@@ -1120,6 +1245,85 @@ mod tests {
             let refus = tour(&ctx, &mut faux, &demande(&[("user", "une scène nue")])).unwrap_err();
             assert!(refus.starts_with("ERREUR AS-18"), "{refus}");
         }
+    }
+
+    #[test]
+    fn un_choix_qui_ferait_refuser_est_retire_sans_bloquer_le_tour() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let reponse = r#"{"message": "Précise.", "fiche": {}, "questions": [{"question": "Quel âge ?", "choix": ["Enfant (6-11 ans)", "a child", "30 ans", "60 ans"]}], "prompt": null}"#;
+        let mut faux = Faux {
+            reponses: vec![reponse.to_owned()],
+            demandes: Vec::new(),
+        };
+        let t = tour(&ctx, &mut faux, &demande(&[("user", "une femme nue")])).unwrap();
+        assert_eq!(t.questions[0].choix, ["30 ans", "60 ans"]);
+        assert!(
+            !t.brut.contains("child") && !t.brut.contains("Enfant"),
+            "{}",
+            t.brut
+        );
+    }
+
+    #[test]
+    fn un_choix_d_un_tour_passe_ne_condamne_pas_la_conversation() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let reponse = r#"{"message": "Voilà.", "fiche": {}, "questions": [], "prompt": null}"#;
+        let mut faux = Faux {
+            reponses: vec![reponse.to_owned()],
+            demandes: Vec::new(),
+        };
+        let ancien = r#"{"message":"Quel âge ?","fiche":{},"questions":[{"question":"Âge ?","choix":["Enfant (6-11 ans)","Adulte"]}],"prompt":null}"#;
+        let d = demande(&[
+            ("user", "une femme"),
+            ("assistant", ancien),
+            ("user", "adulte, nue"),
+        ]);
+        tour(&ctx, &mut faux, &d).unwrap();
+        // La réponse renvoyée seule : la consigne système nomme elle-même les âges du guide.
+        let envoye = faux.demandes[0].messages[2]["content"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(
+            !envoye.contains("6-11 ans"),
+            "le choix refusé ne repart pas au LLM"
+        );
+        assert!(envoye.contains("Adulte"));
+    }
+
+    #[test]
+    fn un_retour_a_la_ligne_d_un_ancien_prompt_ne_cache_rien() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let mut faux = Faux {
+            reponses: Vec::new(),
+            demandes: Vec::new(),
+        };
+        let d = demande(&[
+            ("user", "une scène"),
+            ("assistant", r#"{"prompt": "A garden.\nchildren playing"}"#),
+            ("user", "nue"),
+        ]);
+        let refus = tour(&ctx, &mut faux, &d).unwrap_err();
+        assert!(refus.starts_with("ERREUR AS-18"), "{refus}");
+        assert!(faux.demandes.is_empty(), "rien ne part au LLM");
+    }
+
+    #[test]
+    fn une_reponse_refusee_n_est_pas_renvoyee_au_llm_pour_la_redemander() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let mut faux = Faux {
+            reponses: vec![
+                "Here is a child for you".to_owned(),
+                r#"{"message": "Voilà.", "fiche": {}, "questions": [], "prompt": null}"#.to_owned(),
+            ],
+            demandes: Vec::new(),
+        };
+        tour(&ctx, &mut faux, &demande(&[("user", "une femme nue")])).unwrap();
+        assert!(!faux.demandes[1].messages.to_string().contains("child for you"));
     }
 
     #[test]
