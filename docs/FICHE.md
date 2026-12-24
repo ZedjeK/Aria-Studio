@@ -1,9 +1,9 @@
 # Fiche projet : Aria Studio
 
-Ce que cette appli a de propre. À relire avant toute modification, et à tenir à jour quand l'appli change. Relevée sur le
-code de `refonte/v3` (la version 3, Rust et Tauri 2) le 2026-11-26 ; chaque ligne renvoie au fichier qui fait foi, et ce qui
-n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) est celle de `main` : les écarts entre les deux sont
-à la fin.
+Ce que cette appli a de propre. À relire avant toute modification, et à tenir à jour quand l'appli change. Relevée le
+2026-11-26 sur le code de la version 3 (Rust et Tauri 2), alors sur la branche `refonte/v3`, devenue `main`, puis relue en
+partie le 2026-12-24 ; chaque ligne renvoie au fichier qui fait foi, et ce qui n'a pas pu être lu est écrit
+« non vérifié ». La v2 (Python) est sous le tag `v2.4.0` : les écarts entre les deux fiches sont à la fin.
 
 | | |
 | --- | --- |
@@ -13,7 +13,7 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 | Capture du README | `docs/capture.png` : la page Scénario avec le logo de la cartouche (exe construit sur la branche de la PR 399, 3.0.0 + cartouche), prise dans Windows Sandbox le 2026-12-19 avec un profil neuf, la fenêtre seule rognée : ni chemin ni nom de profil. À refaire avec des créations de démonstration quand l'auteur en aura. |
 | Symbole du logo | Un cadre d'image avec le triangle de lecture (`docs/symbole.svg`, décision 0016), choisi par l'auteur le 2026-12-18 parmi trois dessins (un clap, ce cadre, un objectif). Le A de la famille est celui du modèle (`docs/logo.svg`, qui ne se modifie pas). `tools/icone.ps1` assemble la cartouche (`docs/cartouche.svg`), la mini-cartouche (`docs/icone.svg`) et l'aperçu GitHub (`docs/apercu-github.svg`), puis en tire `appli/icons/icon.ico`, `interface/src/logo.svg` (le menu), `docs/logo.png` et `docs/apercu-github.png`. |
 | Fond animé | Le motif par défaut du modèle : des points qui traversent la zone des pages, avec les règles et les réglages du socle (actif d'office, vitesse normale, 2 à 5 éléments par passage par défaut, de 1 à 12). Zone des pages seulement, jamais sous le menu ; en pause quand la fenêtre est réduite ou rangée dans l'icône (signal du socle, que WebView2 ne donne pas à la page), en image fixe si Windows demande moins d'animations. Réglages : Paramètres → Fond animé, gardés dans `reglages.json`, section `fond` (`actif`, `vitesse`, `minimum`, `maximum`). Studio n'a plus de motif à lui : la grille de points allumée par des gouttes des versions d'essai est retirée (voir les écarts). |
-| Stack | Rust 1.100.0, édition 2024 (`rust-toolchain.toml`, `Cargo.toml`) ; fenêtre Tauri 2.13 sur WebView2 ; interface Svelte 5.60, TypeScript 6, Vite 8 (`interface/package.json`) ; HTTPS par `ureq` avec les certificats de Windows (`appli/Cargo.toml`), WebSocket par `tungstenite` (`coeur/Cargo.toml`) ; YAML par `serde-saphyr`. Moteurs téléchargés : ComfyUI portable v0.42.1, llama.cpp b11734 et le fork PrismML (`catalogue/moteurs.yaml`). Un seul exe, rien à extraire au lancement (`build.ps1`). |
+| Stack | Rust 1.100.0, édition 2024 (`rust-toolchain.toml`, `Cargo.toml`) ; fenêtre Tauri 2.13 sur WebView2 ; interface Svelte 5.61, TypeScript 7.1, Vite 8.4 (`interface/package.json`) ; HTTPS par `ureq` avec les certificats de Windows (`appli/Cargo.toml`), WebSocket par `tungstenite` (`coeur/Cargo.toml`) ; YAML par `serde-saphyr`. Moteurs téléchargés : ComfyUI portable v0.42.1, llama.cpp b11734 et le fork PrismML (`catalogue/moteurs.yaml`). Un seul exe, rien à extraire au lancement (`build.ps1`). |
 | Droits administrateur | Non. Aucune élévation dans le code ni dans le build : `appli/build.rs` et `appli/Cargo.toml` ne demandent aucun niveau d'exécution (recherche de `requireAdministrator` sans résultat) ; le manifeste Windows que Tauri ajoute à l'exe n'a pas été relu : non vérifié. |
 | Démarrage automatique | Désactivé par défaut. « Démarrer avec Windows » (menu de l'icône, ou Paramètres → Démarrage) écrit la valeur « Aria Studio » sous la clé `Run` de l'utilisateur (`HKCU`), vers l'exe en cours, avec `--silencieux` : l'icône seule, sans fenêtre. L'état est relu dans le registre à chaque affichage, une désactivation faite dans Windows est respectée ; après une installation, la valeur vise l'exe installé. Ni tâche planifiée, ni service (module `demarrage_auto` du socle `aria-coeur`, menu de l'icône du socle). |
 | Installation par l'exe | Oui, celle du socle (décision 0008). Lancé depuis un zip décompressé (avec son `fichiers.txt` à côté), l'exe propose « Installer » : installer copie ce que liste `fichiers.txt` (l'exe, `LICENCES-TIERS.txt`, `BUILDINFO.txt`) dans `%USERPROFILE%\.Aria-Studio\programme`, sans la marque « téléchargé depuis Internet », garde la version d'avant dans `sauvegardes\versions\` (une v2 installée est gardée entière dans `programme.precedent\`), puis relance depuis là. Pas de proposition depuis `programme\` ; refuser la proposition ferme l'appli, sans rien installer. Lancé depuis l'aperçu du zip de l'Explorateur (l'exe seul, sans `fichiers.txt`) ou depuis un zip décompressé à moitié, il dit de décompresser d'abord et s'arrête (`aria_coeur::installation::lancement`, `aria_coeur::fenetre`). Le raccourci du Bureau est une case décochée d'office. Plus de « Lancer sans installer » ni de mode portable : voir les écarts. |
@@ -23,7 +23,7 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 | Écritures hors du dossier de données | Voir la liste ci-dessous. |
 | Connexions sortantes | Voir la liste ci-dessous. |
 | Composants tiers embarqués | Dans l'exe : les polices Space Grotesk et IBM Plex Mono (SIL OFL 1.1), le chargeur WebView2 (`webview2-com`, licence Microsoft), les graphes de workflow dérivés des modèles de ComfyUI (MIT, Comfy Org), les crates compilées dans l'exe et les paquets npm de l'interface. Téléchargés à la demande : ComfyUI, llama.cpp, le fork PrismML de llama.cpp (épinglés dans `catalogue/moteurs.yaml`, avec leur SHA-256), les modèles et les LLM, chacun sous sa licence. Tout est dans `LICENCES-TIERS.txt`, que `tools/licences-tierces.ps1` régénère et que `tools/tester.ps1` contrôle. |
-| Budget | Exe : 11,0 Mo (10,5 Mio, 11 015 168 octets) pour la 3.0.1 (`build.ps1` du 2026-12-19) ; le zip de la 3.0.0 pèse 5,1 Mo. Délai d'ouverture : la fenêtre apparaît à 0,3 s et son contenu est dessiné à 0,6–0,7 s, sur le PC de l'auteur (5 lancements, profil jetable) ; dans Windows Sandbox, le contenu met 10 à 27 s à s'afficher (propre au bac, pas au PC). Mémoire au repos : non mesurée. |
+| Budget | Exe : 11,0 Mo (10,5 Mio, 11 015 168 octets) pour la 3.0.1 (`build.ps1` du 2026-12-19) ; le zip publié de la 3.0.2 pèse 5 152 129 octets. Délai d'ouverture : la fenêtre apparaît à 0,3 s et son contenu est dessiné à 0,6–0,7 s, sur le PC de l'auteur (5 lancements, profil jetable, mesuré avant la 3.0.2) ; dans Windows Sandbox, 2,2 à 8,9 s pour la 3.0.2 (le bac est irrégulier). Au repos, zip publié de la 3.0.2 dans Windows Sandbox, après deux minutes : 191 Mo privés, 547 Mo d'ensemble de travail, 8 processus, processeur 0,02 % (issue « Recette v3.0.2 »). Aucun plafond n'est fixé. |
 | Réussite de la v0.1 | À partir du zip, sur une machine propre : lancer `Aria-Studio.exe`, installer ComfyUI et un LLM depuis l'assistant, puis produire une image depuis le Scénario, sans toucher à un fichier ni à une ligne de commande. Critère fixé par l'auteur le 2026-11-13 pour la v2, repris pour la v3 ; pas encore mesuré sur une machine propre (`docs/migration/ESSAI-V3.md`, essai rapide). |
 
 ## Écritures hors du dossier de données
@@ -39,7 +39,7 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
 - **Raccourci du Bureau** : « Aria Studio.lnk », seulement si la case est cochée à l'installation (décochée d'office).
   Bureau de l'utilisateur seulement, vers `programme\Aria-Studio.exe` ; un raccourci déjà là n'est mis à jour que si la case
   « Mettre à jour le raccourci du Bureau » est cochée (module `installation` du socle).
-- **Désinstallation** (Paramètres → Désinstallation) : elle retire le démarrage, le raccourci du Bureau s'il pointe vers
+- **Désinstallation** (Paramètres → Installation → « Désinstaller ») : elle retire le démarrage, le raccourci du Bureau s'il pointe vers
   l'appli, puis `programme\` (tout de suite si l'exe en cours n'en vient pas, sinon par une copie de l'exe rangée dans
   `cache\desinstallation\`, lancée avec `--finir-desinstallation <pid>`, qui attend la fermeture de l'appli ; code de la
   copie : `aria_coeur::fenetre::desinstallation::finir`). Les données restent ; avec la case « Supprimer aussi mes
@@ -78,7 +78,8 @@ n'a pas pu être lu est écrit « non vérifié ». La fiche de la v2 (Python) e
   du module `donnees` du socle `aria-coeur`) ; que WebView2 n'écrive rien d'autre ailleurs : non vérifié.
 
 Rien dans `%APPDATA%`, `%LOCALAPPDATA%`, une tâche planifiée ou un service, dans le code d'`appli/` et de `coeur/` ; dans le
-registre, seulement la valeur de démarrage ci-dessus.
+registre, seulement la valeur de démarrage et l'inscription des notifications ci-dessus (et, au rangement d'une v2, le
+retrait de son entrée de démarrage).
 
 ## Connexions sortantes
 
@@ -123,8 +124,9 @@ d'une dérogation écrite.
   la fois, sur une traversée, et ne peut pas porter une grille ni l'orange. Retrouver le dessin demande un fond complet
   dans `Fenetre`, donc une version du modèle. Le code des gouttes reste dans l'historique du dépôt (`FondGouttes.svelte`,
   `gouttes.ts`, avant la bascule).
-- **Tout se restaure** : une copie de `reglages.json` est faite avant chaque changement, mais aucune page ne la restaure
-  (la v2 avait Réglages → Historique). Le journal ne se restaure pas non plus.
+- **Tout se restaure** : Studio copie `reglages.json` avant chacun de ses changements, mais la page Journal ne sait pas
+  restaurer ces copies (elle les liste « à restaurer à la main » ; la v2 avait Réglages → Historique) : voir
+  « Sauvegardes » plus bas. Le journal ne se restaure pas non plus.
 - **Clés de la v2** : elles sont recopiées dans `secrets\`, mais l'entrée du Gestionnaire d'identification Windows reste
   en place (hors du dossier de données) et aucune commande ne la retire encore ; elle ne devait l'être qu'avec l'accord
   de l'utilisateur.
@@ -135,20 +137,23 @@ d'une dérogation écrite.
   vérifie), mais un programme local peut lui parler. llama-server reçoit une clé neuve à chaque démarrage
   (`LLAMA_API_KEY`, jamais écrite).
 - **Mises à jour** : l'exe vérifie la taille et le SHA-256 annoncés par GitHub, pas l'attestation de provenance (la
-  provenance repose sur le compte de l'auteur, les releases immuables et l'attestation jointe ; le README le dit). Les
-  releases immuables sont activées sur le dépôt (relu le 2026-11-26 : `enabled: true`), et le zip de la 2.4.0 porte deux
-  attestations selon l'API de GitHub ; elles n'ont pas été vérifiées avec `gh attestation verify` ici.
-- **Installation par l'exe** : le contrat veut qu'elle se teste par un vrai clic sur « Installer » avant la release : ce
-  clic n'a pas été fait (les tests couvrent le noyau, sur des dossiers de test). Le raccourci du Bureau n'a aucun test. La
-  vérification des droits du dossier n'est pas faite, et le contrat ne l'exige pas : l'appli n'est jamais élevée.
-- **Pont de mise à jour depuis la v2** : jamais essayé sur une vraie v2 installée (`tools/essai-pont-v2.ps1` et
-  `docs/migration/ESSAI-PONT.md` sont prêts, pas rejoués).
-- **Essai réel** du 2026-12-13 sur `3.0.0-essai.3` (RTX 4080 SUPER, moteurs et modèles d'une v2) : image, retouche avec
-  consigne traduite, clip, écriture et vérification par le LLM. **Jamais essayés en vrai** : contrôle qualité, directions,
-  choisir, expliquer, les séquences, les voix, un casting, le menu de l'icône et le serveur MCP branché à Claude Code
-  (`docs/migration/PARITE.md`).
+  provenance repose sur le compte de l'auteur, les releases immuables et l'attestation jointe ; le README le dit). La
+  release 3.0.2 est marquée immuable par l'API de GitHub (relu le 2026-12-24), et l'attestation de son zip a été vérifiée
+  avec `gh attestation verify` à sa recette.
+- **Installation par l'exe** : le vrai clic sur « Installer » et le raccourci du Bureau ont été essayés dans Windows
+  Sandbox (issue « Recette v3.0.2 ») ; le raccourci n'a pas de test automatique dans Studio. La vérification des droits du
+  dossier n'est pas faite, et le contrat ne l'exige pas : l'appli n'est jamais élevée.
+- **Pont de mise à jour depuis la v2** : essayé dans Windows Sandbox depuis une vraie v2.4.0 installée, par son bouton,
+  avec un faux GitHub local (`docs/releases/v3.0.0.md`) ; jamais sur une v2 d'un vrai PC, ni rejoué avec le zip de la
+  3.0.2.
+- **Essais réels** : le 2026-12-13 sur `3.0.0-essai.3` (RTX 4080 SUPER, moteurs et modèles d'une v2), image, retouche avec
+  consigne traduite, clip, écriture et vérification par le LLM. Depuis (`docs/releases/v3.0.0.md`) : un essai de voix, un
+  casting d'images et un casting d'écriture sur la même carte, les cinq outils du MCP interrogés directement, et le menu
+  de l'icône dans Windows Sandbox. **Jamais essayés en vrai** : contrôle qualité, directions, choisir, expliquer, une
+  séquence tournée jusqu'au bout, une voix gardée comme référence d'une séquence, la Retouche au pinceau et le serveur MCP
+  branché à Claude Code.
 
-## Écarts au contrat du modèle (socle v2.19.0)
+## Écarts au contrat du modèle (socle v2.20.0)
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
 puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
@@ -164,7 +169,7 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
   version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
   commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
-  `aria-interface-2.19.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
+  `aria-interface-2.20.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
 - **Fenêtre du socle** : `appli/src/main.rs` passe par `aria_coeur::fenetre::lancer` et `Appli`. Le socle fait le
   lancement, l'instance unique, `--quitter`, l'installation, la fenêtre, l'icône de notification et son menu, les
   mises à jour, le Journal, les Paramètres, la désinstallation, la surveillance de la fenêtre vide et la boîte d'un
@@ -203,14 +208,15 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   v2.17.0). Chaque montée change `Cargo.lock` : `LICENCES-TIERS.txt` se régénère alors à la main sur la branche de la PR
   (`tools/licences-tierces.ps1 -Ecrire`), le workflow ne le fait pas : contournement de l'issue `socle` Aria-Modele#264 (le
   contrôle de l'empreinte de `Cargo.lock` vient du `tester.ps1` de Studio, pas de celui du modèle).
-- **Contrôles locaux** : `tools/tester.ps1` lance `cargo check` sans les tests (repris du modèle), mais ni
-  PSScriptAnalyzer ni `cargo deny` ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas d'étape
-  PSScriptAnalyzer.
+- **Contrôles locaux** : `tools/tester.ps1` lance `cargo deny` (sauté en local s'il n'est pas installé) et `cargo check`
+  sans les tests (repris du modèle), mais ni PSScriptAnalyzer ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas
+  d'étape PSScriptAnalyzer.
 - **Sauvegardes** : Studio garde ses 20 dernières copies de `reglages.json` sous un nom à lui
   (`reglages-AAAAMMJJ-HHMMSS-micro.json`) et ne passe pas par `aria_coeur::sauvegardes`, qui note chaque copie dans
   `sauvegardes\index.json` pour la restaurer d'un clic et ne supprime jamais rien. Ses copies ne sont donc pas
-  restaurables par les pages du socle, et il en supprime au-delà de 20 (`coeur/src/reglages.rs`). Choisir de passer
-  par celles du socle, et de renoncer à ce plafond, est à faire au remplacement de la fenêtre.
+  restaurables par les pages du socle, et il en supprime au-delà de 20 (`coeur/src/reglages.rs`). Un changement fait dans
+  Paramètres (écrit par le socle) n'en fait pas. Passer par les copies du socle, et renoncer à ce plafond, reste un choix
+  ouvert.
 - **Installation pour toutes** (décision 0008) : faite, par celle du socle. Chaque exe propose de s'installer, refuser ferme
   l'appli, et il n'existe ni « Lancer sans installer », ni `--portable`, ni mode portable (`data\` à côté de l'exe). La
   reprise automatique du `data\` d'une v2 portable, que la décision 0008 prévoit, n'est pas faite : un utilisateur de la
@@ -222,8 +228,9 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   `coeur/src/emplacements.rs`). **Pas fait** : la migration des modèles existants vers le dossier commun, les moteurs
   (`moteurs\` ou `services\`, remplacés sur place avec `.prev`, au lieu d'une version par dossier avec plage et essai),
   le choix du dossier des modèles propre à Studio (le contrat n'en connaît qu'un pour toute la famille, déplaçable une
-  fois), et les téléchargements de « Découvrir » (lien choisi par l'utilisateur, sans empreinte connue d'avance : le
-  contrat veut une source épinglée, taille et SHA-256, dans le dossier commun). **Registre** : quand les modèles sont
+  fois), et les téléchargements de « Rechercher » (lien choisi par l'utilisateur : l'empreinte n'est vérifiée que si la
+  source en donne une, `coeur/src/telechargement.rs` ; le contrat veut une source épinglée, taille et SHA-256, dans le
+  dossier commun). **Registre** : quand les modèles sont
   dans le dossier commun, Studio les déclare à `usage.json` au lancement (`coeur/src/usage_commun.rs`, sous le verrou du
   dossier commun, un échec n'est qu'une ligne du journal), nommés par leur chemin relatif dans `modeles\` avec des
   `/` ; il refuse de mettre à la corbeille un modèle qu'une autre appli déclare, en disant laquelle (sans bouton
