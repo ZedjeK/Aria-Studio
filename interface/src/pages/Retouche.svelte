@@ -34,6 +34,7 @@
     versImage,
   } from '../lib/retouche';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
+  import { garderChoix } from '../lib/choix';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -146,7 +147,20 @@
       options = await optionsRetouche();
       const garde = options.workflows.some((w) => w.id === workflowId);
       const defaut = options.workflows.find((w) => w.id === options?.defaut) ?? options.workflows[0];
+      // Le même workflow relu (retour dans la fenêtre) : tes choix restent s'ils sont encore proposés.
+      const avant = { modele, format, llm: llmChoisi };
       choisirWorkflow(garde ? workflowId : (defaut?.id ?? ''));
+      if (garde) {
+        ({ modele, format, llm: llmChoisi } = garderChoix(
+          avant,
+          {
+            modele: workflow?.modeles ?? [],
+            format: [FORMAT_IMAGE, ...options.formats],
+            llm: options.llm.map((l) => l.fichier),
+          },
+          { modele, format, llm: llmChoisi },
+        ));
+      }
     } catch (e) {
       signaler(messageErreur(e), true);
     }

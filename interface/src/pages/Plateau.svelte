@@ -44,6 +44,7 @@
     texteStepsSuggeres,
   } from '../lib/plateau';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
+  import { garderChoix } from '../lib/choix';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -152,7 +153,17 @@
       const garde = liste.some((w) => w.id === workflowId);
       const voulu = modeReference === 'inspirer' ? options.defautReferences : options.defaut;
       const defaut = liste.find((w) => w.id === voulu) ?? liste[0];
+      // Le même workflow relu (retour dans la fenêtre) : tes choix restent s'ils sont encore proposés.
+      const avant = { modele, format, llm: llmChoisi };
       choisirWorkflow(garde ? workflowId : (defaut?.id ?? ''));
+      if (garde) {
+        const formats = modeReference === 'variation' ? [FORMAT_IMAGE, ...options.formats] : options.formats;
+        ({ modele, format, llm: llmChoisi } = garderChoix(
+          avant,
+          { modele: workflow?.modeles ?? [], format: formats, llm: options.llm.map((l) => l.fichier) },
+          { modele, format, llm: llmChoisi },
+        ));
+      }
       // Un prompt du Scénario : il part tel quel, avec son modèle cible s'il est prêt. Chaque envoi se traite une fois.
       if (recu && recu !== envoiTraite) {
         envoiTraite = recu;
