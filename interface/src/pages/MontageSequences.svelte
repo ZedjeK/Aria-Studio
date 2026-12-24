@@ -55,6 +55,7 @@
     SUITES,
   } from '../lib/sequences';
   import { Bouton, Dialogue, Panneau } from 'aria-interface';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
   import SonVoix from '../lib/composants/SonVoix.svelte';
   import VideoCreation from '../lib/composants/VideoCreation.svelte';
@@ -91,8 +92,8 @@
   const gardees = saisies.lire();
 
   let etat = $state<EtatSequences | null>(null);
-  /** Pourquoi les séquences n'ont pas pu être lues. */
-  let echecLecture = $state('');
+  /** La lecture des séquences a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
   let courante = $state<Sequence | null>(gardees ? gardees.courante : null);
   let modifiee = $state(gardees ? gardees.modifiee : false);
   let lignesLoras = $state<Record<string, LigneLora>>(gardees ? gardees.lignesLoras : {});
@@ -152,15 +153,15 @@
   }
 
   async function relire() {
-    echecLecture = '';
+    lectureEchouee = false;
     try {
       etat = await lireSequences();
       const ouverte = courante?.id ? etat.sequences.find((s) => s.id === courante?.id) : undefined;
       if (!courante) afficher(etat.sequences[0] ?? sequenceVide(etat.options.modeleDefaut));
       else if (ouverte && !nonEnregistree) afficher(ouverte); // les plans tournés depuis
     } catch (e) {
-      echecLecture = messageErreur(e);
-      signaler(echecLecture, true);
+      lectureEchouee = true;
+      signaler(messageErreur(e), true);
     }
   }
 
@@ -396,11 +397,8 @@
 
 <div bind:this={cadre}></div>
 <Panneau titre="Séquence" accentue>
-  {#if !etat && echecLecture}
-    <p class="alerte">Lecture impossible : {echecLecture}</p>
-    <Bouton petit onclick={() => void relire()}>Réessayer</Bouton>
-  {:else if !etat || !courante || !opts}
-    <p class="discret">Lecture…</p>
+  {#if !etat || !courante || !opts}
+    <ReglagesLecture echec={!etat && lectureEchouee} {relire} />
   {:else}
     <div class="ligne">
       <label class="large">

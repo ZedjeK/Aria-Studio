@@ -75,6 +75,7 @@
   } from '../lib/plateau';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
   import { garderChoix } from '../lib/choix';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -108,6 +109,8 @@
   const gardees = saisies.lire();
 
   let options = $state<OptionsPlateau | null>(null);
+  /** La lecture des modèles a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
   let commandes = $state<Commande[]>([]);
   // Change quand de nouvelles images sont enregistrées : les Rushes se relisent.
   let rafraichir = $state(0);
@@ -177,6 +180,7 @@
   }
 
   async function relireOptions() {
+    lectureEchouee = false;
     try {
       options = await optionsPlateau();
       // Sans LLM installé, la case part décochée : le prompt est alors envoyé tel quel.
@@ -231,6 +235,7 @@
         if (lancement?.lancer) void creer();
       }
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -429,7 +434,7 @@
 </ASavoir>
 
 {#if options === null}
-  <p class="discret">Lecture…</p>
+  <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
 {:else if options.workflows.length === 0}
   <Panneau titre="Aucun modèle d'image prêt">
     <p>

@@ -66,6 +66,7 @@
   } from '../lib/retouche';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible } from 'aria-interface';
   import { garderChoix } from '../lib/choix';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
   import RangerDans from '../lib/composants/RangerDans.svelte';
   import ChoixLoras from '../lib/composants/ChoixLoras.svelte';
@@ -93,6 +94,8 @@
   let options = $state<OptionsPlateau | null>(null);
   let rushes = $state<Creation[]>([]);
   let vignettes = $state<Record<string, string>>({});
+  /** La lecture des modèles a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
   let commandes = $state<Commande[]>([]);
   let source = $state<Creation | null>(gardees ? gardees.source : null);
   let mode = $state<Mode>(gardees ? gardees.mode : 'retouche');
@@ -176,6 +179,7 @@
   }
 
   async function relireOptions() {
+    lectureEchouee = false;
     try {
       options = await optionsRetouche();
       const garde = options.workflows.some((w) => w.id === workflowId);
@@ -195,6 +199,7 @@
         ));
       }
     } catch (e) {
+      lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
   }
@@ -436,7 +441,7 @@
 
 <Panneau titre={mode === 'retouche' ? 'Retoucher une image' : 'Agrandir une image'} accentue>
   {#if options === null}
-    <p class="discret">Lecture…</p>
+    <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
   {:else if options.workflows.length === 0}
     <p>Aucun modèle de retouche prêt : il manque des fichiers à {options.incomplets.join(', ') || 'Qwen-Image 2.1 Edit'}.</p>
   {:else}

@@ -102,6 +102,7 @@
   import CasesRushes from './CasesRushes.svelte';
   import ScenarioAlerte from './ScenarioAlerte.svelte';
   import ScenarioEtape from './ScenarioEtape.svelte';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import ScenarioConversation from './ScenarioConversation.svelte';
   import ScenarioDirections from './ScenarioDirections.svelte';
   import ScenarioGuide from './ScenarioGuide.svelte';
@@ -367,11 +368,16 @@
     }
   }
 
+  /** Une lecture de la page a raté : elle le dit et la relance. */
+  let lectureEchouee = $state(false);
+
   async function choisirSujet(id: string) {
     sujet = id;
     try {
       structure = await structureScenario(id);
     } catch (e) {
+      // Rien à montrer : la page propose de relire.
+      if (!structure) lectureEchouee = true;
       signaler(messageErreur(e), true);
     }
     planifier();
@@ -653,36 +659,41 @@
     });
   });
 
+  /** Les listes de la page, à l'ouverture et sur « Relire ». */
+  async function relire() {
+    lectureEchouee = false;
+    try {
+      sujets = await sujetsScenario();
+      const options = await optionsPlateau();
+      optionsImage = options;
+      workflows = options.workflows;
+      llms = options.llm;
+      llmParWorkflow = options.llmParWorkflow;
+      await relirePersonnages();
+      const retouche = await optionsRetouche();
+      optionsReferences = retouche;
+      // Le modèle cible parmi ceux du départ : un départ avec images retrouvé a les siens.
+      if (!proposesImage.some((w) => w.id === workflowId)) {
+        const voulu = departImage === 'inspirer' ? options.defautReferences : options.defaut;
+        workflowId = (proposesImage.find((w) => w.id === voulu) ?? proposesImage[0])?.id ?? null;
+      }
+      workflowsRetouche = retouche.workflows;
+      if (!workflowsRetouche.some((w) => w.id === workflowRetouche)) workflowRetouche = retouche.defaut;
+      montage = await optionsMontage();
+      if (!montage.durees.includes(dureeClip)) dureeClip = montage.durees[0] ?? 5;
+    } catch (e) {
+      lectureEchouee = true;
+      signaler(messageErreur(e), true);
+    }
+    await choisirSujet(sujets.some((s) => s.id === sujet) ? sujet : 'personnage');
+  }
+
   onMount(() => {
     relireBrouillon();
     // Comme un clic sur l'onglet Séquence : l'atelier quitté garde son idée et son prompt final.
     if (recuSequence) poserAteliers(passerAtelier(etatAteliers(), 'sequence'));
     const arreterReception = llmScenario.recevoir(recevoirDuLlm, () => (ecriture = null));
-    void (async () => {
-      try {
-        sujets = await sujetsScenario();
-        const options = await optionsPlateau();
-        optionsImage = options;
-        workflows = options.workflows;
-        llms = options.llm;
-        llmParWorkflow = options.llmParWorkflow;
-        await relirePersonnages();
-        const retouche = await optionsRetouche();
-        optionsReferences = retouche;
-        // Le modèle cible parmi ceux du départ : un départ avec images retrouvé a les siens.
-        if (!proposesImage.some((w) => w.id === workflowId)) {
-          const voulu = departImage === 'inspirer' ? options.defautReferences : options.defaut;
-          workflowId = (proposesImage.find((w) => w.id === voulu) ?? proposesImage[0])?.id ?? null;
-        }
-        workflowsRetouche = retouche.workflows;
-        if (!workflowsRetouche.some((w) => w.id === workflowRetouche)) workflowRetouche = retouche.defaut;
-        montage = await optionsMontage();
-        if (!montage.durees.includes(dureeClip)) dureeClip = montage.durees[0] ?? 5;
-      } catch (e) {
-        signaler(messageErreur(e), true);
-      }
-      await choisirSujet(sujets.some((s) => s.id === sujet) ? sujet : 'personnage');
-    })();
+    void relire();
     return () => {
       arreterReception();
       clearTimeout(minuteur);
@@ -694,6 +705,9 @@
 <p class="sous-titre">Du vague au prompt final, avec le LLM qui t'aide à préciser.</p>
 <SousOnglets onglets={ateliers} bind:actif={() => atelier, (a) => changerAtelier(a as Atelier)} />
 <ASavoir>{TEXTES_ATELIER[atelier]}</ASavoir>
+{#if lectureEchouee}
+  <ReglagesLecture echec {relire} />
+{/if}
 <div class="barre">
   <span class="puce" class:ambre={!brouillonGarde}>
     <i class="point" aria-hidden="true"></i>
@@ -1193,7 +1207,7 @@
       </Bouton>
     </div>
   </Panneau>
-{:else}
+{:else if !lectureEchouee}
   <p class="discret">Lecture…</p>
 {/if}
 

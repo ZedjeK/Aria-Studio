@@ -62,6 +62,7 @@
     texteAvancement,
     texteCommande,
   } from '../lib/plateau';
+  import ReglagesLecture from './ReglagesLecture.svelte';
   import AnnulerEcriture from '../lib/composants/AnnulerEcriture.svelte';
   import { ASavoir, Bouton, CarteChoix, Panneau, repeterVisible, SousOnglets } from 'aria-interface';
   import ExpliquerErreur from '../lib/composants/ExpliquerErreur.svelte';
@@ -111,8 +112,8 @@
   let texteOrigine = $state<string | null>(gardees ? gardees.texteOrigine : null);
   let ecriture = $state(redaction.enCours() !== null);
   let options = $state<OptionsMontage | null>(null);
-  /** Pourquoi les options n'ont pas pu être lues : sans elles, la page le dit au lieu d'attendre sans fin. */
-  let echecLecture = $state('');
+  /** La lecture des options a raté : la page le dit et la relance. */
+  let lectureEchouee = $state(false);
   let mode = $state<'animer' | 'texte'>(gardees ? gardees.mode : 'animer');
   let source = $state<string[]>(gardees ? gardees.source : []);
   let prompt = $state(gardees ? gardees.prompt : '');
@@ -202,7 +203,7 @@
   }
 
   async function relireOptions() {
-    echecLecture = '';
+    lectureEchouee = false;
     try {
       options = await optionsMontage();
       // La première fois, les valeurs par défaut ; ensuite, tes choix s'ils sont encore proposés.
@@ -211,8 +212,8 @@
       preparerWorkflow();
       if (workflow?.modeles.includes(avant)) modele = avant;
     } catch (e) {
-      echecLecture = messageErreur(e);
-      signaler(echecLecture, true);
+      lectureEchouee = true;
+      signaler(messageErreur(e), true);
     }
   }
 
@@ -418,15 +419,6 @@
   </Panneau>
 {/snippet}
 
-{#snippet lecture()}
-  {#if echecLecture}
-    <p class="alerte">Lecture impossible : {echecLecture}</p>
-    <Bouton petit onclick={() => void relireOptions()}>Réessayer</Bouton>
-  {:else}
-    <p class="discret">Lecture…</p>
-  {/if}
-{/snippet}
-
 <h1>Montage</h1>
 <p class="sous-titre">Tourne des clips avec le son, assemble des séquences, garde tes voix.</p>
 <SousOnglets onglets={ONGLETS} bind:actif={onglet} />
@@ -592,7 +584,7 @@
       </Panneau>
     {/if}
   {:else}
-    {@render lecture()}
+    <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
   {/if}
 {/if}
 
@@ -610,7 +602,7 @@
   {:else if options}
     {@render sansModele(options.animer.incomplets)}
   {:else}
-    {@render lecture()}
+    <ReglagesLecture echec={lectureEchouee} relire={relireOptions} />
   {/if}
 </div>
 
