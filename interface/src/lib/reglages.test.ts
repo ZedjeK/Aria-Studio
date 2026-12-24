@@ -9,6 +9,7 @@ import {
   nomConsigne,
   texteChangements,
   valeurAffichee,
+  changerCible,
 } from './reglages';
 
 function param(changes: Partial<ParamReglage>): ParamReglage {
@@ -113,5 +114,16 @@ describe('Réglages', () => {
     expect(filtrerReglages(params, { c: 5, a: null }, '', true).map((p) => p.cle)).toEqual(['c']);
     expect(nombreModifies(params, {})).toBe(1);
     expect(nombreModifies(params, { b: 3 })).toBe(2);
+  });
+});
+
+describe('changerCible', () => {
+  it('garde les saisies de chaque LLM ou workflow quand on passe à un autre, et les reprend au retour', () => {
+    const vide = { saisies: {} };
+    const saisiA = { saisies: { top_p: 0.5 } };
+    const versB = changerCible({}, 'a', saisiA, 'b', vide);
+    expect(versB.repris).toBe(vide);
+    const retour = changerCible(versB.brouillons, 'b', { saisies: {} }, 'a', vide);
+    expect(retour.repris).toEqual(saisiA);
   });
 });

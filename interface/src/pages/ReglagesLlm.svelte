@@ -19,6 +19,7 @@
   import { parCible, texteMateriel } from '../lib/optimiseur';
   import {
     changements,
+    changerCible,
     filtrerReglages,
     groupesLlm,
     nombreModifies,
@@ -43,6 +44,8 @@
   let fichier = $state('');
   let saisies = $state<Saisies>({});
   let consignes = $state<Record<string, string | null>>({});
+  /** Ce qui est tapé et pas enregistré pour les autres LLM, repris quand on revient sur eux. */
+  let brouillons = $state<Record<string, { saisies: Saisies; consignes: Record<string, string | null> }>>({});
 
   const llm = $derived(etat?.llm.find((l) => l.fichier === fichier));
   /** Les réglages et les consignes qui diffèrent de ce qui est enregistré. */
@@ -67,9 +70,16 @@
   }
 
   function choisir(nouveau: string) {
+    const suite = changerCible(brouillons, fichier, { saisies, consignes }, nouveau, { saisies: {}, consignes: {} });
+    brouillons = suite.brouillons;
     fichier = nouveau;
-    saisies = {};
-    consignes = {};
+    ({ saisies, consignes } = suite.repris);
+  }
+
+  /** Un LLM qu'on a quitté avec des changements non enregistrés. */
+  function enAttente(l: EtatReglages['llm'][number]): boolean {
+    const b = l.fichier === fichier ? undefined : brouillons[l.fichier];
+    return b !== undefined && Object.keys(changements(l.params, b.saisies)).length + Object.keys(b.consignes).length > 0;
   }
 
   /** Une consigne remise à l'origine, ou réécrite par rapport à son origine. */
@@ -107,7 +117,11 @@
 
   async function appliquerAdaptation(choisies: Proposition[]) {
     try {
-      for (const g of parCible(choisies)) await modifierReglagesLlm(g.cible, g.changements, {});
+      for (const g of parCible(choisies)) {
+        await modifierReglagesLlm(g.cible, g.changements, {});
+        // Une saisie gardée ne doit pas défaire ce qu'on vient d'appliquer.
+        for (const cle of Object.keys(g.changements)) delete brouillons[g.cible]?.saisies[cle];
+      }
       adaptation = null;
       saisies = {};
       await relire();
@@ -157,7 +171,9 @@
         Modèle
         <select value={fichier} onchange={(e) => choisir(e.currentTarget.value)}>
           {#each etat.llm as l (l.fichier)}
-            <option value={l.fichier}>{l.nom}{l.fichier === etat.defautLlm ? ' (par défaut)' : ''}</option>
+            <option value={l.fichier}>
+              {l.nom}{l.fichier === etat.defautLlm ? ' (par défaut)' : ''}{enAttente(l) ? ' · non enregistré' : ''}
+            </option>
           {/each}
         </select>
       </label>

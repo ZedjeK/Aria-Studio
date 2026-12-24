@@ -21,6 +21,21 @@ export function changements(params: ParamReglage[], saisies: Saisies): Changemen
   return sortie;
 }
 
+/**
+ * Passer d'un LLM (ou d'un workflow) à un autre sans rien perdre : ce qui est tapé pour celui qu'on quitte est gardé,
+ * celui qu'on choisit reprend le sien, ou `neuf` s'il n'avait rien.
+ */
+export function changerCible<B>(
+  brouillons: Readonly<Record<string, B>>,
+  quittee: string,
+  courant: B,
+  choisie: string,
+  neuf: B,
+): { brouillons: Record<string, B>; repris: B } {
+  const gardes = { ...brouillons, [quittee]: courant };
+  return { brouillons: gardes, repris: gardes[choisie] ?? neuf };
+}
+
 /** La valeur à montrer dans un champ : la saisie en cours, ou celle d'origine si on y revient, ou celle en vigueur. */
 export function valeurAffichee(p: ParamReglage, saisies: Saisies): number | boolean | string {
   if (!(p.cle in saisies)) return p.valeur;

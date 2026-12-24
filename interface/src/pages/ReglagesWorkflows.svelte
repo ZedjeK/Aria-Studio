@@ -18,7 +18,14 @@
     type Recommandations,
   } from '../lib/api';
   import { ecarts, parCible } from '../lib/optimiseur';
-  import { changements, filtrerReglages, nombreModifies, texteChangements, type Saisies } from '../lib/reglages';
+  import {
+    changements,
+    changerCible,
+    filtrerReglages,
+    nombreModifies,
+    texteChangements,
+    type Saisies,
+  } from '../lib/reglages';
   import ApercuPropositions from '../lib/composants/ApercuPropositions.svelte';
   import { ASavoir, Bouton, Panneau } from 'aria-interface';
   import ChampReglage from '../lib/composants/ChampReglage.svelte';
@@ -38,6 +45,8 @@
   let id = $state('');
   let saisies = $state<Saisies>({});
   let saisiesVariantes = $state<Record<string, Saisies>>({});
+  /** Ce qui est tapé et pas enregistré pour les autres workflows, repris quand on revient sur eux. */
+  let brouillons = $state<Record<string, { saisies: Saisies; saisiesVariantes: Record<string, Saisies> }>>({});
 
   const workflow = $derived(etat?.workflows.find((w) => w.id === id));
   /** Les variantes qui ont des changements à enregistrer. */
@@ -114,9 +123,20 @@
   }
 
   function choisir(nouveau: string) {
+    const suite = changerCible(brouillons, id, { saisies, saisiesVariantes }, nouveau, { saisies: {}, saisiesVariantes: {} });
+    brouillons = suite.brouillons;
     id = nouveau;
-    saisies = {};
-    saisiesVariantes = {};
+    ({ saisies, saisiesVariantes } = suite.repris);
+  }
+
+  /** Un workflow qu'on a quitté avec des changements non enregistrés. */
+  function enAttente(w: EtatWorkflow): boolean {
+    const b = w.id === id ? undefined : brouillons[w.id];
+    if (b === undefined) return false;
+    return (
+      Object.keys(changements(w.params, b.saisies)).length > 0 ||
+      w.variantes.some((v) => Object.keys(changements(v.params, b.saisiesVariantes[v.fichier] ?? {})).length > 0)
+    );
   }
 
   /** Un seul « Enregistrer » : le workflow d'abord, puis chaque checkpoint modifié. */
@@ -177,7 +197,7 @@
         Workflow
         <select value={id} onchange={(e) => choisir(e.currentTarget.value)}>
           {#each etat.workflows as w (w.id)}
-            <option value={w.id}>{w.nom}</option>
+            <option value={w.id}>{w.nom}{enAttente(w) ? ' · non enregistré' : ''}</option>
           {/each}
         </select>
       </label>
