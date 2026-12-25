@@ -6,6 +6,8 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+## 3.0.4
+
 ### Modifié
 
 - « Désinstaller » nomme ce que « Supprimer aussi mes données » efface : rushes, bobines, séquences, voix,
