@@ -253,7 +253,7 @@ Paramètres → Installation → « Désinstaller ». Aria retire le démarrage 
 fermeture et vide le dossier). Le dialogue dit chaque étape.
 Tes données restent dans `%USERPROFILE%\.Aria-Studio`, ainsi que ta version 2 si elle était gardée
 (`programme.precedent`). Pour effacer tes données, coche « Supprimer aussi mes données » : le dossier part une fois Aria
-fermée, moteurs compris s'ils y sont (le dialogue le dit), sans retour possible. Tes modèles restent toujours, dans ce
+fermée, moteurs compris s'ils y sont, sans retour possible (le dialogue nomme ce qui part). Tes modèles restent toujours, dans ce
 dossier ou ailleurs, et les autres applis Aria ne sont jamais touchées.
 
 ## Mises à jour

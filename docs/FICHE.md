@@ -44,7 +44,7 @@ partie le 2026-12-24 ; chaque ligne renvoie au fichier qui fait foi, et ce qui n
   `cache\desinstallation\`, lancée avec `--finir-desinstallation <pid>`, qui attend la fermeture de l'appli ; code de la
   copie : `aria_coeur::fenetre::desinstallation::finir`). Les données restent ; avec la case « Supprimer aussi mes
   données » (décochée d'office), la copie efface `%USERPROFILE%\.Aria-Studio` (moteurs compris s'ils y sont),
-  seulement si le dossier porte bien ce nom dans le profil. Les modèles restent toujours : `modeles\`, et un dossier
+  seulement si le dossier porte bien ce nom dans le profil. Le dialogue nomme ce qui part (`Appli::contenu_des_donnees`, `appli/src/main.rs`). Les modèles restent toujours : `modeles\`, et un dossier
   choisi à côté ; s'ils sont mêlés au reste des données, l'effacement est refusé (`coeur/src/modeles_gardes.rs`,
   `appli/src/gardes.rs`, par `Appli::garder_a_l_effacement` et `garder_selon` du socle). Le
   dossier des modèles choisi ailleurs n'est jamais touché. `programme.precedent\` (la v2 gardée) n'est jamais supprimé à
@@ -52,8 +52,10 @@ partie le 2026-12-24 ; chaque ligne renvoie au fichier qui fait foi, et ce qui n
 - **Diagnostic** (Journal → Exporter le diagnostic) : un texte copié dans le presse-papiers, jamais envoyé. C'est celui du
   socle ; Studio déclare ses réglages propres privés (`Appli::diagnostic_sans_reglages_propres`, `appli/src/main.rs`) :
   le diagnostic n'en donne que les noms (mots du filtre de sécurité, phrases témoins, favoris, chemins), et remplace les
-  lignes du journal qui en citent les valeurs. Le reste du journal y est tel quel, titres de séquences compris :
-  l'utilisateur le relit avant de le coller.
+  lignes du journal qui en citent les valeurs. Le reste du journal y est tel quel. Studio n'y écrit
+  ni titre de séquence, ni nom de dossier de rushes, ni chemin du ComfyUI choisi, ni nom d'un modèle déposé à la main
+  (décision 0022) ; il y garde le nom des modèles pris chez une source, et un message d'erreur peut citer un chemin :
+  l'utilisateur relit le texte avant de le coller.
 - **Dossier des modèles** choisi par l'utilisateur (Réglages → Emplacements et clés, `emplacements.modeles`). Sa corbeille
   vit dedans, dans `.corbeille\` : un modèle supprimé y est renommé (`coeur/src/collection.rs`). La v3 crée dans ce dossier les dossiers de
   famille qui manquent (`<nature>\<Famille>\modeles`, `loras`…, `coeur/src/modeles.rs`).
@@ -153,7 +155,7 @@ d'une dérogation écrite.
   séquence tournée jusqu'au bout, une voix gardée comme référence d'une séquence, la Retouche au pinceau et le serveur MCP
   branché à Claude Code.
 
-## Écarts au contrat du modèle (socle v2.20.0)
+## Écarts au contrat du modèle (socle v2.22.0)
 
 Relevés le 2026-12-05 en comparant `refonte/v3` au dépôt modèle (`ZedjeK/Aria-Modele`, v2.3.0, décisions 0007 à 0014),
 puis relus le 2026-12-09 à la montée vers la v2.6.0 (décisions 0015 et 0016) et le 2026-12-11 à la montée vers la
@@ -163,13 +165,17 @@ fenêtre du socle (v2.10.0), puis le 2026-12-18 à la montée vers la v2.15.0, p
 PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-socle.ps1 -Ref v2.17.0`), puis le 2026-12-22 vers la v2.19.0
 (montée faite à la main) et le 2026-12-23 vers la v2.20.0 (« Monter le socle » ; `verifier-socle.ps1 -Ref v2.20.0` :
 45 fichiers identiques). Reprises de la v2.20.0 : `avant_de_quitter`, `repeterVisible`, `moteurs::oublier_modele`.
+Puis le 2026-12-25 vers la v2.22.0, v2.21.0 comprise (« Monter le socle » ; `verifier-socle.ps1 -Ref v2.22.0` :
+51 fichiers identiques). Reprises : `Appli::contenu_des_donnees`, le journal sans nom choisi (décision 0022) et le kit
+d'essai au bac (`tools/essai-bac-appli.ps1`). Pas pris : l'écran « en cours » (décision 0024) et le module `corbeille`
+(décision 0023).
 
 - **Socle partagé** (décision 0007) : `studio-coeur` (`coeur/`) et `aria-appli` (`appli/`) dépendent de l'`aria-coeur`
-  du modèle, épinglé sur le tag `v2.20.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
+  du modèle, épinglé sur le tag `v2.22.0` (`coeur/Cargo.toml`, `appli/Cargo.toml`, avec les fonctions `fenetre` et
   `notifications`). Studio en prend `donnees`, `secrets`, `journal`, `reglages` (son fichier, son format), `Erreur`, la
   version d'essai (`mises_a_jour::{Actuelle, lire_actuelle, SUFFIXE_ESSAI}`, `identite::est_essai_la`), le registre
   commun, la désinstallation et toute la fenêtre. `interface/` est le code de l'appli ; il prend de l'archive
-  `aria-interface-2.20.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
+  `aria-interface-2.22.0.tgz` du modèle (`interface/package.json`) la fenêtre (`Fenetre`) et ses composants.
 - **Fenêtre du socle** : `appli/src/main.rs` passe par `aria_coeur::fenetre::lancer` et `Appli`. Le socle fait le
   lancement, l'instance unique, `--quitter`, l'installation, la fenêtre, l'icône de notification et son menu, les
   mises à jour, le Journal, les Paramètres, la désinstallation, la surveillance de la fenêtre vide et la boîte d'un
@@ -205,9 +211,9 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   le contournement posé dans la PR 400, retiré à la livraison de l'issue `socle` Aria-Modele#379. Le réglage Actions
   « créer des PR » est autorisé depuis le 2026-12-19 (`default_workflow_permissions` reste `read`). Le workflow a tourné
   une fois, à la main, avant cette reprise (PR 401) ; le fichier repris a tourné à la main le 2026-12-19 et ouvert la PR 408 (socle
-  v2.17.0). Chaque montée change `Cargo.lock` : `LICENCES-TIERS.txt` se régénère alors à la main sur la branche de la PR
-  (`tools/licences-tierces.ps1 -Ecrire`), le workflow ne le fait pas : contournement de l'issue `socle` Aria-Modele#264 (le
-  contrôle de l'empreinte de `Cargo.lock` vient du `tester.ps1` de Studio, pas de celui du modèle).
+  v2.17.0). Le 2026-12-25, il a été repris de la v2.22.0, en deux jobs : un seul écart, les pas de licences, où
+  Studio installe les paquets de l'interface puis lance `tools/licences-tierces.ps1 -Ecrire`. `LICENCES-TIERS.txt` suit
+  donc `Cargo.lock` dans la PR de montée elle-même (première fois sous Linux : PR 439).
 - **Contrôles locaux** : `tools/tester.ps1` lance `cargo deny` (sauté en local s'il n'est pas installé) et `cargo check`
   sans les tests (repris du modèle), mais ni PSScriptAnalyzer ni le contrôle du runtime Visual C++, et `tests.yml` n'a pas
   d'étape PSScriptAnalyzer.
@@ -239,8 +245,8 @@ PR « Monter le socle » du workflow repris du modèle (relevé de `verifier-soc
   dossier (Établi est une appli Python qui prend un dossier de moteur donné par l'utilisateur ; la recherche de code
   GitHub ne rend rien, je n'ai donc pas pu le vérifier pour les autres) : la convention de nom des modèles dans le
   registre reste à fixer avec elles.
-- **Fichiers du socle commun** : identiques à ceux du modèle v2.20.0 (`.\tools\verifier-socle.ps1` ne
-  signale plus rien : 45 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
+- **Fichiers du socle commun** : identiques à ceux du modèle v2.22.0 (`.\tools\verifier-socle.ps1` ne
+  signale plus rien : 51 fichiers identiques), `tools/verifier-release.ps1` et `docs/releases/LISEZ-MOI.md` compris : la v2.3.0 accepte les tags
   `vX.Y.Z-essai.N` (décision 0014). Elle exige aussi l'empreinte de `Cargo.lock` dans `LICENCES-TIERS.txt` : Studio la
   pose par `tools/licences-tierces.ps1` (et non par le `tools/licences-rust.ps1` de la stack du modèle), dans sa
   partie générée. Toute mise à jour de `Cargo.lock`, même celle d'une dépendance qui n'est pas dans l'exe, demande donc
