@@ -17,7 +17,7 @@ use crate::comfy_serveur;
 pub const SEUIL: u64 = 3584 * 1024 * 1024;
 /// La carte est relue à cet intervalle.
 pub const INTERVALLE: Duration = Duration::from_secs(5);
-/// Au-delà, on renonce : aucune page ne montre l'attente, elle doit finir par un message.
+/// Au-delà, on renonce : l'attente finit par un message qui dit quoi fermer.
 pub const DELAI_MAX: Duration = Duration::from_secs(120);
 /// Le message d'une attente annulée.
 pub const ANNULEE: &str = "Annulé : la carte graphique était occupée par une autre appli";

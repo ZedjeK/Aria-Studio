@@ -55,10 +55,19 @@ export interface TacheMoteur {
   fini: boolean;
 }
 
+/** Un moteur qui attend que les autres applis rendent la carte (studio_coeur::garde::Attente). */
+export interface Attente {
+  moteur: string;
+  vramGo: number;
+  seuilGo: number;
+  depuisS: number;
+}
+
 export interface EtatMoteurs {
   carte: Carte;
   moteurs: EtatMoteur[];
   tache: TacheMoteur | null;
+  attente: Attente | null;
 }
 
 export const lireMoteurs = (): Promise<EtatMoteurs> => invoke<EtatMoteurs>('lire_moteurs');

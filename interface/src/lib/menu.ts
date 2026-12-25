@@ -1,6 +1,6 @@
 // Les pastilles de l'état en direct d'Aria Studio, en haut à droite des pages (composant EtatDirect du socle).
 import type { Pastille } from 'aria-interface';
-import type { EtatMoteur, Vram } from './api';
+import type { Attente, EtatMoteur, Vram } from './api';
 
 /**
  * Les pastilles des moteurs : ComfyUI et le LLM (llama.cpp, officiel ou PrismML). Un moteur en marche est « actif », un
@@ -58,14 +58,26 @@ export function detailVram(vram: Vram | null): string | null {
   return `${enGo(Math.min(vram.utiliseeGo, vram.totaleGo))} / ${enGo(vram.totaleGo)} Go`;
 }
 
+/** Pendant qu'un moteur attend que les autres applis rendent la carte : le dire, et pourquoi. */
+function pastilleAttente(attente: Attente): Pastille {
+  // 22 signes au plus : au-delà, la pastille coupe son détail.
+  return { nom: 'Attend la carte', detail: `${enGo(attente.vramGo)} Go pris ailleurs`, ton: 'attention' };
+}
+
 /**
- * Toutes les pastilles de l'état en direct : les moteurs, avec la VRAM de la carte en fond (le bloc entier de la
- * pastille est la VRAM totale), puis la VRAM en clair. Sans lecture de la carte (pas de NVIDIA), ni fond ni pastille de
- * VRAM.
+ * Toutes les pastilles de l'état en direct : l'attente de la carte s'il y en a une, puis les moteurs, avec la VRAM de
+ * la carte en fond (le bloc entier de la pastille est la VRAM totale), puis la VRAM en clair. Sans lecture de la carte
+ * (pas de NVIDIA), ni fond ni pastille de VRAM.
  */
-export function pastillesEtat(moteurs: EtatMoteur[] | null, vram: Vram | null): Pastille[] {
+export function pastillesEtat(
+  moteurs: EtatMoteur[] | null,
+  vram: Vram | null,
+  attente: Attente | null = null,
+): Pastille[] {
+  const attend = attente ? [pastilleAttente(attente)] : [];
   const remplissage = fractionVram(vram);
   const lisible = detailVram(vram);
   const engins = pastillesMoteurs(moteurs).map((p): Pastille => (remplissage === null ? p : { ...p, remplissage }));
-  return lisible === null ? engins : [...engins, { nom: 'VRAM', detail: lisible, ton: 'repos' }];
+  if (lisible === null) return [...attend, ...engins];
+  return [...attend, ...engins, { nom: 'VRAM', detail: lisible, ton: 'repos' }];
 }

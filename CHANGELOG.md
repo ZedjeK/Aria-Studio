@@ -11,12 +11,18 @@ GitHub (pour les précédentes).
 - « Désinstaller » nomme ce que « Supprimer aussi mes données » efface : rushes, bobines, séquences, voix,
   personnages, castings et moteurs.
 - Dans une petite fenêtre, les boutons d'un dialogue restent en vue.
+- Quand un moteur attend que les autres applis rendent la carte graphique, une pastille « Attend la carte » le dit, avec
+  ce qu'elles prennent.
 
 ### Corrigé
 
 - Un test de clé qui échoue (clé refusée, source injoignable) s'écrit au journal, sans la clé.
 - Le journal ne note plus ce que tu as nommé ou choisi : un dossier de Rushes ou de Bobines, le titre d'une
   séquence, le dossier de ton ComfyUI, un modèle que tu as déposé toi-même.
+- Au Scénario, sans modèle prêt, « Modèle cible » dit pourquoi et propose « Ouvrir Modèles », au lieu d'une liste vide.
+- Quand le registre des modèles ou celui de la corbeille est abîmé, Ma collection le dit et propose de relire, au lieu
+  de montrer une corbeille vide.
+- Pendant la relance qui finit une mise à jour, plus aucune écriture du LLM ne démarre : elle aurait été perdue.
 
 ## 3.0.3
 

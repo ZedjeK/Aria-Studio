@@ -215,7 +215,7 @@ pub fn annuler_telechargement(file: State<'_, Arc<Telechargeur>>, id: String) ->
 pub async fn collection_modeles(file: State<'_, Arc<Telechargeur>>) -> Result<Collection, String> {
     hors_interface(&file, |f| {
         let c = f.contexte();
-        Ok(collection::collection(&c.dossier, &c.data, &c.modeles))
+        collection::collection(&c.dossier, &c.data, &c.modeles)
     })
     .await
 }
@@ -280,7 +280,7 @@ pub async fn jeter_modele(file: State<'_, Arc<Telechargeur>>, cle: String) -> Re
 pub async fn corbeille_modeles(file: State<'_, Arc<Telechargeur>>) -> Result<Corbeille, String> {
     hors_interface(&file, |f| {
         let c = f.contexte();
-        Ok(collection::corbeille(&c.data, &c.modeles))
+        collection::corbeille(&c.data, &c.modeles)
     })
     .await
 }

@@ -242,3 +242,23 @@ export function texteImageManquante(atelier: 'image' | 'retouche' | 'clip', depa
   if (atelier === 'clip') return 'Choisis le rush à animer.';
   return depart === 'variation' ? "Choisis l'image à redessiner." : 'Choisis au moins une image de référence.';
 }
+
+/**
+ * Ce que le Scénario dit à la place d'une liste « Modèle cible » vide ; `null` s'il y a de quoi choisir, si les listes
+ * ne sont pas encore lues (`proposes` à `null`), ou pour l'atelier Séquence, qui le dit lui-même.
+ */
+export function texteSansModele(
+  atelier: 'image' | 'retouche' | 'clip' | 'sequence',
+  depart: 'inspirer' | 'variation' | null,
+  proposes: number | null,
+  images: number,
+): string | null {
+  if (atelier === 'sequence' || proposes === null || proposes > 0) return null;
+  if (atelier === 'clip') return 'Aucun modèle vidéo prêt.';
+  if (atelier === 'retouche') return 'Aucun modèle de retouche prêt.';
+  if (images > 0 && depart === 'inspirer') {
+    return "Aucun modèle prêt ne reçoit d'images de référence : il faut Qwen-Image 2.1 Edit.";
+  }
+  if (images > 0 && depart === 'variation') return 'Aucun modèle prêt ne sait redessiner une image.';
+  return "Aucun modèle d'image prêt.";
+}

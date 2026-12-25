@@ -84,6 +84,7 @@
     questionReinitialiser,
     sousListeVisible,
     texteImageManquante,
+    texteSansModele,
     valeursProposees,
     type Question,
   } from '../lib/scenario';
@@ -121,9 +122,20 @@
     envoyerRetouche: (envoi: EnvoiRetouche) => void;
     /** Envoie le prompt d'un clip au Montage. */
     envoyerClip: (envoi: EnvoiClip) => void;
+    /** Ouvre la page Modèles, quand un atelier n'a aucun modèle prêt. */
+    ouvrirModeles?: () => void;
   }
 
-  let { signaler, envoyer, versMontage, recuSequence, recuLu, envoyerRetouche, envoyerClip }: Props = $props();
+  let {
+    signaler,
+    envoyer,
+    versMontage,
+    recuSequence,
+    recuLu,
+    envoyerRetouche,
+    envoyerClip,
+    ouvrirModeles,
+  }: Props = $props();
 
   const gardees = saisies.lire();
 
@@ -196,6 +208,13 @@
     optionsImage ? workflowsPour(departImage, optionsImage, optionsReferences) : workflows,
   );
   const maxReferences = $derived(rushesMax(departImage, proposesImage.find((w) => w.id === workflowId)));
+  /** Combien de modèles l'atelier propose ; `null` tant que ses listes ne sont pas lues. */
+  const proposes = $derived.by(() => {
+    if (atelier === 'image') return optionsImage && optionsReferences ? proposesImage.length : null;
+    if (atelier === 'retouche') return optionsReferences ? workflowsRetouche.length : null;
+    return proposesClip ? proposesClip.workflows.length : null;
+  });
+  const sansModele = $derived(texteSansModele(atelier, departImage, proposes, optionsImage?.workflows.length ?? 0));
   /** Le modèle cible de l'atelier Image ou Clip, avec les rubriques qu'il ignore. */
   const workflowGuide = $derived(
     atelier === 'clip'
@@ -713,7 +732,15 @@
     <i class="point" aria-hidden="true"></i>
     {brouillonGarde ? 'Brouillon gardé' : 'Brouillon non gardé'}
   </span>
-  {#if atelier === 'image'}
+  {#if sansModele}
+    <span class="inline">
+      <span class="etiquette">Modèle cible</span>
+      {sansModele}
+      {#if ouvrirModeles}
+        <Bouton petit onclick={ouvrirModeles}>Ouvrir Modèles</Bouton>
+      {/if}
+    </span>
+  {:else if atelier === 'image'}
     <label class="inline">
       <span class="etiquette">Modèle cible</span>
       <select

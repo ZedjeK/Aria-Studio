@@ -267,8 +267,11 @@ pub fn loras(
 }
 
 /// Ce que montre Ma collection.
-pub fn collection(dossier: &Dossier, data: &Path, modeles_dir: &Path) -> Collection {
-    let registre = registre(data);
+///
+/// # Errors
+/// Le registre des modèles est illisible.
+pub fn collection(dossier: &Dossier, data: &Path, modeles_dir: &Path) -> Result<Collection, String> {
+    let registre = lire_pour_reecrire(&data.join("modeles.json")).map_err(|e| e.to_string())?;
     let memoire = memoire_loras(dossier);
     let utilise = utilisations(modeles_dir);
     let steps = steps_des_checkpoints(dossier, modeles_dir);
@@ -337,7 +340,7 @@ pub fn collection(dossier: &Dossier, data: &Path, modeles_dir: &Path) -> Collect
         }
     }
     let orphelins = groupes.values().flatten().filter(|e| e.origine == "main").count();
-    Collection {
+    Ok(Collection {
         groupes: GROUPES
             .iter()
             .map(|(id, nom)| {
@@ -351,7 +354,7 @@ pub fn collection(dossier: &Dossier, data: &Path, modeles_dir: &Path) -> Collect
             })
             .collect(),
         orphelins,
-    }
+    })
 }
 
 /// Valide les steps d'un checkpoint de famille par sa clé : ils deviennent les siens dans tous les workflows de sa
@@ -538,14 +541,6 @@ fn fichier_corbeille(data: &Path) -> PathBuf {
     data.join("corbeille_modeles.json")
 }
 
-fn lire_json(chemin: &Path) -> Map<String, Value> {
-    fs::read_to_string(chemin)
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default()
-}
-
 fn ecrire_json(chemin: &Path, valeur: &Value, indent: usize) -> Result<(), String> {
     let mut octets = Vec::new();
     let espaces = vec![b' '; indent];
@@ -717,8 +712,14 @@ pub fn mettre_a_la_corbeille(
 }
 
 /// La corbeille des modèles, la plus récente d'abord.
-pub fn corbeille(data: &Path, modeles_dir: &Path) -> Corbeille {
-    let mut entrees: Vec<(String, Value)> = lire_json(&fichier_corbeille(data)).into_iter().collect();
+///
+/// # Errors
+/// Le fichier de la corbeille est illisible.
+pub fn corbeille(data: &Path, modeles_dir: &Path) -> Result<Corbeille, String> {
+    let mut entrees: Vec<(String, Value)> = lire_pour_reecrire(&fichier_corbeille(data))
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .collect();
     entrees.sort_by(|a, b| {
         let date = |e: &Value| {
             e.get("corbeille")
@@ -748,10 +749,10 @@ pub fn corbeille(data: &Path, modeles_dir: &Path) -> Corbeille {
             cle,
         });
     }
-    Corbeille {
+    Ok(Corbeille {
         taille: modeles.iter().map(|m| m.taille).sum(),
         modeles,
-    }
+    })
 }
 
 fn supprimer_dossiers_vides(dossier: &Path) {
@@ -950,7 +951,7 @@ mod tests {
         );
         poser(&b, "llm/mistral.gguf", b"xxx", false);
         poser(&b, "image/_base/vae/notes.txt", b"rien", false);
-        let c = collection(&b.dossier, &b.data, &b.modeles);
+        let c = collection(&b.dossier, &b.data, &b.modeles).unwrap();
         let groupe = |id: &str| c.groupes.iter().find(|g| g.id == id).unwrap();
         let image = &groupe("image").elements[0];
         assert_eq!(image.origine, "aria");
@@ -978,7 +979,7 @@ mod tests {
         r[&cle]["a_valider"] = json!({"steps": {"statut": "aucun"}});
         ecrire_json(&b.data.join("modeles.json"), &Value::Object(r), 4).unwrap();
         let element = |b: &Banc| {
-            collection(&b.dossier, &b.data, &b.modeles).groupes[0]
+            collection(&b.dossier, &b.data, &b.modeles).unwrap().groupes[0]
                 .elements
                 .iter()
                 .find(|e| e.cle == cle)
@@ -1036,6 +1037,25 @@ mod tests {
     }
 
     #[test]
+    fn un_suivi_illisible_se_dit_au_lieu_d_une_liste_vide() {
+        let b = banc();
+        fs::create_dir_all(&b.data).unwrap();
+        fs::write(b.data.join("corbeille_modeles.json"), "{ abime").unwrap();
+        let erreur = corbeille(&b.data, &b.modeles).unwrap_err();
+        assert!(
+            erreur.contains("corbeille_modeles.json est illisible"),
+            "{erreur}"
+        );
+        assert!(
+            collection(&b.dossier, &b.data, &b.modeles).is_ok(),
+            "la collection se lit toujours"
+        );
+        fs::write(b.data.join("modeles.json"), "[]").unwrap();
+        let erreur = collection(&b.dossier, &b.data, &b.modeles).unwrap_err();
+        assert!(erreur.contains("modeles.json est illisible"), "{erreur}");
+    }
+
+    #[test]
     fn une_corbeille_qui_ne_s_ecrit_pas_laisse_le_modele_en_place() {
         let b = banc();
         poser(&b, "llm/mistral.gguf", b"poids", true);
@@ -1060,7 +1080,7 @@ mod tests {
             .open(b.modeles.join("llm/mistral.gguf"))
             .unwrap();
         assert!(mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
-        assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
+        assert!(corbeille(&b.data, &b.modeles).unwrap().modeles.is_empty());
     }
 
     #[cfg(windows)]
@@ -1079,7 +1099,7 @@ mod tests {
         });
         ecrire_json(&fichier_corbeille(&b.data), &entrees, 2).unwrap();
         assert_eq!(vider_corbeille(&b.dossier, &b.data, &b.modeles), Ok((1, 0)));
-        let restes = corbeille(&b.data, &b.modeles).modeles;
+        let restes = corbeille(&b.data, &b.modeles).unwrap().modeles;
         assert_eq!(restes.len(), 1);
         assert_eq!(restes[0].cle, "llm/ailleurs.gguf");
     }
@@ -1093,7 +1113,7 @@ mod tests {
         assert!(!b.modeles.join("llm/mistral.gguf").exists());
         assert!(b.modeles.join(".corbeille/llm/mistral.gguf").is_file());
         assert!(!registre(&b.data).contains_key("llm/mistral.gguf"));
-        let c = corbeille(&b.data, &b.modeles);
+        let c = corbeille(&b.data, &b.modeles).unwrap();
         assert_eq!(
             (
                 c.modeles.len(),
@@ -1110,7 +1130,7 @@ mod tests {
         assert!(restaurer(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").is_err());
         mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/mistral.gguf").unwrap();
         assert_eq!(vider_corbeille(&b.dossier, &b.data, &b.modeles).unwrap(), (1, 5));
-        assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
+        assert!(corbeille(&b.data, &b.modeles).unwrap().modeles.is_empty());
         assert_eq!(
             journal::lire(&b.dossier).last().unwrap().genre,
             "Corbeille des modèles vidée"
@@ -1147,7 +1167,7 @@ mod tests {
         for cle in &cles {
             poser(&b, cle, b"poids", false);
         }
-        let avant = collection(&b.dossier, &b.data, &b.modeles);
+        let avant = collection(&b.dossier, &b.data, &b.modeles).unwrap();
         assert_eq!(avant.orphelins, cles.len());
         for cle in &cles {
             mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, cle).unwrap();
@@ -1156,10 +1176,10 @@ mod tests {
             assert!(a_la_corbeille.is_file(), "{cle} n'est pas à la corbeille");
         }
         assert!(registre(&b.data).is_empty());
-        let c = corbeille(&b.data, &b.modeles);
+        let c = corbeille(&b.data, &b.modeles).unwrap();
         assert_eq!(c.modeles.len(), cles.len());
         assert_eq!(c.taille, 5 * cles.len() as u64);
-        let apres = collection(&b.dossier, &b.data, &b.modeles);
+        let apres = collection(&b.dossier, &b.data, &b.modeles).unwrap();
         assert!(apres.groupes.iter().all(|g| g.elements.is_empty()));
         for cle in &cles {
             restaurer(&b.dossier, &b.data, &b.modeles, cle).unwrap();
@@ -1167,8 +1187,11 @@ mod tests {
         }
         // Restauré, il reste « à la main » : la corbeille ne lui a pas inventé de fiche.
         assert!(registre(&b.data).is_empty());
-        assert_eq!(collection(&b.dossier, &b.data, &b.modeles).orphelins, cles.len());
-        assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
+        assert_eq!(
+            collection(&b.dossier, &b.data, &b.modeles).unwrap().orphelins,
+            cles.len()
+        );
+        assert!(corbeille(&b.data, &b.modeles).unwrap().modeles.is_empty());
         assert!(!b.modeles.join(CORBEILLE).exists());
     }
 
@@ -1241,7 +1264,7 @@ mod tests {
         assert_eq!(fs::read(&dehors).unwrap(), b"a moi");
         assert!(b.modeles.join("llm/notes.txt").is_file());
         assert!(b.modeles.join("docs/livre.safetensors").is_file());
-        assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
+        assert!(corbeille(&b.data, &b.modeles).unwrap().modeles.is_empty());
     }
 
     #[test]
@@ -1276,7 +1299,7 @@ mod tests {
         let erreur = resultat.unwrap_err();
         assert!(erreur.contains("lien"), "{erreur}");
         assert_eq!(fs::read(&vrai).unwrap(), b"poids");
-        assert!(corbeille(&b.data, &b.modeles).modeles.is_empty());
+        assert!(corbeille(&b.data, &b.modeles).unwrap().modeles.is_empty());
     }
 
     #[test]

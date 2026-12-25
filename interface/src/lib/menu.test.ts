@@ -106,3 +106,18 @@ describe('pastilles de l’état en direct', () => {
     });
   });
 });
+
+describe('pastillesEtat, carte attendue', () => {
+  it('dit en tête qu’Aria attend la carte, et pourquoi', () => {
+    const attente = { moteur: 'ComfyUI', vramGo: 6.2, seuilGo: 3.5, depuisS: 10 };
+    expect(pastillesEtat(null, null, attente)[0]).toEqual({
+      nom: 'Attend la carte',
+      detail: '6,2 Go pris ailleurs',
+      ton: 'attention',
+    });
+  });
+
+  it('ne dit rien quand rien n’attend', () => {
+    expect(pastillesEtat(null, null, null).map((p) => p.nom)).not.toContain('Attend la carte');
+  });
+});

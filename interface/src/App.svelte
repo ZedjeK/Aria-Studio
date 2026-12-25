@@ -15,6 +15,7 @@
     type EnvoiClip,
     type EnvoiPlateau,
     type EnvoiRetouche,
+    type Attente,
     type EtatMoteur,
     type Sequence,
     type Vram,
@@ -96,14 +97,19 @@
   let moteurs = $state<EtatMoteur[] | null>(null);
   /** La VRAM de la carte, relue avec les moteurs : le fond des pastilles. null : pas de carte NVIDIA, ou pas de lecture. */
   let vram = $state<Vram | null>(null);
-  const pastilles = $derived(pastillesEtat(moteurs, vram));
+  /** Ce qui attend la carte graphique, relu avec les moteurs. */
+  let attente = $state<Attente | null>(null);
+  const pastilles = $derived(pastillesEtat(moteurs, vram, attente));
 
   /** Relit l'état des moteurs ; une lecture ratée garde la précédente (la page Moteurs, elle, dit l'erreur). */
   async function relireMoteurs() {
     try {
-      moteurs = (await lireMoteurs()).moteurs;
+      const etat = await lireMoteurs();
+      moteurs = etat.moteurs;
+      attente = etat.attente;
     } catch {
-      // Les pastilles gardent leur dernier état.
+      // Les pastilles gardent leur dernier état ; une attente, elle, ne reste pas affichée sans lecture.
+      attente = null;
     }
     try {
       vram = await lireVram();
@@ -151,6 +157,7 @@
             versClip = envoi;
             outils.ouvrir('montage');
           }}
+          ouvrirModeles={() => outils.ouvrir('modeles')}
         />
       {:else if page === 'plateau'}
         {#key reprisePage}

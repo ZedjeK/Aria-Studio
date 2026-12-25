@@ -1853,6 +1853,11 @@ mod tests {
     }
 
     impl Generateur for Curieux {
+        // Sans ce relais, la garde lirait la vraie carte du poste qui lance les tests.
+        fn vram_utilisee(&self) -> Option<u64> {
+            self.faux.vram_utilisee()
+        }
+
         fn ecrire(
             &mut self,
             lancement: crate::llama::Lancement,

@@ -29,11 +29,14 @@ struct Suite {
     annulations: u64,
     /// Chaque écriture en cours, par le nombre de ✕ faits à son départ.
     en_vie: Vec<Weak<u64>>,
+    /// Pourquoi aucune écriture ne part plus : une mise à jour remplace Aria.
+    fermee: Option<String>,
 }
 
 static SUITE: Mutex<Suite> = Mutex::new(Suite {
     annulations: 0,
     en_vie: Vec::new(),
+    fermee: None,
 });
 
 /// Une écriture part : ce qu'elle garde jusqu'à son retour.
@@ -70,6 +73,48 @@ fn reprendre(suite: &Mutex<Suite>, depart: &u64, drapeau: &AtomicBool) {
     }
 }
 
+/// Ferme les écritures, si aucune n'est en cours. D'un seul geste sous le verrou : aucune ne se glisse entre la
+/// question et la fermeture.
+fn fermer(suite: &Mutex<Suite>, raison: &str) -> Result<(), String> {
+    let mut s = suite.lock().unwrap_or_else(PoisonError::into_inner);
+    if s.en_vie.iter().any(|e| e.strong_count() > 0) {
+        return Err("une écriture du LLM est en cours".to_owned());
+    }
+    if let Some(deja) = &s.fermee {
+        return Err(deja.clone());
+    }
+    s.fermee = Some(raison.to_owned());
+    Ok(())
+}
+
+fn rouvrir(suite: &Mutex<Suite>) {
+    suite.lock().unwrap_or_else(PoisonError::into_inner).fermee = None;
+}
+
+/// La raison du refus, tant que les écritures sont fermées.
+fn permise(suite: &Mutex<Suite>) -> Result<(), String> {
+    let s = suite.lock().unwrap_or_else(PoisonError::into_inner);
+    s.fermee.clone().map_or(Ok(()), Err)
+}
+
+/// Les écritures fermées le temps d'une mise à jour ; elles rouvrent quand cette valeur tombe (mise à jour ratée).
+pub(crate) struct Suspension(());
+
+impl Drop for Suspension {
+    fn drop(&mut self) {
+        rouvrir(&SUITE);
+    }
+}
+
+/// Ferme les écritures du LLM (Scénario, vérification d'image, MCP) avant que la mise à jour relance Aria.
+///
+/// # Errors
+/// Une écriture est en cours, ou elles sont déjà fermées.
+pub(crate) fn suspendre(raison: &str) -> Result<Suspension, String> {
+    fermer(&SUITE, raison)?;
+    Ok(Suspension(()))
+}
+
 /// Une écriture du Scénario, que ✕ Annuler arrête ; une nouvelle écriture repart sans annulation.
 pub(crate) struct Ecriture {
     ecriture: EcritureAnnulable,
@@ -78,6 +123,7 @@ pub(crate) struct Ecriture {
 
 impl Generateur for Ecriture {
     fn ecrire(&mut self, lancement: Lancement, demande: &llama::Demande) -> Result<llama::Reponse, String> {
+        permise(&SUITE)?;
         reprendre(&SUITE, &self.depart, &self.ecriture.annule);
         self.ecriture.ecrire(lancement, demande)
     }
@@ -323,7 +369,25 @@ mod tests {
         Arc::new(Mutex::new(Suite {
             annulations: 0,
             en_vie: Vec::new(),
+            fermee: None,
         }))
+    }
+
+    #[test]
+    fn une_mise_a_jour_ferme_les_ecritures_sans_en_couper_une() {
+        let suite = suite();
+        let en_cours = partir(&suite);
+        assert!(
+            fermer(&suite, "Aria se met à jour").is_err(),
+            "une écriture est en cours"
+        );
+        assert!(permise(&suite).is_ok(), "et rien n'est fermé");
+        drop(en_cours);
+        fermer(&suite, "Aria se met à jour").unwrap();
+        let _neuve = partir(&suite);
+        assert_eq!(permise(&suite).unwrap_err(), "Aria se met à jour");
+        rouvrir(&suite);
+        assert!(permise(&suite).is_ok(), "mise à jour ratée : Aria reprend");
     }
 
     #[test]
