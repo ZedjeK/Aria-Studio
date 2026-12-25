@@ -19,6 +19,7 @@ GitHub (pour les précédentes).
   séquence, le dossier de ton ComfyUI, un modèle que tu as déposé toi-même.
 - Au Scénario, sans modèle prêt, « Modèle cible » dit pourquoi et propose « Ouvrir Modèles », au lieu d'une liste vide.
 - Quand le registre des modèles ou celui de la corbeille est abîmé, Ma collection le dit et propose de relire, au lieu de montrer une corbeille vide.
+- Pendant la relance qui finit une mise à jour, plus aucune écriture du LLM ne démarre : elle aurait été perdue.
 
 ## 3.0.3
 

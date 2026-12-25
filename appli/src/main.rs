@@ -310,9 +310,13 @@ fn appli() -> Appli {
     .empecher_mise_a_jour(occupee)
     // Aucune commande ne se glisse entre la dernière question et la relance : elle serait perdue.
     .pendant_mise_a_jour(|app| {
-        app.try_state::<Arc<Plateau>>()
-            .map(|plateau| plateau.suspendre("Aria se met à jour : refais ta demande après son redémarrage"))
-            .transpose()
+        const RAISON: &str = "Aria se met à jour : refais ta demande après son redémarrage";
+        let ecritures = scenario::suspendre(RAISON)?;
+        let file = app
+            .try_state::<Arc<Plateau>>()
+            .map(|plateau| plateau.suspendre(RAISON))
+            .transpose()?;
+        Ok((ecritures, file))
     })
     // Ce que la v2 laisse après la mise à jour : proposé au rangement une fois la reprise notée (`lancement.rs`).
     .ancienne_version(studio_coeur::ancienne_v2::restes())
