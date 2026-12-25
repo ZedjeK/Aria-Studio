@@ -6,11 +6,15 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+## 3.0.4
+
 ### Modifié
 
 - « Désinstaller » nomme ce que « Supprimer aussi mes données » efface : rushes, bobines, séquences, voix,
   personnages, castings et moteurs.
 - Dans une petite fenêtre, les boutons d'un dialogue restent en vue.
+- Paramètres → Installation a un bouton « Ouvrir le dossier des données ».
+- Une page qui ne peut pas s'afficher le dit et propose « Recharger la page », au lieu de rester vide.
 - Quand un moteur attend que les autres applis rendent la carte graphique, une pastille « Attend la carte » le dit, avec
   ce qu'elles prennent.
 
