@@ -112,7 +112,7 @@ describe('pastillesEtat, carte attendue', () => {
     const attente = { moteur: 'ComfyUI', vramGo: 6.2, seuilGo: 3.5, depuisS: 10 };
     expect(pastillesEtat(null, null, attente)[0]).toEqual({
       nom: 'Attend la carte',
-      detail: "6,2 Go pris par d'autres applis (3,5 au plus)",
+      detail: '6,2 Go pris ailleurs',
       ton: 'attention',
     });
   });

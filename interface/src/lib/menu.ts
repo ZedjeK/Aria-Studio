@@ -60,11 +60,8 @@ export function detailVram(vram: Vram | null): string | null {
 
 /** Pendant qu'un moteur attend que les autres applis rendent la carte : le dire, et pourquoi. */
 function pastilleAttente(attente: Attente): Pastille {
-  return {
-    nom: 'Attend la carte',
-    detail: `${enGo(attente.vramGo)} Go pris par d'autres applis (${enGo(attente.seuilGo)} au plus)`,
-    ton: 'attention',
-  };
+  // 22 signes au plus : au-delà, la pastille coupe son détail.
+  return { nom: 'Attend la carte', detail: `${enGo(attente.vramGo)} Go pris ailleurs`, ton: 'attention' };
 }
 
 /**
