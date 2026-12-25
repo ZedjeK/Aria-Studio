@@ -547,13 +547,16 @@ pub async fn choisir_comfyui(moteurs: State<'_, Moteurs>, chemin: Option<String>
             }
         })
         .map_err(|e| e.to_string())?;
-        let objet = choisi
-            .as_ref()
-            .map_or_else(|| "celui d'Aria".to_owned(), |d| d.display().to_string());
+        // Sans le chemin : il dit comment l'utilisateur range son PC.
+        let objet = if choisi.is_some() {
+            "le tien"
+        } else {
+            "celui d'Aria"
+        };
         orchestrateur
             .comfy
             .changer_de_dossier(choisi.unwrap_or(celui_d_aria));
-        journal::noter(&dossier, "ComfyUI choisi", &objet, journal::Resultat::Ok, None);
+        journal::noter(&dossier, "ComfyUI choisi", objet, journal::Resultat::Ok, None);
         Ok(())
     })
     .await

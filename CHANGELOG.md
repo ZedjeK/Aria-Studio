@@ -6,9 +6,17 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Modifié
+
+- « Désinstaller » nomme ce que « Supprimer aussi mes données » efface : rushes, bobines, séquences, voix,
+  personnages, castings et moteurs.
+- Dans une petite fenêtre, les boutons d'un dialogue restent en vue.
+
 ### Corrigé
 
 - Un test de clé qui échoue (clé refusée, source injoignable) s'écrit au journal, sans la clé.
+- Le journal ne note plus ce que tu as nommé ou choisi : un dossier de Rushes ou de Bobines, le titre d'une
+  séquence, le dossier de ton ComfyUI, un modèle que tu as déposé toi-même.
 
 ## 3.0.3
 

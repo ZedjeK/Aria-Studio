@@ -291,6 +291,16 @@ fn appli() -> Appli {
     .avant_de_quitter(lancement::avant_de_quitter)
     .menu_icone(icone::MENU_ICONE)
     .sur_menu(icone::sur_menu)
+    // Ce que « Supprimer aussi mes données » efface en plus des fichiers du socle : le dialogue le nomme.
+    .contenu_des_donnees(&[
+        "rushes",
+        "bobines",
+        "séquences",
+        "voix",
+        "personnages",
+        "castings",
+        "moteurs",
+    ])
     // Les modèles ne partent jamais avec « Supprimer aussi mes données », où qu'ils soient rangés.
     .garder_a_l_effacement(gardes::GARDES)
     .garder_selon(gardes::selon)

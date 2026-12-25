@@ -797,11 +797,11 @@ pub fn supprimer(contexte: &Contexte, id: &str) -> Result<(), String> {
     s.insert("corbeille".to_owned(), json!(dates::instant(dates::maintenant())));
     ecrire_dans(&corbeille_dir(&contexte.data), &s)?;
     fs::remove_file(&c).map_err(|e| e.to_string())?;
-    let titre = champ(&s, "titre");
+    // L'identifiant seul : le titre est le texte de l'utilisateur, il ne va pas au journal.
     journal::noter(
         &contexte.dossier,
         "Séquence mise à la corbeille",
-        &format!("{titre} ({id})"),
+        id,
         journal::Resultat::Ok,
         None,
     );
@@ -854,11 +854,11 @@ pub fn restaurer(contexte: &Contexte, id: &str) -> Result<Value, String> {
     s.remove("corbeille");
     ecrire(&contexte.data, &s)?;
     fs::remove_file(&source).map_err(|e| e.to_string())?;
-    let titre = champ(&s, "titre");
+    // L'identifiant seul : le titre est le texte de l'utilisateur, il ne va pas au journal.
     journal::noter(
         &contexte.dossier,
         "Séquence restaurée",
-        &format!("{titre} ({id})"),
+        id,
         journal::Resultat::Ok,
         None,
     );
@@ -1725,6 +1725,27 @@ mod tests {
         assert_eq!(public["a_assembler"], json!(true));
         tourner(&ctx, &id, &[], None).unwrap();
         assert_ne!(champ(&lire(&ctx.data, &id).unwrap(), "film"), film);
+    }
+
+    #[test]
+    fn le_journal_ne_dit_pas_le_titre_d_une_sequence() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = contexte(&temp);
+        let mut s = Map::new();
+        s.insert("id".to_owned(), json!("20261225-101500-ab12cd"));
+        s.insert("titre".to_owned(), json!("Mon secret"));
+        ecrire(&ctx.data, &s).unwrap();
+        supprimer(&ctx, "20261225-101500-ab12cd").unwrap();
+        restaurer(&ctx, "20261225-101500-ab12cd").unwrap();
+        let ops: Vec<_> = crate::journal::lire(&ctx.dossier)
+            .into_iter()
+            .filter(|op| op.genre.starts_with("Séquence"))
+            .collect();
+        assert_eq!(ops.len(), 2);
+        for op in ops {
+            assert!(op.bilan.contains("20261225-101500-ab12cd"), "{}", op.bilan);
+            assert!(!op.bilan.contains("secret"), "{}", op.bilan);
+        }
     }
 
     #[test]

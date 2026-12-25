@@ -138,7 +138,8 @@ fn noter_le_registre(
         journal::noter(
             dossier,
             "Registre commun",
-            cle,
+            // Pas le nom : ce peut être un fichier déposé à la main, nommé par l'utilisateur.
+            "",
             journal::Resultat::Partiel,
             Some(&e),
         );
