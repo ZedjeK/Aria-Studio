@@ -53,6 +53,7 @@
   let collection = $state<Collection | null>(null);
   let lectureEchouee = $state(false);
   let corbeille = $state<CorbeilleModeles | null>(null);
+  let corbeilleEchouee = $state(false);
   let lieux = $state<EtatLieux | null>(null);
   /** Les steps saisis pour chaque checkpoint à valider, par clé. */
   let steps = $state<Record<string, number>>({});
@@ -73,12 +74,24 @@
   const dossier = $derived(lieux?.dossiers.find((d) => d.cle === 'modeles')?.chemin ?? lieux?.modelesProchain ?? '');
   const libre = $derived(lieux?.libres['modeles'] ?? null);
 
-  async function relire() {
+  /** La corbeille se lit à part : abîmée, elle ne cache pas la collection. */
+  async function relireCorbeille() {
     try {
-      const [c, k, l] = await Promise.all([collectionModeles(), corbeilleModeles(), etatEmplacements()]);
+      corbeille = await corbeilleModeles();
+      corbeilleEchouee = false;
+    } catch (e) {
+      corbeille = null;
+      corbeilleEchouee = true;
+      signaler(messageErreur(e), true);
+    }
+  }
+
+  async function relire() {
+    await relireCorbeille();
+    try {
+      const [c, l] = await Promise.all([collectionModeles(), etatEmplacements()]);
       lectureEchouee = false;
       collection = c;
-      corbeille = k;
       lieux = l;
       for (const g of c.groupes) {
         for (const e of g.elements) {
@@ -250,6 +263,9 @@
 </script>
 
 {#if collection}
+  {#if lectureEchouee}
+    <ReglagesLecture echec {relire} />
+  {/if}
   <Panneau titre="Dossier des modèles">
     <div class="ligne">
       <span class="code chemin">{dossier}</span>
@@ -357,9 +373,11 @@
   {/each}
 
   <Panneau
-    titre={`Corbeille des modèles · ${corbeille?.modeles.length ?? 0}${corbeille && corbeille.modeles.length > 0 ? ` · ${octetsLisibles(corbeille.taille)}` : ''}`}
+    titre={`Corbeille des modèles${corbeille ? ` · ${corbeille.modeles.length}` : ''}${corbeille && corbeille.modeles.length > 0 ? ` · ${octetsLisibles(corbeille.taille)}` : ''}`}
   >
-    {#if corbeille && corbeille.modeles.length > 0}
+    {#if corbeille === null}
+      <ReglagesLecture echec={corbeilleEchouee} relire={relireCorbeille} />
+    {:else if corbeille.modeles.length > 0}
       <ul class="elements">
         {#each corbeille.modeles as m (m.cle)}
           <li>

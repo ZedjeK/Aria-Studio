@@ -18,6 +18,7 @@ GitHub (pour les précédentes).
 - Le journal ne note plus ce que tu as nommé ou choisi : un dossier de Rushes ou de Bobines, le titre d'une
   séquence, le dossier de ton ComfyUI, un modèle que tu as déposé toi-même.
 - Au Scénario, sans modèle prêt, « Modèle cible » dit pourquoi et propose « Ouvrir Modèles », au lieu d'une liste vide.
+- Quand le registre des modèles ou celui de la corbeille est abîmé, Ma collection le dit et propose de relire, au lieu de montrer une corbeille vide.
 
 ## 3.0.3
 
