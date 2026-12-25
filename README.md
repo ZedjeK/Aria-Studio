@@ -66,7 +66,8 @@ Les pages sont rangées en trois familles dans le menu de gauche.
 **Appli**
 
 - **Journal** : les 500 dernières opérations d'Aria sur tes affaires.
-- **Paramètres** : démarrage avec Windows, installation, mises à jour, notifications, fond animé.
+- **Paramètres** : démarrage avec Windows, installation (dont « Ouvrir le dossier des données »), mises à jour,
+  notifications, fond animé.
 
 **Le LLM, en plus** (nouveautés de la v3, pas encore essayées avec un vrai LLM) :
 
@@ -253,8 +254,8 @@ Paramètres → Installation → « Désinstaller ». Aria retire le démarrage 
 fermeture et vide le dossier). Le dialogue dit chaque étape.
 Tes données restent dans `%USERPROFILE%\.Aria-Studio`, ainsi que ta version 2 si elle était gardée
 (`programme.precedent`). Pour effacer tes données, coche « Supprimer aussi mes données » : le dossier part une fois Aria
-fermée, moteurs compris s'ils y sont, sans retour possible (le dialogue nomme ce qui part). Tes modèles restent toujours, dans ce
-dossier ou ailleurs, et les autres applis Aria ne sont jamais touchées.
+fermée, moteurs compris s'ils y sont, sans retour possible (le dialogue nomme ce qui part). Tes modèles restent
+toujours, dans ce dossier ou ailleurs, et les autres applis Aria ne sont jamais touchées.
 
 ## Mises à jour
 
