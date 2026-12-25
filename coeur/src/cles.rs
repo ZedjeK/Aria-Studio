@@ -14,6 +14,7 @@ use std::io;
 use serde::Serialize;
 
 use crate::secrets::{Coffre, Protection};
+use crate::{Dossier, journal};
 
 /// La longueur d'une clé, au plus (comme en v2).
 pub const LONGUEUR_MAX: usize = 512;
@@ -179,6 +180,23 @@ fn cle_avec<P: Protection>(
         .or_else(|| variable(source.variable()))
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty())
+}
+
+/// Note au journal le test d'une clé qui échoue : la source et ce que la ligne d'état dit, la clé masquée si une erreur
+/// venait à la citer. Une réussite ne s'écrit pas, et l'appelant ne l'appelle pas pour elle.
+pub fn noter_echec_de_test(dossier: &Dossier, source: Source, cle: &str, message: &str) {
+    let message = if cle.is_empty() {
+        message.to_owned()
+    } else {
+        message.replace(cle, "…")
+    };
+    journal::noter(
+        dossier,
+        "test d'une clé",
+        source.nom(),
+        journal::Resultat::Erreur,
+        Some(&message),
+    );
 }
 
 /// Le Gestionnaire d'identification Windows, lu seulement : jamais d'écriture ni de suppression ici.
@@ -353,6 +371,40 @@ mod tests {
                 .collect(),
             ..CoffreV2::default()
         }
+    }
+
+    #[test]
+    fn un_test_de_cle_rate_s_ecrit_au_journal_sans_la_cle() {
+        let temp = tempfile::tempdir().unwrap();
+        let dossier = Dossier::a(temp.path());
+        noter_echec_de_test(&dossier, Source::Civitai, "cle-secrete", "Clé refusée (401)");
+        noter_echec_de_test(
+            &dossier,
+            Source::HuggingFace,
+            "cle-secrete",
+            "Source injoignable : en-tête cle-secrete refusé",
+        );
+        let lignes: Vec<(journal::Resultat, String)> = journal::lire(&dossier)
+            .iter()
+            .map(|o| {
+                assert_eq!(o.genre, "test d'une clé");
+                let (resultat, texte) = journal::lire_bilan(&o.bilan);
+                (resultat, texte.to_owned())
+            })
+            .collect();
+        assert_eq!(lignes.len(), 2, "{lignes:?}");
+        for (resultat, texte) in &lignes {
+            assert_eq!(*resultat, journal::Resultat::Erreur);
+            assert!(!texte.contains("cle-secrete"), "{texte}");
+        }
+        assert!(
+            lignes[0].1.contains("Civitai") && lignes[0].1.contains("401"),
+            "{lignes:?}"
+        );
+        assert!(
+            lignes[1].1.contains("Hugging Face") && lignes[1].1.contains("injoignable"),
+            "{lignes:?}"
+        );
     }
 
     #[test]

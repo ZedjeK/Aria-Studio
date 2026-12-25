@@ -233,20 +233,17 @@ pub async fn tester_cle(etat: State<'_, crate::Etat>, source_id: String) -> Resu
             .get(adresse)
             .header("Authorization", &format!("Bearer {valeur}"))
             .call();
+        // Un test raté se lit à l'écran et reste au journal.
+        let echec = |message: String| {
+            cles::noter_echec_de_test(&dossier, s, &valeur, &message);
+            Ok(TestCle { ok: false, message })
+        };
         let mut reponse = match appel {
             Ok(r) => r,
             Err(ureq::Error::StatusCode(statut)) => {
-                return Ok(TestCle {
-                    ok: false,
-                    message: format!("Clé refusée ({statut}) : vérifie-la, ou recrée-la"),
-                });
+                return echec(format!("Clé refusée ({statut}) : vérifie-la, ou recrée-la"));
             }
-            Err(e) => {
-                return Ok(TestCle {
-                    ok: false,
-                    message: format!("Source injoignable : {e}"),
-                });
-            }
+            Err(e) => return echec(format!("Source injoignable : {e}")),
         };
         let compte = reponse
             .body_mut()
