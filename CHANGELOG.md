@@ -20,6 +20,7 @@ GitHub (pour les précédentes).
 - Au Scénario, sans modèle prêt, « Modèle cible » dit pourquoi et propose « Ouvrir Modèles », au lieu d'une liste vide.
 - Quand le registre des modèles ou celui de la corbeille est abîmé, Ma collection le dit et propose de relire, au lieu de montrer une corbeille vide.
 - Pendant la relance qui finit une mise à jour, plus aucune écriture du LLM ne démarre : elle aurait été perdue.
+- Quand un moteur attend que les autres applis rendent la carte graphique, une pastille « Attend la carte » le dit, avec ce qu'elles prennent.
 
 ## 3.0.3
 

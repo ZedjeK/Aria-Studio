@@ -14,7 +14,7 @@ use studio_coeur::catalogue::Catalogue;
 use studio_coeur::comfy::{self, DOSSIER_TRAVAIL};
 use studio_coeur::comfy_serveur::ServeurComfy;
 use studio_coeur::emplacements::Emplacements;
-use studio_coeur::garde::Garde;
+use studio_coeur::garde::{Attente, Garde};
 use studio_coeur::llama_serveur::ServeurLlama;
 use studio_coeur::moteurs::{self, EtatMoteur, Extracteurs, Fiche, Reseau};
 use studio_coeur::orchestrateur::Orchestrateur;
@@ -61,6 +61,8 @@ pub struct EtatMoteurs {
     pub carte: Carte,
     pub moteurs: Vec<EtatMoteur>,
     pub tache: Option<Tache>,
+    /// Le moteur qui attend que les autres applis rendent la carte graphique, s'il y en a un.
+    pub attente: Option<Attente>,
 }
 
 /// L'état partagé des moteurs.
@@ -69,6 +71,8 @@ pub struct Moteurs {
     dossier_moteurs: PathBuf,
     dossier: Dossier,
     pub orchestrateur: Arc<Mutex<Orchestrateur>>,
+    /// La garde de l'orchestrateur, lue sans son verrou : il est tenu pendant toute l'attente.
+    garde: Arc<Garde>,
     tache: Arc<Mutex<Option<Tache>>>,
     annuler: Arc<AtomicBool>,
     /// ✕ Annuler d'une écriture du Scénario (le LLM écrit) : hors du verrou de l'orchestrateur.
@@ -105,8 +109,10 @@ impl Moteurs {
             dossier_moteurs: emplacements.moteurs.clone(),
             dossier,
             orchestrateur: Arc::new(Mutex::new(
-                Orchestrateur::new(comfy, llama, garde).avec_modeles(emplacements.modeles.clone()),
+                Orchestrateur::new(comfy, llama, Arc::clone(&garde))
+                    .avec_modeles(emplacements.modeles.clone()),
             )),
+            garde,
             tache: Arc::new(Mutex::new(None)),
             annuler: Arc::new(AtomicBool::new(false)),
             ecriture_annulee: Arc::new(AtomicBool::new(false)),
@@ -252,6 +258,7 @@ pub async fn lire_moteurs(moteurs: State<'_, Moteurs>) -> Result<EtatMoteurs, St
     let dossier_moteurs = moteurs.dossier_moteurs.clone();
     let dossier = moteurs.dossier.clone();
     let tache = moteurs.tache.lock().ok().and_then(|t| t.clone());
+    let attente = moteurs.garde.attente();
     // NVML, tar --version et les ports : à faire hors du fil de l'interface.
     tauri::async_runtime::spawn_blocking(move || {
         let externes = externes(&dossier);
@@ -260,6 +267,7 @@ pub async fn lire_moteurs(moteurs: State<'_, Moteurs>) -> Result<EtatMoteurs, St
             carte: carte::lire(catalogue.pilote_min),
             moteurs: moteurs::etat(&catalogue, &dossier_moteurs, &externes, &extracteurs, port_occupe),
             tache,
+            attente,
         }
     })
     .await
