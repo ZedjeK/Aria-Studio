@@ -151,6 +151,7 @@
             versClip = envoi;
             outils.ouvrir('montage');
           }}
+          ouvrirModeles={() => outils.ouvrir('modeles')}
         />
       {:else if page === 'plateau'}
         {#key reprisePage}

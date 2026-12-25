@@ -12,6 +12,7 @@ import {
   sousListeVisible,
   texteImageManquante,
   valeursProposees,
+  texteSansModele,
 } from './scenario';
 
 function valeur(nom: string, changes: Partial<ValeurListe> = {}): ValeurListe {
@@ -202,5 +203,22 @@ describe('Image manquante', () => {
     expect(texteImageManquante('clip', null)).toBe('Choisis le rush à animer.');
     expect(texteImageManquante('image', 'inspirer')).toBe('Choisis au moins une image de référence.');
     expect(texteImageManquante('image', 'variation')).toBe("Choisis l'image à redessiner.");
+  });
+});
+
+describe('texteSansModele', () => {
+  it('ne dit rien tant qu’il y a de quoi choisir, ou avant la lecture', () => {
+    expect(texteSansModele('image', null, 2, 2)).toBeNull();
+    expect(texteSansModele('image', null, null, 0)).toBeNull();
+    expect(texteSansModele('sequence', null, 0, 0)).toBeNull();
+  });
+
+  it('dit pourquoi la liste « Modèle cible » est vide, atelier par atelier', () => {
+    expect(texteSansModele('image', null, 0, 0)).toBe("Aucun modèle d'image prêt.");
+    expect(texteSansModele('image', 'inspirer', 0, 0)).toBe("Aucun modèle d'image prêt.");
+    expect(texteSansModele('image', 'inspirer', 0, 1)).toContain("d'images de référence");
+    expect(texteSansModele('image', 'variation', 0, 1)).toContain('redessiner');
+    expect(texteSansModele('retouche', null, 0, 1)).toBe('Aucun modèle de retouche prêt.');
+    expect(texteSansModele('clip', null, 0, 1)).toBe('Aucun modèle vidéo prêt.');
   });
 });

@@ -17,6 +17,7 @@ GitHub (pour les précédentes).
 - Un test de clé qui échoue (clé refusée, source injoignable) s'écrit au journal, sans la clé.
 - Le journal ne note plus ce que tu as nommé ou choisi : un dossier de Rushes ou de Bobines, le titre d'une
   séquence, le dossier de ton ComfyUI, un modèle que tu as déposé toi-même.
+- Au Scénario, sans modèle prêt, « Modèle cible » dit pourquoi et propose « Ouvrir Modèles », au lieu d'une liste vide.
 
 ## 3.0.3
 
