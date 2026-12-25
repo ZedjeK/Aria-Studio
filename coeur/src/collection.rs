@@ -708,7 +708,8 @@ pub fn mettre_a_la_corbeille(
     journal::noter(
         dossier,
         "Modèle mis à la corbeille",
-        cle,
+        // Le nom d'un fichier déposé à la main est choisi par l'utilisateur : il ne va pas au journal.
+        if a_la_main { "" } else { cle },
         journal::Resultat::Ok,
         detail,
     );
@@ -825,7 +826,13 @@ pub fn restaurer(dossier: &Dossier, data: &Path, modeles_dir: &Path, cle: &str) 
     ecrire_json(&fichier_corbeille(data), &Value::Object(corbeille), 2)?;
     usage_commun::redeclarer(dossier, modeles_dir, cle);
     supprimer_dossiers_vides(&modeles_dir.join(CORBEILLE));
-    journal::noter(dossier, "Modèle restauré", cle, journal::Resultat::Ok, None);
+    let a_la_main = entree.get("depose_a_la_main").and_then(Value::as_bool) == Some(true);
+    let (objet, detail) = if a_la_main {
+        ("", Some("déposé à la main"))
+    } else {
+        (cle, None)
+    };
+    journal::noter(dossier, "Modèle restauré", objet, journal::Resultat::Ok, detail);
     Ok(())
 }
 
@@ -1173,7 +1180,14 @@ mod tests {
         let ops = journal::lire(&b.dossier);
         let entree = ops.last().unwrap();
         assert_eq!(entree.genre, "Modèle mis à la corbeille");
-        assert!(entree.bilan.ends_with("— déposé à la main"), "{}", entree.bilan);
+        assert!(entree.bilan.ends_with("déposé à la main"), "{}", entree.bilan);
+        // Son nom, c'est l'utilisateur qui l'a choisi : le journal ne le dit ni au départ ni au retour.
+        assert!(!entree.bilan.contains("main.gguf"), "{}", entree.bilan);
+        restaurer(&b.dossier, &b.data, &b.modeles, "llm/main.gguf").unwrap();
+        let retour = journal::lire(&b.dossier).pop().unwrap();
+        assert_eq!(retour.genre, "Modèle restauré");
+        assert!(!retour.bilan.contains("main.gguf"), "{}", retour.bilan);
+        mettre_a_la_corbeille(&b.dossier, &b.data, &b.modeles, "llm/main.gguf").unwrap();
         // Rien n'est effacé tant que la corbeille n'est pas vidée.
         let copie = b.modeles.join(".corbeille/llm/main.gguf");
         assert_eq!(fs::read(&copie).unwrap(), b"poids");

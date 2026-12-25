@@ -228,10 +228,11 @@ pub async fn supprimer_dossier(
         } else {
             ("Dossier de rushes supprimé", "image(s) retournée(s)")
         };
+        // Sans le nom du dossier : l'utilisateur l'a tapé, il ne va pas au journal.
         journal::noter(
             &p.contexte().dossier,
             action,
-            &nom,
+            "",
             journal::Resultat::Ok,
             Some(&format!("{liberes} {quoi} dans Non rangés")),
         );
