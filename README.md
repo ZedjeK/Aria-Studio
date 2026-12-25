@@ -326,9 +326,9 @@ Ce qu'Aria ne fait pas, ou ne garantit pas, pour que tu ne le découvres pas par
   à la main » : il faut copier le fichier soi-même. Son bouton « Restaurer » n'apparaît que pour les copies du socle
   commun des applis Aria (par exemple celle d'un `reglages.json` illisible, faite avant de le remplacer).
 - **L'attente de la carte graphique ne se force pas.** Un moteur attend jusqu'à deux minutes que les autres applis
-  rendent la carte. À partir de la version qui suivra la 3.0.3, une pastille « Attend la carte » le montre en haut de la
-  fenêtre, avec ce qu'elles prennent ; avant, rien ne le dit. « ✕ Annuler » arrête une création ou une écriture qui
-  attend ; sinon l'attente finit sur un message qui dit quoi fermer.
+  rendent la carte ; une pastille « Attend la carte » le montre en haut de la fenêtre, avec ce qu'elles prennent.
+  « ✕ Annuler » arrête une création ou une écriture qui attend ; sinon l'attente finit sur un message qui dit quoi
+  fermer.
 - **On ne peut pas glisser un fichier image dans la fenêtre.** La Retouche prend ses images dans les Rushes ou par
   import.
 - **La corbeille garde la place.** Un modèle, une séquence ou un rush supprimé part à la corbeille d'Aria et se
