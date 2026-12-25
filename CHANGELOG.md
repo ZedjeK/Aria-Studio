@@ -6,6 +6,10 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Corrigé
+
+- Un test de clé qui échoue (clé refusée, source injoignable) s'écrit au journal, sans la clé.
+
 ## 3.0.3
 
 ### Modifié
