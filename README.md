@@ -260,11 +260,12 @@ toujours, dans ce dossier ou ailleurs, et les autres applis Aria ne sont jamais 
 ## Mises à jour
 
 Si le réglage est coché (Paramètres → Mises à jour), Aria demande à GitHub au lancement s'il existe une
-nouvelle version ; le bandeau « une mise à jour est disponible » et « Voir la mise à jour » proposent de l'installer. Tu
-peux aussi cliquer sur « Vérifier maintenant ». Après ta confirmation, Aria télécharge le zip de la dernière release (et
-d'elle seule, sur `github.com`), vérifie sa taille et son empreinte SHA-256, remplace son exe là où il est et garde la
-version précédente dans `sauvegardes\versions\`, puis redémarre. Pendant un rendu, une écriture du LLM ou l'installation
-d'un moteur, elle refuse et dit ce qui est en cours. Une préversion (`-essai.N`) n'est jamais proposée.
+nouvelle version. Si elle reste dans son icône près de l'horloge, elle regarde ensuite une fois par jour. Le bandeau
+« une mise à jour est disponible » et « Voir la mise à jour » proposent de l'installer. Tu peux aussi cliquer sur
+« Vérifier maintenant ». Après ta confirmation, Aria télécharge le zip de la dernière release (et d'elle seule, sur
+`github.com`), vérifie sa taille et son empreinte SHA-256, remplace son exe là où il est et garde la version précédente
+dans `sauvegardes\versions\`, puis redémarre. Pendant un rendu, une écriture du LLM ou l'installation d'un moteur, elle
+refuse et dit ce qui est en cours. Une préversion (`-essai.N`) n'est jamais proposée.
 
 ## Sécurité
 
@@ -289,8 +290,8 @@ recopiées au lancement (l'entrée d'origine reste en place) ; les variables d'e
 **Réseau** : ComfyUI et llama-server n'écoutent que sur `127.0.0.1` (ports 8195 et 8095). L'interface n'a plus de
 serveur web : elle parle à l'exe par le canal interne de Tauri. Aria ne se connecte qu'à GitHub (moteurs, mises à jour),
 Hugging Face (modèles) et Civitai (recherche, fiches, vignettes), et seulement à ta demande (un clic, une recherche, un
-téléchargement), sauf la recherche de mise à jour au lancement, que tu peux couper. La liste complète, destination par
-destination, est dans [docs/FICHE.md](docs/FICHE.md).
+téléchargement), sauf la recherche de mise à jour (au lancement, puis une fois par jour), que tu peux couper. La liste
+complète, destination par destination, est dans [docs/FICHE.md](docs/FICHE.md).
 
 Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 

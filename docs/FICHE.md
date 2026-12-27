@@ -91,7 +91,7 @@ sont suivies, sans liste d'hôtes dans le code ; l'empreinte SHA-256 fait foi.
 
 | Destination | Pourquoi | Quand |
 | --- | --- | --- |
-| `api.github.com` (`/repos/ZedjeK/Aria-Studio/releases/latest`) | Chercher une nouvelle version. Une requête anonyme, rien d'autre. Une préversion ou un brouillon n'est jamais retenu. | Au lancement si « Chercher une nouvelle version au lancement » est coché (Paramètres → Mises à jour, coché d'office) ; bouton « Vérifier maintenant ». |
+| `api.github.com` (`/repos/ZedjeK/Aria-Studio/releases/latest`) | Chercher une nouvelle version. Une requête anonyme, rien d'autre. Une préversion ou un brouillon n'est jamais retenu. | Au lancement, puis une fois par jour tant que l'appli reste ouverte ou dans son icône (une recherche ratée se refait l'heure suivante), si « Chercher une nouvelle version au lancement, puis une fois par jour » est coché (Paramètres → Mises à jour, coché d'office) ; bouton « Vérifier maintenant ». |
 | `github.com` (`/ZedjeK/Aria-Studio/releases/download/…`, puis le serveur de fichiers de GitHub) | Mise à jour intégrée : télécharger le zip de la dernière release ; sa taille (500 Mo au plus) et son SHA-256 sont ceux annoncés par GitHub, et ce qu'il devient décompressé est plafonné à 2 Go, compté sur les octets réellement écrits (`coeur/src/mises_a_jour.rs`). Adresse refusée si elle ne commence pas par ce préfixe. | Sur le clic « Installer la mise à jour », après confirmation. |
 | `github.com` (releases de ComfyUI, de llama.cpp et de PrismML, adresses de `catalogue/moteurs.yaml`) | Télécharger les moteurs ; SHA-256 vérifié contre le catalogue. | Sur clic (assistant, Réglages → Moteurs). |
 | `huggingface.co` (`/api/models/…`, `/<dépôt>/resolve/…`, `/<dépôt>/raw/…/README.md`, `/api/whoami-v2`) | Recherche de modèles, fichiers et README d'un dépôt, téléchargement des modèles et des LLM (SHA-256 des fiches), test de la clé. | Sur action de l'utilisateur (recherche, téléchargement, lien collé, « Tester »). |
@@ -262,7 +262,8 @@ d'essai au bac (`tools/essai-bac-appli.ps1`). Pas pris : l'écran « en cours »
 - **Instance unique** : relancer l'exe ramène la fenêtre existante au lieu d'ouvrir un nouvel onglet.
 - **Réseau** : plus de jeton, de `Host` ni d'`Origin` pour l'interface ; les vignettes de Civitai passent par l'exe, plus
   par le navigateur ; la mise à jour ne télécharge plus de `.sha256` mais compare l'empreinte annoncée par GitHub.
-- **Mises à jour** : au lancement, quand le réglage est coché, plus « si la dernière vérification a plus d'un jour ».
+- **Mises à jour** : au lancement puis une fois par jour, quand le réglage est coché, plus « au lancement, si la
+  dernière vérification a plus d'un jour ».
 - **Démarrage automatique** : plus réservé à Aria installée dans `programme\` ; il vise l'exe en cours.
 - **Écrit en plus** : l'écriture de la mise à jour dans le dossier de l'exe quand il n'est pas installé.
 - **Licences** : `LICENCES-TIERS.txt` est généré (crates, paquets npm) au lieu d'être gardé par un test Python.
