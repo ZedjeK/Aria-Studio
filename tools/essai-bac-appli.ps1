@@ -13,3 +13,5 @@ param()
 
 # L'assistant de Studio se ferme par « Plus tard », pas par « Passer ».
 $boutonAssistant = '^Plus tard$'
+# Il revient à chaque ouverture tant qu'il manque de quoi générer : le kit le referme.
+$assistantRevient = $true

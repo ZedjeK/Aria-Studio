@@ -6,6 +6,15 @@ GitHub (pour les précédentes).
 
 ## Non publié
 
+### Modifié
+
+- Rangée dans son icône près de l'horloge, Aria cherche une nouvelle version au lancement, puis une fois par jour.
+
+### Corrigé
+
+- Au clavier, avec le Narrateur, Échap, Entrée et Tab répondent de nouveau après un bouton actionné ou un dialogue
+  fermé.
+
 ## 3.0.4
 
 ### Modifié
